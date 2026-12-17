@@ -10,8 +10,15 @@ function seed(clientId, dir) {
   });
   return ws;
 }
-module.exports = { seed };
+// Invites: ROBINSON_INVITES="email:client,email:client" or app/invites.local.json (gitignored) as [{"email","client"}].
+function invite() {
+  const auth = require('./auth'), list = [];
+  (process.env.ROBINSON_INVITES || '').split(',').filter(Boolean).forEach(x => { const [e, c] = x.split(':'); list.push({ email: e, client: c }); });
+  const f = path.join(__dirname, '../invites.local.json'); if (fs.existsSync(f)) list.push(...JSON.parse(fs.readFileSync(f, 'utf8')));
+  list.forEach(i => auth.grant(i.email, i.client)); return list.length;
+}
+module.exports = { seed, invite };
 if (require.main === module) {
   const id = process.argv[2] || 'grain-house', dir = process.argv[3] || path.join(__dirname, '../seed/grain_house_data');
-  const ws = seed(id, dir); console.log('seeded', id, COLLECTIONS.map(c => c + ':' + ws.all(c).length).join(' '));
+  const ws = seed(id, dir); console.log('invited', invite(), '| seeded', id, COLLECTIONS.map(c => c + ':' + ws.all(c).length).join(' '));
 }
