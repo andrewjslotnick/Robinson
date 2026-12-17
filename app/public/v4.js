@@ -1,7 +1,7 @@
 /* Robinson v4 interface, Stage 1: shell, Home, Harness (propose, approve, reject, retire), Activity, Check a source, Model calls.
    Stored text is only ever added as text nodes (h() uses createTextNode), never as markup. Depends on catalog.js (h, ico, sq, CAT, ICN). */
 var root=document.getElementById('root');
-var S={me:null,cid:null,view:'home',cat:0,inp:0,recs:[],log:[],offerings:[],offs:false,acct:false,calls:null,sb:window.innerWidth>=1180,menu:false,theme:null,busy:false,msg:'',res:null,src:null,form:{}};
+var S={me:null,cid:null,view:'home',cat:0,inp:0,recs:[],log:[],offerings:[],offs:false,offId:null,offInp:0,acct:false,calls:null,sb:window.innerWidth>=1180,menu:false,theme:null,busy:false,msg:'',res:null,src:null,form:{}};
 try{S.theme=localStorage.getItem('rob_theme');}catch(e){}
 if(!S.theme)S.theme=window.matchMedia&&window.matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light';
 var TYPE_BY_PREFIX={purpose:'msg',look:'look',voice:'voice',competitors:'comp',diff:'diff',audience:'icp',off:'legal',messaging:'msg',proof:'proof',narrative:'desc'};
@@ -31,10 +31,11 @@ function offRecs(){return S.recs.filter(function(r){return hiddenKey(r.legacy&&r
 function offState(){var rs=offRecs(),n=S.offerings.filter(function(o){return !o.retired;}).length;
   return {k:rs.some(function(r){return r.status==='pending';})?'review':rs.some(function(r){return r.status==='approved';})?'live':'off',t:n?n+(n===1?' offering':' offerings'):'None yet'};}
 function seq(){var out=[],put=false;CAT.forEach(function(c,ci){if(HIDDEN[c.id])return;if(c.id==='off'&&!put){out.push({offs:true});put=true;}out.push({c:c,ci:ci});});if(!put)out.push({offs:true});return out;}
-function openOffs(){S.view='harness';S.offs=true;S.res=null;S.msg='';render();window.scrollTo(0,0);}
+function openOffs(){S.view='harness';S.offs=true;S.offId=null;S.res=null;S.msg='';render();window.scrollTo(0,0);}
 function statusEl(s){return h('span',{class:'status'},h('span',{class:'dot '+s.k}),s.t);}
 function wordingOf(r){return String(r.wording||r.name||'').replace(/^Wording: /,'');}
-function typeFor(key){var rs=recsFor(key),c={};rs.forEach(function(r){c[r.type]=(c[r.type]||0)+1;});var best=Object.keys(c).sort(function(a,b){return c[b]-c[a];})[0];return best||TYPE_BY_PREFIX[String(key).split('.')[0]]||'claim';}
+var OFF_TYPE={description:'desc',category:'desc',builtfor:'icp',problem:'problem',questions:'q',keywords:'claim',features:'prod',delivery:'claim',proof:'proof',competitors:'comp',diff:'diff',messaging:'msg'};
+function typeFor(key){var rs=recsFor(key),c={};rs.forEach(function(r){c[r.type]=(c[r.type]||0)+1;});var best=Object.keys(c).sort(function(a,b){return c[b]-c[a];})[0];return best||(/^p\./.test(key)&&OFF_TYPE[key.split('.')[2]])||TYPE_BY_PREFIX[String(key).split('.')[0]]||'claim';}
 function pick(ci,ii){S.offs=false;S.view='harness';S.cat=ci;S.inp=ii;S.res=null;S.msg='';S.form={};render();}
 
 /* ---------- integrity verdict (code check, then model check; the model advises only) ---------- */
@@ -104,13 +105,23 @@ function harness(){var tiles=h('div',{class:'tiles panelc',role:'tablist','aria-
   var cat=CAT[S.cat],inp=cat.inputs[S.inp]||cat.inputs[0];
   var list=h('div',{class:'list panelc'},cat.inputs.map(function(i,ii){return h('button',{class:'irow'+(ii===S.inp?' on':''),type:'button',onclick:function(){S.inp=ii;S.res=null;S.msg='';S.form={};render();}},sq(cat.icon,cat.tone,36,10,22),h('span',{class:'t'},h('b',null,i.name),statusEl(inputState(i.key))),h('span',{class:'chev'},ico(ICN.chev,14,4.5)));}));
   return [harnessHead(),tiles,h('div',{class:'cols'},list,detail(cat,inp))];}
-function offsView(){var act=S.offerings.filter(function(o){return !o.retired;}),legacy=offRecs().filter(function(r){return !/^p\./.test(r.legacy.key);}),blocks=[];
-  blocks.push(h('div',{class:'note',style:'margin:4px 2px 12px'},'Entries kept per offering, plus the older shared Offer, Offer messaging and Differentiators sections. Approve, reject and retire work here. Editing offerings arrives in a later stage.'));
-  act.forEach(function(o){var rs=offRecs().filter(function(r){return r.legacy.key.indexOf('p.'+o.id+'.')===0&&r.status!=='rejected'&&r.status!=='retired';});
-    blocks.push(offBlock('#prod'+o.seq+' '+o.name,rs));});
-  blocks.push(offBlock('Shared sections (Offer, Offer messaging, Differentiators)',legacy.filter(function(r){return r.status!=='rejected'&&r.status!=='retired';})));
-  return h('div',null,S.res&&S.res.blocked&&!S.res.propose?h('div',{class:'card',style:'margin-bottom:12px'},verdict(S.res.check),ackBox(S.res.label+' anyway',function(a){recAct(S.res.tag,S.res.verb,Object.assign({},S.res.body,{acknowledge:a}),S.res.label);})):null,blocks);}
-function offBlock(title,rs){return h('div',{class:'card',style:'margin-bottom:12px'},h('div',{class:'dh'},h('h2',null,title),h('span',{class:'note'},rs.length+(rs.length===1?' entry':' entries'))),rs.length?rs.map(function(r){var i=BYKEY[r.legacy.key];return h('div',null,h('div',{class:'mono'},(i?i.name+' · ':'')+r.legacy.key.split('.').slice(-1)[0]),entryCard(r));}):h('div',{class:'note'},'No entries.'));}
+var OFF_DEFS=[['description','Description','What is this offering?'],['category','Category','What category do buyers put it in?'],['builtfor','Who it was built for','Which ideal customers is it built for?'],['problem','The problem it solves','Which problems does it answer, and which ideal customers feel each?'],['questions','Search','What would a buyer ask an AI assistant or search engine when looking for this?'],['keywords','Target keywords','Which search terms is this offering meant to rank for?'],['features','Features and functions','What is it, what is included, what is not?'],['delivery','How it\'s delivered','What are the steps from first contact to result?'],['proof','Proof','Which numbers and customer references may it use?'],['competitors','Competitors','Who does a buyer compare it with?'],['diff','Differentiators','Which claims could a rival not make?'],['messaging','Offer messaging','What does it do for the buyer?']];
+function offInputs(o){return OFF_DEFS.map(function(d){return {key:'p.'+o.id+'.'+d[0],name:d[1],ask:d[2]};});}
+function offLive(o){return offInputs(o).filter(function(i){return inputState(i.key).k==='live';}).length;}
+function offsView(){var o=S.offerings.filter(function(x){return x.id===S.offId;})[0];return o?offPage(o):offList();}
+function blockedBox(){return S.res&&S.res.blocked&&!S.res.propose?h('div',{class:'card',style:'margin-bottom:12px'},verdict(S.res.check),ackBox(S.res.label+' anyway',function(a){recAct(S.res.tag,S.res.verb,Object.assign({},S.res.body,{acknowledge:a}),S.res.label);})):null;}
+function offList(){var act=S.offerings.filter(function(o){return !o.retired;}),ret=S.offerings.filter(function(o){return o.retired;}),legacy=offRecs().filter(function(r){return !/^p\./.test(r.legacy.key)&&r.status!=='rejected'&&r.status!=='retired';}),out=[];
+  out.push(h('div',{class:'dh'},h('h2',{class:'h2',style:'margin:0'},'Offerings'),h('button',{class:'pill pri add',type:'button',disabled:true,title:'Arrives in a later stage'},ico(ICN.plus,14,4),'Add offering')));
+  out.push(h('div',{class:'note',style:'margin:4px 0 12px'},'Each offering holds its own inputs, status and review dates. Brand Purpose, Look, Voice, Audience and Competitors stay shared. Adding and editing offerings arrives in a later stage.'));
+  out.push(act.length?h('div',{class:'list panelc'},act.map(function(o){var n=offLive(o);return h('button',{class:'irow',type:'button',onclick:function(){S.offId=o.id;S.offInp=0;S.res=null;S.msg='';S.form={};render();window.scrollTo(0,0);}},sq(ICN_OFFER,'steel',36,10,22),h('span',{class:'t'},h('b',null,o.name),h('span',{class:'note',style:'display:block'},'#prod'+o.seq+(o.headline?'. '+o.headline:'')+'. '+n+' of '+OFF_DEFS.length+' inputs live.')),h('span',{class:'chev'},ico(ICN.chev,14,4.5)));})):h('div',{class:'card'},h('div',{class:'note'},'No offerings yet.')));
+  if(ret.length){out.push(h('h2',{class:'h2'},'Retired'));out.push(h('div',{class:'list panelc'},ret.map(function(o){return h('div',{class:'irow',style:'cursor:default'},h('span',{class:'t'},h('b',null,o.name),h('span',{class:'note',style:'display:block'},'#prod'+o.seq+'. Entries and history stay saved.')));})));}
+  if(legacy.length)out.push(h('details',{style:'margin-top:16px'},h('summary',{class:'note'},legacy.length+' entries in the older shared Offer, Offer messaging and Differentiators sections'),legacy.map(function(r){var i=BYKEY[r.legacy.key];return h('div',null,h('div',{class:'mono'},i?i.name:r.legacy.key),entryCard(r));})));
+  return h('div',null,blockedBox(),out);}
+function offPage(o){var inps=offInputs(o),inp=inps[S.offInp]||inps[0];
+  var bar=h('div',{class:'card',style:'margin-bottom:12px'},h('div',{class:'dh'},h('div',null,h('span',{class:'mono'},'#prod'+o.seq),h('h2',null,o.name),o.headline?h('div',{class:'note'},o.headline):null),
+    h('div',{class:'row'},h('button',{class:'pill',type:'button',onclick:function(){S.offId=null;S.res=null;S.msg='';render();}},'All offerings'),h('button',{class:'pill txt',type:'button',disabled:true,title:'Arrives in a later stage'},'Edit name'),h('button',{class:'pill txt',type:'button',disabled:true,title:'Arrives in a later stage'},'Retire'))));
+  var list=h('div',{class:'list panelc'},inps.map(function(i,ii){return h('button',{class:'irow'+(ii===S.offInp?' on':''),type:'button',onclick:function(){S.offInp=ii;S.res=null;S.msg='';S.form={};render();}},sq(ICN_OFFER,'steel',36,10,22),h('span',{class:'t'},h('b',null,i.name),statusEl(inputState(i.key))),h('span',{class:'chev'},ico(ICN.chev,14,4.5)));}));
+  return h('div',null,bar,h('div',{class:'cols'},list,detail(null,inp)));}
 function detail(cat,inp){var rs=recsFor(inp.key),live=rs.filter(function(r){return r.status==='approved'||r.status==='pending'||r.status==='draft';}),gone=rs.filter(function(r){return r.status==='retired'||r.status==='rejected';});
   return h('div',{class:'card'},h('div',{class:'dh'},h('h2',null,inp.name),statusEl(inputState(inp.key))),h('div',{class:'note'},inp.ask),h('div',{class:'mono'},inp.key),
     h('div',{class:'lab'},rs.some(function(r){return r.status==='approved';})?'Live now':rs.some(function(r){return r.status==='pending';})?'Open for review':'Entries'),
@@ -124,7 +135,7 @@ function entryCard(r){var st=r.status,acts=[];
   if(st==='approved')acts.push(h('button',{class:'pill sm',type:'button',disabled:S.busy,onclick:function(){recAct(r.tag,'retire',{},'Retire');}},'Retire'));
   return h('div',{class:'ckbox'},h('div',{class:'row'},h('span',{class:'mono'},r.tag),statusEl({k:st==='approved'?'live':st==='pending'?'review':'off',t:st==='pending'?'Open for review':st==='approved'?'Live':st})),
     h('div',{style:'white-space:pre-wrap;margin:6px 0'},wordingOf(r)),
-    h('div',{class:'note'},[r.sourceDate&&'Source date '+r.sourceDate,r.proposedBy&&'proposed by '+r.proposedBy,r.approvedBy&&'approved by '+r.approvedBy].filter(Boolean).join(' · ')),
+    h('div',{class:'note'},[r.approvedBy&&'Approved by '+r.approvedBy+(r.approvedAt?', '+fmtD(r.approvedAt):'')+'.',!r.approvedBy&&r.proposedBy&&'Proposed by '+r.proposedBy+'.',r.sourceDate&&'Source date '+r.sourceDate+'.'].filter(Boolean).join(' ')),
     acts.length?h('div',{class:'row',style:'margin-top:8px'},acts):null);}
 function proposeForm(inp){var f=S.form,text=h('textarea',{class:'fld',placeholder:'The entry as it should read once approved',rows:3,value:f.text||''}),date=h('input',{class:'fld one fit',type:'date',value:f.date||today()});
   text.addEventListener('input',function(){f.text=text.value;});date.addEventListener('input',function(){f.date=date.value;});
