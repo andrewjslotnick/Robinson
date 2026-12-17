@@ -9,7 +9,7 @@ function anthropic({ apiKey = process.env.ANTHROPIC_API_KEY, baseUrl = process.e
       const r = await fetch(baseUrl.replace(/\/$/, '') + '/v1/messages', {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-api-key': apiKey || '', 'anthropic-version': '2023-06-01' },
-        body: JSON.stringify({ model, max_tokens: maxTokens, temperature: 0, system, messages: [{ role: 'user', content: user }] })
+        body: JSON.stringify({ model, max_tokens: maxTokens, system, messages: [{ role: 'user', content: user }] })
       });
       if (!r.ok) throw new Error('model http ' + r.status + ': ' + (await r.text()).slice(0, 300));
       const j = await r.json();
