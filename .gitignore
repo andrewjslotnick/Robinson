@@ -1,0 +1,2 @@
+app/workspaces/*.db*
+node_modules
