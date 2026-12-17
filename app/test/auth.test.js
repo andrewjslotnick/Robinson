@@ -33,3 +33,11 @@ test('expired link and expired session are rejected', async () => {
 test('logout kills the session', async () => {
   const { cookie } = await signIn('a@x.com'); await post('/auth/logout', {}, { cookie });
   assert.equal((await fetch(base + '/api/clients/client-a/records', { headers: { cookie } })).status, 401); });
+test('bootstrap: ROBINSON_INVITES seeds an empty grain-house workspace and grants the invite, once', async () => {
+  process.env.ROBINSON_INVITES = 'owner@x.com:grain-house';
+  sent.length = 0; assert.equal((await post('/auth/request', { email: 'owner@x.com' })).status, 200);
+  assert.equal(sent.length, 1);
+  const ws = workspace('grain-house'); assert.equal(await ws.count('records'), 181); assert.equal(await ws.count('log'), 217);
+  await ws.put('records', '#mine1', { tag: '#mine1', status: 'pending', wording: 'kept' });
+  await post('/auth/request', { email: 'owner@x.com' }); assert.equal(await ws.count('records'), 182); // not re-seeded
+  delete process.env.ROBINSON_INVITES; });

@@ -35,6 +35,12 @@ function workspace(clientId) {
         ON CONFLICT(client_id,col,id) DO UPDATE SET data=excluded.data, version=version+1, updatedAt=excluded.updatedAt`,
         args: [clientId, col, String(id), JSON.stringify(data), version || 1, new Date().toISOString(), clientId, col] });
     },
+    async putMany(col, rows) { // rows: [{id, data, version}]. Batched writes, used for seeding.
+      need(col); const d = await db();
+      for (let i = 0; i < rows.length; i += 100) await d.batch(rows.slice(i, i + 100).map((r, j) => ({ sql: `INSERT INTO items(client_id,col,id,data,version,updatedAt,seq) VALUES(?,?,?,?,?,?,?)
+        ON CONFLICT(client_id,col,id) DO UPDATE SET data=excluded.data, updatedAt=excluded.updatedAt`, args: [clientId, col, String(r.id), JSON.stringify(r.data), r.version || 1, new Date().toISOString(), i + j + 1] })), 'write');
+    },
+    async count(col) { need(col); return Number((await (await db()).execute({ sql: 'SELECT COUNT(*) AS n FROM items WHERE client_id=? AND col=?', args: [clientId, col] })).rows[0].n); },
     async get(col, id) { need(col); const r = (await (await db()).execute({ sql: 'SELECT data FROM items WHERE client_id=? AND col=? AND id=?', args: [clientId, col, String(id)] })).rows[0]; return r ? parse(r) : null; },
     async all(col) { need(col); return (await (await db()).execute({ sql: 'SELECT data FROM items WHERE client_id=? AND col=? ORDER BY seq', args: [clientId, col] })).rows.map(parse); },
     records() { return ws.all('records'); },

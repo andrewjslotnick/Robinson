@@ -6,6 +6,7 @@ const integrity = require('./integrity');
 const { anthropic } = require('./llm');
 const auth = require('./auth');
 const flows = require('./flows');
+const bootstrap = require('./bootstrap');
 // Mailer: Resend when RESEND_API_KEY is set (sender in ROBINSON_MAIL_FROM), console when ROBINSON_MAILER=console, otherwise nothing is sent.
 const mailer = { send: async (to, link) => {
   if (process.env.ROBINSON_MAILER === 'console') console.log('sign-in link for', to, link);
@@ -22,6 +23,7 @@ async function body(req) { let s = ''; for await (const c of req) s += c; return
 
 const handler = async (req, res) => {
   try {
+    await bootstrap.ensure();
     const u = new URL(req.url, 'http://x'), p = u.pathname.split('/').filter(Boolean);
     if (req.method === 'POST' && u.pathname === '/auth/request') { // same answer whether or not the email is invited
       const email = (await body(req)).email, t = await auth.requestLink(email);

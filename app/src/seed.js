@@ -6,7 +6,7 @@ async function seed(clientId, dir) {
   const ws = workspace(clientId);
   for (const c of COLLECTIONS) {
     const f = path.join(dir, c + '.json'); if (!fs.existsSync(f)) continue;
-    for (const row of JSON.parse(fs.readFileSync(f, 'utf8'))) await ws.put(c, row.id, row.data, row.version);
+    await ws.putMany(c, JSON.parse(fs.readFileSync(f, 'utf8')));
   }
   return ws;
 }
