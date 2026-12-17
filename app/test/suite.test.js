@@ -55,3 +55,7 @@ test('model verdict parsing rejects unknown verdicts and non-JSON', () => {
   assert.equal(integrity.parseVerdict('x {"verdict":"none"} y').verdict, 'none');
 });
 test('v4 logic modules load', () => { ['records', 'migrate', 'freshness', 'check'].forEach(m => require('../logic/' + m + '.js')); });
+test('main-export case set (approved re-targeting): code check 10 of 38 caught, 0 of 20 clean flagged', async () => {
+  const r = await ev.run({ mode: 'code', recordsFile: path.join(__dirname, '../seed/main/records_flat.json'), casesFile: path.join(__dirname, '../seed/test_cases_main.json') });
+  assert.equal(r.summary.tot.conflicts, 38); assert.equal(r.summary.tot.codeCaught, 10); assert.equal(r.summary.tot.clean, 20); assert.equal(r.summary.tot.codeFalse, 0);
+});

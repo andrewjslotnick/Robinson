@@ -48,5 +48,5 @@ function report(s, mode) {
 module.exports = { run, report, summarize, recorded };
 if (require.main === module) {
   const a = process.argv.slice(2), mode = a.includes('--live') ? 'live' : a.includes('--replay') ? 'replay' : 'code', cf = a.find(x => x.endsWith('.json'));
-  run({ casesFile: cf, mode }).then(r => { console.log(report(r.summary, mode)); });
+  run({ casesFile: cf, mode, recordsFile: cf && /main/.test(cf) ? path.join(__dirname, '../seed/main/records_flat.json') : undefined }).then(r => { console.log(report(r.summary, mode)); });
 }
