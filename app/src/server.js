@@ -18,6 +18,7 @@ const mailer = { send: async (to, link) => {
 } };
 const baseUrl = () => process.env.ROBINSON_BASE_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? 'https://' + process.env.VERCEL_PROJECT_PRODUCTION_URL : 'http://127.0.0.1:3000');
 const PUBLIC = path.join(__dirname, '../public');
+const MIME = { '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.html': 'text/html; charset=utf-8' };
 
 function send(res, code, body, type = 'application/json') { res.writeHead(code, { 'content-type': type }); res.end(type === 'application/json' ? JSON.stringify(body) : body); }
 async function body(req) { let s = ''; for await (const c of req) s += c; return s ? JSON.parse(s) : {}; }
@@ -46,6 +47,7 @@ const handler = async (req, res) => {
     if (p[0] === 'api' && p[1] === 'clients' && p[2]) {
       const ws = workspace(p[2]);
       if (req.method === 'GET' && p[3] === 'records') return send(res, 200, await ws.records());
+      if (req.method === 'GET' && p[3] === 'log') return send(res, 200, await ws.all('log'));
       if (req.method === 'GET' && p[3] === 'model-calls') return send(res, 200, await ws.modelCalls());
       if (req.method === 'POST' && p[3] === 'records') { // /records, /records/:tag/approve|reject|retire
         const b = await body(req), o = { llm: server.llm || anthropic() }, me = await auth.userFor(auth.cookie(req));
@@ -62,8 +64,8 @@ const handler = async (req, res) => {
       }
     }
     if (req.method === 'GET') {
-      const f = path.join(PUBLIC, p.join('/') || 'index.html');
-      if (f.startsWith(PUBLIC) && fs.existsSync(f) && fs.statSync(f).isFile()) return send(res, 200, fs.readFileSync(f), 'text/html; charset=utf-8');
+      const f = path.join(PUBLIC, u.pathname === '/v4' ? 'v4.html' : (p.join('/') || 'index.html'));
+      if (f.startsWith(PUBLIC + path.sep) && fs.existsSync(f) && fs.statSync(f).isFile()) return send(res, 200, fs.readFileSync(f), MIME[path.extname(f)] || 'text/html; charset=utf-8');
     }
     send(res, 404, { error: 'not found' });
   } catch (e) { console.error(e); send(res, 500, { error: 'server error' }); }

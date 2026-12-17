@@ -17,3 +17,7 @@ Extracted from v4, not yet wired into any page: `public/v4.css` (v4 stylesheet, 
 5. Ask Robinson panel, then the social module and calendar.
 
 Branding assets (56 icons, logos, images) were not exported; the accent color per client is in `grain_house_data/clients.json`.
+
+## Stage 1 status (built)
+Served at `/v4` (`public/v4.html`, `public/v4.js`); the narrow UI stays at `/`. Shell, Home (attention list, Brand Harness grid, recent changes), Harness (propose, approve, reject, retire through the integrity-check API, acknowledge-with-reason), Activity, Check a source, Model calls. Added `GET /api/clients/:id/log`; static files carry their own content types. Fixed: approve, reject and retire failed on seeded rows (stored as `comp1`, looked up as `#comp1`).
+Not in Stage 1: review dates and freshness (Stage 2), entries with keys outside the catalog (`offer.*`, `p.*`; Stage 3), `GET /sources`, record edit.
