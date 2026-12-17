@@ -1,0 +1,21 @@
+{
+ "status": "PROPOSED, not approved. Source: tag shifts and wording edits between the 177-record test copy and the 181-record main export.",
+ "changes": {
+  "A1": {"action": "exclude", "why": "The positioning line ('Grain House is a CMO-led marketing team that runs on AI...') is stored nowhere in the main export. #desc4 only describes it. Restore the line as a record, then re-add the case against it."},
+  "C1": {"action": "exclude", "why": "Reworded restatement of the same missing positioning line. #desc6 is now the 'senior people / AI production' line, a different fact. Re-add once the line is restored."},
+  "A2": {"action": "retarget", "against": ["#desc6"], "why": "Test copy #desc5 text now sits in #desc6, lightly reworded ('every agent and skill' for 'all of our AI assets')."},
+  "B1": {"action": "retarget", "against": ["#problem2", "#problem3"], "why": "#problem1 in the main export is a different narrative with no figure. The 54% lines are #problem2 and #problem3."},
+  "B3": {"action": "retarget", "against": ["#problem2", "#problem3"], "why": "Same as B1."},
+  "D1": {"action": "retarget", "against": ["#desc6", "#msg9"], "why": "Senior-oversight claim: #desc6 (new text) and #msg9. #desc5 is now the copyright line."},
+  "D5": {"action": "retarget", "against": ["#icp5", "#icp7"], "why": "Unchanged in meaning. #icp5 was reworded ('For now, the process is...') but still says decision comes from pitch and demo, not an RFP."},
+  "D7": {"action": "retarget", "against": ["#desc6", "#msg9"], "why": "Human owns judgment: #desc6 and #msg9."},
+  "D8": {"action": "retarget", "against": ["#msg7", "#msg9"], "why": "Drop #desc5 (now copyright text)."},
+  "S8": {"action": "retarget", "against": ["#desc6", "#diff5"], "why": "Who builds and maintains the assets: #desc6 and #diff5."},
+  "S9": {"action": "retarget", "against": ["#desc6"], "why": "Grain House uses AI for production: #desc6."},
+  "T2": {"action": "retarget", "against": ["#proof1", "#problem2", "#problem3"], "why": "Drop #problem1 (no figure in main)."},
+  "T3": {"action": "retarget", "against": ["#proof1", "#problem2", "#problem3"], "why": "Same as T2."},
+  "T5": {"action": "retarget", "against": ["#desc2"], "why": "The 'Chosen November 18, 2026' text moved from #desc1 to #desc2."},
+  "T13": {"action": "retarget", "against": ["#desc5"], "why": "Copyright text moved from #desc4 to #desc5."},
+  "T14": {"action": "retarget", "against": ["#desc2"], "why": "Same as T5."}
+ }
+}
