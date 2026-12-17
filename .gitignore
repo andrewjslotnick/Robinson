@@ -1,3 +1,5 @@
 app/workspaces/*.db*
 node_modules
 app/invites.local.json
+.env*
+!.env.example
