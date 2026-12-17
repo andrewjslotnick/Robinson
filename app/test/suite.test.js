@@ -20,7 +20,7 @@ test('workspaces are separate per client', () => {
   const a = workspace('client-a'), b = workspace('client-b');
   a.put('records', '#x1', { tag: '#x1' });
   assert.equal(b.get('records', '#x1'), null);
-  assert.throws(() => workspace('../evil'));
+  assert.throws(() => workspace('../evil')); assert.throws(() => workspace('_auth'));
 });
 test('v4 schema check on the main export still reports the known 18 violations', () => {
   assert.equal(S.validate(workspace('grain-house').records()).length, 18);

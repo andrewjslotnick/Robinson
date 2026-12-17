@@ -4,6 +4,9 @@ const http = require('http'), fs = require('fs'), path = require('path');
 const { workspace } = require('./db');
 const integrity = require('./integrity');
 const { anthropic } = require('./llm');
+const auth = require('./auth');
+// Mailer: set ROBINSON_MAILER=console for development (prints the link). No email provider is wired yet, so production sends nothing.
+const mailer = { send: async (to, link) => { if (process.env.ROBINSON_MAILER === 'console') console.log('sign-in link for', to, link); } };
 const PUBLIC = path.join(__dirname, '../public');
 
 function send(res, code, body, type = 'application/json') { res.writeHead(code, { 'content-type': type }); res.end(type === 'application/json' ? JSON.stringify(body) : body); }
@@ -12,6 +15,22 @@ async function body(req) { let s = ''; for await (const c of req) s += c; return
 const server = http.createServer(async (req, res) => {
   try {
     const u = new URL(req.url, 'http://x'), p = u.pathname.split('/').filter(Boolean);
+    if (req.method === 'POST' && u.pathname === '/auth/request') { // same answer whether or not the email is invited
+      const email = (await body(req)).email, t = auth.requestLink(email);
+      if (t) await server.mailer.send(String(email).trim().toLowerCase(), (process.env.ROBINSON_BASE_URL || 'http://127.0.0.1:3000') + '/auth/callback?token=' + t);
+      return send(res, 200, { ok: true });
+    }
+    if (req.method === 'GET' && u.pathname === '/auth/callback') {
+      const s = auth.redeem(u.searchParams.get('token'));
+      if (!s) return send(res, 401, { error: 'link invalid or expired' });
+      res.writeHead(302, { 'set-cookie': `rob_session=${s}; HttpOnly; SameSite=Lax; Path=/; Max-Age=1209600${process.env.NODE_ENV === 'production' ? '; Secure' : ''}`, location: '/' }); return res.end();
+    }
+    if (req.method === 'POST' && u.pathname === '/auth/logout') { auth.logout(auth.cookie(req)); return send(res, 200, { ok: true }); }
+    if (p[0] === 'api') {
+      const me = auth.userFor(auth.cookie(req));
+      if (!me) return send(res, 401, { error: 'sign in required' });
+      if (p[1] === 'clients' && p[2] && !auth.canAccess(me, p[2])) return send(res, 403, { error: 'no access to this client' });
+    }
     if (p[0] === 'api' && p[1] === 'clients' && p[2]) {
       const ws = workspace(p[2]);
       if (req.method === 'GET' && p[3] === 'records') return send(res, 200, ws.records());
@@ -29,4 +48,5 @@ const server = http.createServer(async (req, res) => {
   } catch (e) { send(res, 500, { error: String(e.message || e) }); }
 });
 if (require.main === module) server.listen(process.env.PORT || 3000, '127.0.0.1', () => console.log('robinson on', server.address().port));
+server.mailer = mailer;
 module.exports = server;

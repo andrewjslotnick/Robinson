@@ -6,7 +6,7 @@ const DIR = process.env.ROBINSON_WORKSPACES || path.join(__dirname, '../workspac
 const COLLECTIONS = ['sources', 'offerings', 'records', 'entries', 'log', 'cal', 'backups'];
 const open = {};
 
-function safeId(id) { if (!/^[a-z0-9_-]{1,64}$/i.test(String(id))) throw new Error('bad client id'); return String(id); }
+function safeId(id) { if (!/^[a-z0-9][a-z0-9_-]{0,63}$/i.test(String(id))) throw new Error('bad client id'); return String(id); }
 
 function workspace(clientId) {
   clientId = safeId(clientId);

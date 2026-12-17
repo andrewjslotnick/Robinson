@@ -8,4 +8,6 @@ Run from `app/` with Node 22.5+ (uses built-in `node:sqlite`, no npm dependencie
 
 Layout: `logic/` ported v4 modules; `src/integrity.js` code check then model check (model advises only, failure returns `unchecked`, never `clear`); `src/shortlist.js` JS port of `code/shortlist.py`; `prompts/` prompt v2; every model call is stored in the workspace table `model_calls`.
 
-Not done yet: live-model run, 20 new harder cases, sign-in, UI, wiring triggers into UI flows, deploy.
+Sign-in: magic links (`src/auth.js`), 15 min single-use links, 14 day sessions, hashes only stored, per-client membership checked on every `/api/clients/:id` route. Invite with `auth.grant(email, clientId)`. No email provider is wired: set `ROBINSON_MAILER=console` to print links in development.
+
+Not done yet: live-model run, 20 harder cases, UI, retire and source-upload UI flows, email provider, deploy.
