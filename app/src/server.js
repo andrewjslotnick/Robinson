@@ -47,6 +47,7 @@ const handler = async (req, res) => {
     if (p[0] === 'api' && p[1] === 'clients' && p[2]) {
       const ws = workspace(p[2]);
       if (req.method === 'GET' && p[3] === 'records') return send(res, 200, await ws.records());
+      if (req.method === 'GET' && p[3] === 'offerings') return send(res, 200, await ws.rows('offerings'));
       if (req.method === 'GET' && p[3] === 'log') return send(res, 200, await ws.all('log'));
       if (req.method === 'GET' && p[3] === 'model-calls') return send(res, 200, await ws.modelCalls());
       if (req.method === 'POST' && p[3] === 'records') { // /records, /records/:tag/approve|reject|retire

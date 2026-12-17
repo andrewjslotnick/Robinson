@@ -43,6 +43,7 @@ function workspace(clientId) {
     async count(col) { need(col); return Number((await (await db()).execute({ sql: 'SELECT COUNT(*) AS n FROM items WHERE client_id=? AND col=?', args: [clientId, col] })).rows[0].n); },
     async get(col, id) { need(col); const r = (await (await db()).execute({ sql: 'SELECT data FROM items WHERE client_id=? AND col=? AND id=?', args: [clientId, col, String(id)] })).rows[0]; return r ? parse(r) : null; },
     async all(col) { need(col); return (await (await db()).execute({ sql: 'SELECT data FROM items WHERE client_id=? AND col=? ORDER BY seq', args: [clientId, col] })).rows.map(parse); },
+    async rows(col) { need(col); return (await (await db()).execute({ sql: 'SELECT id, data FROM items WHERE client_id=? AND col=? ORDER BY seq', args: [clientId, col] })).rows.map(r => Object.assign({ id: r.id }, parse(r))); },
     records() { return ws.all('records'); },
     async logModelCall(c) {
       await (await db()).execute({ sql: 'INSERT INTO model_calls(client_id,at,trigger,model,prompt_version,input,output,error,ms) VALUES(?,?,?,?,?,?,?,?,?)',

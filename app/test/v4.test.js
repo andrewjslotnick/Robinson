@@ -37,3 +37,9 @@ test('lifecycle works on seeded rows stored under the bare tag (comp1, not #comp
   assert.equal((await ws.get('records', 'zz1')).status, 'approved'); assert.equal(await ws.get('records', '#zz1'), null);
   const r = await flows.retire(ws, 'a@x.com', '#zz1', { acknowledge: 'test reason' }, { llm }); assert.ok(r.tag || r.check);
   assert.equal((await ws.get('records', 'zz1')).status, 'retired'); });
+
+test('offerings endpoint returns rows with their ids, per client', async () => {
+  await workspace('client-a').put('offerings', 'pxyz', { name: 'Core', seq: 1, retired: false });
+  const a = await cookie('a@x.com'), r = await fetch(base + '/api/clients/client-a/offerings', { headers: { cookie: a } });
+  assert.equal(r.status, 200); const j = await r.json(); assert.equal(j[0].id, 'pxyz'); assert.equal(j[0].name, 'Core');
+  assert.equal((await fetch(base + '/api/clients/client-b/offerings', { headers: { cookie: a } })).status, 403); });
