@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Robinson</title>
+<style>
+:root{--bg:#faf7f3;--fg:#241e1a;--mut:#756b63;--line:#e4dcd3;--acc:#b5532f;--ok:#2f6f4f;--warn:#9a6a00;--bad:#a63232;--card:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#1c1816;--fg:#f1ebe5;--mut:#a69b92;--line:#3a322d;--card:#26201d;--acc:#e08a65}}
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--fg)}
+header{display:flex;gap:16px;align-items:center;padding:12px 24px;border-bottom:1px solid var(--line)}header h1{font-size:18px;margin:0;color:var(--acc)}
+nav button{background:none;border:0;padding:6px 10px;color:var(--mut);cursor:pointer;font:inherit}nav button.on{color:var(--fg);border-bottom:2px solid var(--acc)}
+main{max-width:920px;margin:24px auto;padding:0 24px}.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px 16px;margin:10px 0}
+button.p{background:var(--acc);color:#fff;border:0;border-radius:6px;padding:7px 14px;cursor:pointer;font:inherit}button.s{background:none;border:1px solid var(--line);color:var(--fg);border-radius:6px;padding:5px 10px;cursor:pointer;font:inherit}
+input,select,textarea{width:100%;font:inherit;padding:7px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--fg)}textarea{min-height:90px}label{display:block;margin:10px 0 3px;color:var(--mut);font-size:13px}
+.tag{font-family:monospace;color:var(--acc)}.pill{font-size:12px;padding:1px 8px;border-radius:10px;border:1px solid var(--line);color:var(--mut)}.approved{color:var(--ok)}.pending{color:var(--warn)}.retired,.rejected{color:var(--mut)}
+.flag{border-left:3px solid var(--bad)}.clear{border-left:3px solid var(--ok)}.unchecked{border-left:3px solid var(--warn)}.q{color:var(--mut);font-style:italic}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+</style></head><body><div id="app"></div>
+<script>
+// Rendering uses textContent only, so stored text can never run as markup.
+var app=document.getElementById('app'),S={me:null,cid:null,tab:'entries',recs:[],filter:'live',res:null,msg:''};
+function h(t,a){var e=document.createElement(t);a=a||{};for(var k in a){if(k==='on')for(var v in a.on)e.addEventListener(v,a.on[v]);else if(k==='class')e.className=a[k];else e.setAttribute(k,a[k]);}
+ for(var i=2;i<arguments.length;i++){var c=arguments[i];if(c==null||c===false)continue;if(Array.isArray(c))c.forEach(function(x){x&&e.append(x)});else e.append(c.nodeType?c:document.createTextNode(c));}return e;}
+function api(path,body){return fetch('/api'+path,body===undefined?{}:{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}).then(function(r){return r.json().then(function(j){if(r.status===401){S.me=null;render();throw new Error('signed out');}if(!r.ok)throw new Error(j.error||r.status);return j;});});}
+function load(){return api('/clients/'+S.cid+'/records').then(function(r){S.recs=r;render();});}
+function render(){app.replaceChildren(S.me?shell():signIn());}
+function signIn(){var em=h('input',{type:'email',placeholder:'you@company.com'}),done=h('p',{class:'q'});
+ return h('main',null,h('h1',{style:'color:var(--acc)'},'Robinson'),h('p',null,'Sign in with your email. If it is invited, a link will arrive.'),em,h('p',null,h('button',{class:'p',on:{click:function(){fetch('/auth/request',{method:'POST',body:JSON.stringify({email:em.value})}).then(function(){done.textContent='If that address is invited, a sign-in link is on its way.';});}}},'Send link')),done);}
+function shell(){var tabs=[['entries','Entries'],['propose','Propose entry'],['source','Check a source'],['log','Model calls']];
+ return h('div',null,h('header',null,h('h1',null,'Robinson'),S.me.clients.length>1?h('select',{style:'width:auto',on:{change:function(e){S.cid=e.target.value;load();}}},S.me.clients.map(function(c){var o=h('option',{value:c},c);if(c===S.cid)o.selected=true;return o;})):h('span',null,S.cid),
+  h('nav',null,tabs.map(function(t){return h('button',{class:S.tab===t[0]?'on':'',on:{click:function(){S.tab=t[0];S.res=null;S.msg='';render();}}},t[1]);})),h('span',{style:'margin-left:auto;color:var(--mut)'},S.me.email),
+  h('button',{class:'s',on:{click:function(){fetch('/auth/logout',{method:'POST'}).then(function(){S.me=null;render();});}}},'Sign out')),
+  h('main',null,S.msg&&h('div',{class:'card'},S.msg),S.tab==='entries'?entries():S.tab==='propose'?propose():S.tab==='source'?source():calls()));}
+function verdict(r){if(!r)return null;var cls=r.status==='clear'?'clear':r.status==='unchecked'?'unchecked':'flag';
+ return h('div',{class:'card '+cls},h('strong',null,r.status==='clear'?'Clear: no conflicts found.':r.status==='unchecked'?'Not checked: the model check failed, so this cannot be called clear.':'Flagged for your review'),
+  r.code.map(function(f){return h('p',null,'Code check, ',f.kind,' with ',h('span',{class:'tag'},f.tag),h('br'),h('span',{class:'q'},'Stored: '+f.stored));}),
+  r.model&&r.model.verdict!=='none'&&h('p',null,'Model check, ',r.model.verdict,' with ',h('span',{class:'tag'},r.model.against.join(', ')),' (',r.model.confidence,'). ',r.model.reason,r.model.quote_stored&&h('div',{class:'q'},'Stored: '+r.model.quote_stored)),
+  r.modelError&&h('p',null,r.modelError),h('p',{class:'q'},'The model advises only. You decide.'));}
+function ackBox(onGo,label){var a=h('input',{placeholder:'Why proceed anyway? (logged)'});return h('div',null,h('label',null,'Acknowledge to continue'),a,h('p',null,h('button',{class:'p',on:{click:function(){onGo(a.value);}}},label)));}
+function act(path,body){S.res=null;return api('/clients/'+S.cid+path,body).then(function(j){if(j.blocked){S.res={blocked:true,path:path,body:body,check:j.check};}else S.msg='Done.';return load();}).catch(function(e){S.msg='Error: '+e.message;render();});}
+function entries(){var f=S.filter,list=S.recs.filter(function(r){return f==='live'?r.status==='approved'||r.status==='pending':r.status===f;}).sort(function(a,b){return String(a.tag).localeCompare(b.tag,undefined,{numeric:true});});
+ return h('div',null,h('div',{class:'row'},['live','pending','approved','retired','rejected'].map(function(s){return h('button',{class:S.filter===s?'p':'s',on:{click:function(){S.filter=s;render();}}},s);}),h('span',{class:'q'},list.length+' entries')),
+  S.res&&S.res.blocked&&h('div',null,verdict(S.res.check),ackBox(function(a){act(S.res.path,Object.assign({},S.res.body,{acknowledge:a}));},'Retire anyway')),
+  list.map(function(r){var w=String(r.wording||'').replace(/^Wording: /,'');return h('div',{class:'card'},h('div',{class:'row'},h('span',{class:'tag'},r.tag),h('span',{class:'pill '+r.status},r.status),h('span',{class:'q'},(r.legacy&&r.legacy.key)||''),
+   h('span',{style:'margin-left:auto'},r.status==='pending'&&[h('button',{class:'p',on:{click:function(){act('/records/'+encodeURIComponent(r.tag)+'/approve',{});}}},'Approve'),' ',h('button',{class:'s',on:{click:function(){act('/records/'+encodeURIComponent(r.tag)+'/reject',{});}}},'Reject')],
+    r.status==='approved'&&h('button',{class:'s',on:{click:function(){act('/records/'+encodeURIComponent(r.tag)+'/retire',{});}}},'Retire'))),h('div',null,w.slice(0,500)));}));}
+function propose(){var t=h('select',null,['claim','proof','msg','desc','problem','q','diff','cta'].map(function(x){return h('option',null,x);})),i=h('input',{placeholder:'e.g. narrative.how'}),d=h('input',{type:'date',value:new Date().toISOString().slice(0,10)}),w=h('textarea');
+ function go(a){api('/clients/'+S.cid+'/records',{type:t.value,input:i.value,sourceDate:d.value,wording:w.value,acknowledge:a}).then(function(j){if(j.blocked)S.res={check:j.check,blocked:true};else{S.res={check:j.check};S.msg='Submitted as '+j.tag+', pending your approval.';}load();}).catch(function(e){S.msg='Error: '+e.message;render();});}
+ return h('div',null,h('div',{class:'card'},h('label',null,'Type'),t,h('label',null,'Input (where it belongs)'),i,h('label',null,'Source date (required: the model judges dates)'),d,h('label',null,'Wording'),w,h('p',null,h('button',{class:'p',on:{click:function(){go();}}},'Submit for approval'))),
+  S.res&&[verdict(S.res.check),S.res.blocked&&ackBox(go,'Submit anyway')]);}
+function source(){var n=h('input',{placeholder:'File name'}),d=h('input',{type:'date',value:new Date().toISOString().slice(0,10)}),w=h('textarea',{style:'min-height:200px',placeholder:'Paste the source text. Paragraphs are checked against the harness.'});
+ return h('div',null,h('div',{class:'card'},h('label',null,'Name'),n,h('label',null,'Source date'),d,h('label',null,'Text'),w,h('p',null,h('button',{class:'p',on:{click:function(){api('/clients/'+S.cid+'/sources',{name:n.value,sourceDate:d.value,text:w.value}).then(function(j){S.res=j;render();}).catch(function(e){S.msg='Error: '+e.message;render();});}}},'Check source'))),
+  S.res&&S.res.findings&&h('div',null,h('p',null,S.res.checked+' paragraphs checked, '+S.res.findings.length+' flagged.'+(S.res.truncated?' Only the first 25 were checked.':'')),S.res.findings.map(function(f){return h('div',null,h('p',{class:'q'},f.text),verdict(f.check));})));}
+function calls(){var box=h('div',null,'Loading.');api('/clients/'+S.cid+'/model-calls').then(function(c){box.replaceChildren.apply(box,c.slice().reverse().slice(0,50).map(function(x){return h('div',{class:'card'},h('div',{class:'row'},h('span',{class:'tag'},x.trigger||''),h('span',null,x.model),h('span',{class:'q'},x.prompt_version+' · '+x.at+' · '+x.ms+'ms')),x.error&&h('div',null,'Error: '+x.error),h('details',null,h('summary',null,'Input and output'),h('pre',{style:'white-space:pre-wrap'},x.input+'\n\n'+(x.output||''))));}));});return box;}
+api('/me').then(function(m){S.me=m;S.cid=m.clients[0]||null;S.cid?load():render();}).catch(function(){render();});
+</script></body></html>

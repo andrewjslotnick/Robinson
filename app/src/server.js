@@ -5,6 +5,7 @@ const { workspace } = require('./db');
 const integrity = require('./integrity');
 const { anthropic } = require('./llm');
 const auth = require('./auth');
+const flows = require('./flows');
 // Mailer: set ROBINSON_MAILER=console for development (prints the link). No email provider is wired yet, so production sends nothing.
 const mailer = { send: async (to, link) => { if (process.env.ROBINSON_MAILER === 'console') console.log('sign-in link for', to, link); } };
 const PUBLIC = path.join(__dirname, '../public');
@@ -29,20 +30,30 @@ const server = http.createServer(async (req, res) => {
     if (p[0] === 'api') {
       const me = auth.userFor(auth.cookie(req));
       if (!me) return send(res, 401, { error: 'sign in required' });
+      if (p[1] === 'me') return send(res, 200, { email: me, clients: auth.clientsOf(me) });
       if (p[1] === 'clients' && p[2] && !auth.canAccess(me, p[2])) return send(res, 403, { error: 'no access to this client' });
     }
     if (p[0] === 'api' && p[1] === 'clients' && p[2]) {
       const ws = workspace(p[2]);
       if (req.method === 'GET' && p[3] === 'records') return send(res, 200, ws.records());
       if (req.method === 'GET' && p[3] === 'model-calls') return send(res, 200, ws.modelCalls());
+      if (req.method === 'POST' && p[3] === 'records') { // /records, /records/:tag/approve|reject|retire
+        const b = await body(req), o = { llm: server.llm || anthropic() }, me = auth.userFor(auth.cookie(req));
+        if (!p[4]) return send(res, 200, await flows.submit(ws, me, b, o));
+        const tag = decodeURIComponent(p[4]);
+        if (p[5] === 'approve') return send(res, 200, flows.approve(ws, me, tag));
+        if (p[5] === 'reject') return send(res, 200, flows.reject(ws, me, tag, b.reason));
+        if (p[5] === 'retire') return send(res, 200, await flows.retire(ws, me, tag, b, o));
+      }
+      if (req.method === 'POST' && p[3] === 'sources') return send(res, 200, await flows.sourceCheck(ws, auth.userFor(auth.cookie(req)), await body(req), { llm: server.llm || anthropic() }));
       if (req.method === 'POST' && p[3] === 'integrity-check') {
         const b = await body(req);
-        return send(res, 200, await integrity.check(ws, { id: b.id, input: b.input, text: b.text, sourceDate: b.sourceDate, self: b.self }, { trigger: b.trigger, llm: anthropic() }));
+        return send(res, 200, await integrity.check(ws, { id: b.id, input: b.input, text: b.text, sourceDate: b.sourceDate, self: b.self }, { trigger: b.trigger, llm: server.llm || anthropic() }));
       }
     }
     if (req.method === 'GET') {
       const f = path.join(PUBLIC, p.join('/') || 'index.html');
-      if (f.startsWith(PUBLIC) && fs.existsSync(f) && fs.statSync(f).isFile()) return send(res, 200, fs.readFileSync(f), 'text/html');
+      if (f.startsWith(PUBLIC) && fs.existsSync(f) && fs.statSync(f).isFile()) return send(res, 200, fs.readFileSync(f), 'text/html; charset=utf-8');
     }
     send(res, 404, { error: 'not found' });
   } catch (e) { send(res, 500, { error: String(e.message || e) }); }

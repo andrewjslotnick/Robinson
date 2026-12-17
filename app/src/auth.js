@@ -36,6 +36,7 @@ function userFor(session, now = Date.now()) { open(); if (!session) return null;
   return r && r.expires >= now ? r.email : null; }
 function logout(session) { open(); db.prepare('DELETE FROM sessions WHERE hash=?').run(sha(String(session))); }
 function canAccess(email, clientId) { open(); return !!email && !!db.prepare('SELECT 1 FROM memberships WHERE email=? AND clientId=?').get(email, clientId); }
+function clientsOf(email) { open(); return db.prepare('SELECT clientId FROM memberships WHERE email=? ORDER BY clientId').all(email).map(r => r.clientId); }
 function reset() { if (db) { db.close(); db = null; } }
 const cookie = req => (String(req.headers.cookie || '').match(/(?:^|;\s*)rob_session=([^;]+)/) || [])[1];
-module.exports = { grant, requestLink, redeem, userFor, logout, canAccess, cookie, reset, LINK_TTL_MS };
+module.exports = { grant, requestLink, redeem, userFor, logout, canAccess, clientsOf, cookie, reset, LINK_TTL_MS };
