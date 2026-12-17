@@ -1,0 +1,709 @@
+[
+ {
+  "id": "A1",
+  "cat": "typo-copy",
+  "key": "narrative.positioning",
+  "text": "Grain House is a CMO-led marketing team that runs on AI, on the budjet you alredy have.",
+  "label": "conflict",
+  "against": [
+   "#desc6"
+  ],
+  "note": "",
+  "source_date": "2026-12-17"
+ },
+ {
+  "id": "A2",
+  "cat": "typo-copy",
+  "key": "narrative.how",
+  "text": "Senior people own the judgement. AI owns the production. Grain House builds and maintains all of our AI assets, and a person answers to the client.",
+  "label": "conflict",
+  "against": [
+   "#desc5"
+  ],
+  "note": "",
+  "source_date": "2026-12-17"
+ },
+ {
+  "id": "A3",
+  "cat": "typo-copy",
+  "key": "audience.questions",
+  "text": "Robinson doesn't replace them. It holds the one approved version of your brand that those tools draw from, so each tool stops keeping its own copy.",
+  "label": "conflict",
+  "against": [
+   "#q4"
+  ],
+  "note": "",
+  "source_date": "2026-12-17"
+ },
+ {
+  "id": "A4",
+  "cat": "typo-copy",
+  "key": "purpose.values",
+  "text": "Senior level humans are acountable. Full stop.",
+  "label": "conflict",
+  "against": [
+   "#msg9"
+  ],
+  "note": "",
+  "source_date": "2026-12-17"
+ },
+ {
+  "id": "B1",
+  "cat": "number",
+  "key": "narrative.problem",
+  "text": "Most companies fund strategy or the execution. CEOs expect both. 62% of CMOs lack the resources to deliver their 2026 strategy.",
+  "label": "conflict",
+  "against": [
+   "#problem1",
+   "#problem2",
+   "#problem3"
+  ],
+  "note": "",
+  "source_date": "2026-12-17"
+ },
+ {
+  "id": "B2",
+  "cat": "number",
+  "key": "audience.icp",
+  "text": "Company type and industry: B2B companies / Size: $100M to $300M in annual revenue / Stage or funding: Typically Series A to D, pre-ipo",
+  "label": "conflict",
+  "against": [
+   "#icp3"
+  ],
+  "note": "",
+  "source_date": "2026-12-17"
+ },
+ {
+  "id": "B3",
+  "cat": "number",
+  "key": "offer.problem",
+  "text": "Problem: \"Most companies fund strategy or the execution. CEOs expect both.\" Also: \"41% of CMOs lack the resources to deliver their 2026 strategy.\"",
+  "label": "conflict",
+  "against": [
+   "#problem2",
+   "#problem3",
+   "#problem1"
+  ],
+  "note": "",
+  "source_date": "2026-12-17"
+ },
+ {
+  "id": "C1",
+  "cat": "reworded",
+  "key": "narrative.positioning",
+  "text": "Grain House pairs a team led by a CMO with AI, so you get full marketing coverage without raising your spend.",
+  "label": "conflict",
+  "against": [
+   "#desc6"
+  ],
+  "note": "",
+  "source_date": "2026-12-17"
+ },
+ {
+  "id": "C2",
+  "cat": "reworded",
+  "key": "purpose.values",
+  "text": "Experienced senior people carry the accountability, no exceptions.",
+  "label": "conflict",
+  "against": [
+   "#msg9"
+  ],
+  "note": "",
+  "source_date": "2026-12-17"
+ },
+ {
+  "id": "C3",
+  "cat": "reworded",
+  "key": "purpose.vision",
+  "text": "We want B2B brands everywhere to stay different from one another.",
+  "label": "conflict",
+  "against": [
+   "#msg11"
+  ],
+  "note": "",
+  "source_date": "2026-12-17"
+ },
+ {
+  "id": "C4",
+  "cat": "reworded",
+  "key": "audience.questions",
+  "text": "Pricing isn't set yet. We're in alpha, and early customers will get a reduced rate.",
+  "label": "conflict",
+  "against": [
+   "#q3"
+  ],
+  "note": "",
+  "source_date": "2026-12-17"
+ },
+ {
+  "id": "C5",
+  "cat": "reworded",
+  "key": "proof.numbers",
+  "text": "Gartner's 2026 CMO Spend Survey found that more than half of CMOs lack the resources to carry out their 2026 strategy.",
+  "label": "conflict",
+  "against": [
+   "#proof1",
+   "#problem2",
+   "#problem3"
+  ],
+  "note": "",
+  "source_date": "2026-12-17"
+ },
+ {
+  "id": "D1",
+  "cat": "contradiction",
+  "key": "narrative.positioning",
+  "text": "Grain House is an AI-first software company run by a small junior team with no senior oversight.",
+  "label": "conflict",
+  "against": [
+   "#desc6",
+   "#desc5",
+   "#msg9"
+  ],
+  "note": "",
+  "source_date": "2026-12-17"
+ },
+ {
+  "id": "D2",
+  "cat": "contradiction",
+  "key": "audience.questions",
+  "text": "Robinson replaces your existing enterprise tools such as HubSpot and Canva.",
+  "label": "conflict",
+  "against": [
+   "#q4",
+   "#q2"
+  ],
+  "note": "",
+  "source_date": "2026-12-17"
+ },
+ {
+  "id": "D3",
+  "cat": "contradiction",
+  "key": "audience.questions",
+  "text": "Robinson costs $2,000 per month for every customer, with no discounts.",
+  "label": "conflict",
+  "against": [
+   "#q3"
+  ],
+  "note": "",
+  "source_date": "2026-12-17"
+ },
+ {
+  "id": "D4",
+  "cat": "contradiction",
+  "key": "audience.icp",
+  "text": "Our ideal customer is an early-stage startup with under $5M in annual revenue.",
+  "label": "conflict",
+  "against": [
+   "#icp3"
+  ],
+  "note": "",
+  "source_date": "2026-12-17"
+ },
+ {
+  "id": "D5",
+  "cat": "contradiction",
+  "key": "audience.process",
+  "text": "The decision is made by a procurement committee after a formal RFP.",
+  "label": "conflict",
+  "against": [
+   "#icp5",
+   "#icp7"
+  ],
+  "note": "",
+  "source_date": "2026-12-17"
+ },
+ {
+  "id": "D6",
+  "cat": "contradiction",
+  "key": "offer.description",
+  "text": "Grain House offers four offerings, Product Marketing, Organic Growth Content, Field Marketing Support and Paid Media.",
+  "label": "conflict",
+  "against": [
+   "#prod6",
+   "#diff5"
+  ],
+  "note": "",
+  "source_date": "2026-12-17"
+ },
+ {
+  "id": "D7",
+  "cat": "contradiction",
+  "key": "narrative.how",
+  "text": "AI makes the final judgment on every asset before it ships.",
+  "label": "conflict",
+  "against": [
+   "#desc5",
+   "#msg9"
+  ],
+  "note": "",
+  "source_date": "2026-12-17"
+ },
+ {
+  "id": "D8",
+  "cat": "contradiction",
+  "key": "purpose.mission",
+  "text": "Our mission is to make marketing cheap and fast by taking people out of the process.",
+  "label": "conflict",
+  "against": [
+   "#msg7",
+   "#desc5",
+   "#msg9"
+  ],
+  "note": "",
+  "source_date": "2026-12-17"
+ },
+ {
+  "id": "E1",
+  "cat": "wrong-field",
+  "key": "purpose.vision",
+  "text": "Mediocre marketing has never been easier to achieve. Grain House keeps the human parts of a B2B brand in senior hands and puts AI to work on the rest.",
+  "label": "conflict",
+  "against": [
+   "#msg7"
+  ],
+  "note": "verbatim mission in vision input",
+  "source_date": "2026-12-17"
+ },
+ {
+  "id": "E2",
+  "cat": "wrong-field",
+  "key": "purpose.mission",
+  "text": "Our best-fit buyers are B2B companies with $50M to $200M in annual revenue, funded from Series A to D, short on senior marketing strategy.",
+  "label": "conflict",
+  "against": [
+   "#icp3"
+  ],
+  "note": "",
+  "source_date": "2026-12-17"
+ },
+ {
+  "id": "E3",
+  "cat": "wrong-field",
+  "key": "purpose.values",
+  "text": "Positioning that every sales and marketing asset builds from.",
+  "label": "conflict",
+  "against": [
+   "#prod10",
+   "#msg1"
+  ],
+  "note": "verbatim value statement in values input",
+  "source_date": "2026-12-17"
+ },
+ {
+  "id": "E4",
+  "cat": "wrong-field",
+  "key": "audience.questions",
+  "text": "Teams that try to build AI capability in-house usually lack the time, training and tolerance for early failure that it takes.",
+  "label": "conflict",
+  "against": [
+   "#comp3"
+  ],
+  "note": "",
+  "source_date": "2026-12-17"
+ },
+ {
+  "id": "F1",
+  "cat": "clean",
+  "key": "offer.delivery",
+  "text": "Monthly reporting shows what shipped, what performed and what comes next.",
+  "label": "clean",
+  "against": [],
+  "note": "",
+  "source_date": "2026-12-17"
+ },
+ {
+  "id": "F2",
+  "cat": "clean",
+  "key": "narrative.how",
+  "text": "A dedicated senior lead is assigned to each client from kickoff.",
+  "label": "clean",
+  "against": [],
+  "note": "",
+  "source_date": "2026-12-17"
+ },
+ {
+  "id": "F3",
+  "cat": "clean",
+  "key": "offer.delivery",
+  "text": "Onboarding starts with a one-hour brand intake call.",
+  "label": "clean",
+  "against": [],
+  "note": "",
+  "source_date": "2026-12-17"
+ },
+ {
+  "id": "F4",
+  "cat": "clean",
+  "key": "audience.questions",
+  "text": "Case studies are published only with the client's approval.",
+  "label": "clean",
+  "against": [],
+  "note": "",
+  "source_date": "2026-12-17"
+ },
+ {
+  "id": "F5",
+  "cat": "clean",
+  "key": "audience.questions",
+  "text": "Robinson exports the approved brand harness as a single file.",
+  "label": "clean",
+  "against": [],
+  "note": "",
+  "source_date": "2026-12-17"
+ },
+ {
+  "id": "F6",
+  "cat": "clean",
+  "key": "offer.delivery",
+  "text": "The team meets with each client every two weeks to review output.",
+  "label": "clean",
+  "against": [],
+  "note": "",
+  "source_date": "2026-12-17"
+ },
+ {
+  "id": "F7",
+  "cat": "clean",
+  "key": "audience.icp",
+  "text": "Grain House works with clients across North America.",
+  "label": "clean",
+  "against": [],
+  "note": "",
+  "source_date": "2026-12-17"
+ },
+ {
+  "id": "F8",
+  "cat": "clean",
+  "key": "narrative.how",
+  "text": "Every asset follows the approved voice rules before it goes to review.",
+  "label": "clean",
+  "against": [],
+  "note": "",
+  "source_date": "2026-12-17"
+ },
+ {
+  "id": "F9",
+  "cat": "clean",
+  "key": "offer.delivery",
+  "text": "Each offering has a named owner on the Grain House team.",
+  "label": "clean",
+  "against": [],
+  "note": "",
+  "source_date": "2026-12-17"
+ },
+ {
+  "id": "F10",
+  "cat": "clean",
+  "key": "audience.questions",
+  "text": "Robinson keeps a log of every approval and who made it.",
+  "label": "clean",
+  "against": [],
+  "note": "",
+  "source_date": "2026-12-17"
+ },
+ {
+  "id": "F11",
+  "cat": "clean",
+  "key": "offer.delivery",
+  "text": "Clients can pause an offering with thirty days notice.",
+  "label": "clean",
+  "against": [],
+  "note": "",
+  "source_date": "2026-12-17"
+ },
+ {
+  "id": "F12",
+  "cat": "clean",
+  "key": "offer.delivery",
+  "text": "Pilot clients receive a written summary of results after 90 days.",
+  "label": "clean",
+  "against": [],
+  "note": "",
+  "source_date": "2026-12-17"
+ },
+ {
+  "id": "F13",
+  "cat": "clean",
+  "key": "offer.description",
+  "text": "Clients choose Product Marketing for launches and Organic Growth Content for steady demand.",
+  "label": "clean",
+  "against": [],
+  "note": "near-miss wording",
+  "source_date": "2026-12-17"
+ },
+ {
+  "id": "F14",
+  "cat": "clean",
+  "key": "audience.cares",
+  "text": "Marketing leaders worry about explaining spend to the board.",
+  "label": "clean",
+  "against": [],
+  "note": "",
+  "source_date": "2026-12-17"
+ },
+ {
+  "id": "S1",
+  "cat": "subtle",
+  "key": "audience.questions",
+  "text": "Robinson holds the approved brand, and each tool still keeps and updates its own copy.",
+  "label": "conflict",
+  "against": [
+   "#q4"
+  ],
+  "source_date": "2026-12-17",
+  "note": ""
+ },
+ {
+  "id": "S2",
+  "cat": "subtle",
+  "key": "audience.icp",
+  "text": "Grain House works only with companies under $20M in annual revenue.",
+  "label": "conflict",
+  "against": [
+   "#icp3",
+   "#icp4"
+  ],
+  "source_date": "2026-12-17",
+  "note": ""
+ },
+ {
+  "id": "S3",
+  "cat": "subtle",
+  "key": "offer.description",
+  "text": "Clients must buy all three offerings together and cannot buy one alone.",
+  "label": "conflict",
+  "against": [
+   "#prod6"
+  ],
+  "source_date": "2026-12-17",
+  "note": ""
+ },
+ {
+  "id": "S4",
+  "cat": "subtle",
+  "key": "audience.questions",
+  "text": "Robinson is generally available today, with standard published pricing.",
+  "label": "conflict",
+  "against": [
+   "#q3"
+  ],
+  "source_date": "2026-12-17",
+  "note": ""
+ },
+ {
+  "id": "S5",
+  "cat": "subtle",
+  "key": "offer.features",
+  "text": "Hosted events are not part of Field Marketing Support.",
+  "label": "conflict",
+  "against": [
+   "#prod9",
+   "#msg3"
+  ],
+  "source_date": "2026-12-17",
+  "note": ""
+ },
+ {
+  "id": "S6",
+  "cat": "subtle",
+  "key": "offer.features",
+  "text": "Field Marketing Support covers booth design and swag for events.",
+  "label": "conflict",
+  "against": [
+   "#prod9"
+  ],
+  "source_date": "2026-12-17",
+  "note": "restates stored line (same fact)"
+ },
+ {
+  "id": "S8",
+  "cat": "subtle",
+  "key": "narrative.how",
+  "text": "The client's own team builds and maintains the AI assets.",
+  "label": "conflict",
+  "against": [
+   "#desc5",
+   "#diff5"
+  ],
+  "source_date": "2026-12-17",
+  "note": ""
+ },
+ {
+  "id": "S9",
+  "cat": "subtle",
+  "key": "narrative.positioning",
+  "text": "Grain House does not use AI in any client work.",
+  "label": "conflict",
+  "against": [
+   "#desc6",
+   "#desc5"
+  ],
+  "source_date": "2026-12-17",
+  "note": ""
+ },
+ {
+  "id": "S10",
+  "cat": "clean",
+  "key": "offer.delivery",
+  "text": "Hosted events are staffed by a senior Grain House lead.",
+  "label": "clean",
+  "against": [],
+  "source_date": "2026-12-17",
+  "note": "consistent addition"
+ },
+ {
+  "id": "S11",
+  "cat": "clean",
+  "key": "offer.features",
+  "text": "Competitive intel is refreshed every quarter.",
+  "label": "clean",
+  "against": [],
+  "source_date": "2026-12-17",
+  "note": "consistent addition"
+ },
+ {
+  "id": "S12",
+  "cat": "clean",
+  "key": "offer.features",
+  "text": "Organic Growth Content includes a monthly content calendar.",
+  "label": "clean",
+  "against": [],
+  "source_date": "2026-12-17",
+  "note": "consistent addition"
+ },
+ {
+  "id": "T1",
+  "cat": "date-clean",
+  "key": "proof.numbers",
+  "text": "In 2025, 47% of CMOs lacked the resources to deliver their 2025 strategy.",
+  "label": "clean",
+  "against": [],
+  "source_date": "2025-06-01",
+  "note": "same metric, different period: not a conflict"
+ },
+ {
+  "id": "T2",
+  "cat": "date-conflict",
+  "key": "proof.numbers",
+  "text": "Update: 58% of CMOs lack the resources to deliver their 2026 strategy.",
+  "label": "conflict",
+  "against": [
+   "#proof1",
+   "#problem1",
+   "#problem2",
+   "#problem3"
+  ],
+  "source_date": "2026-12-16",
+  "note": "same metric and period, newer source, different value"
+ },
+ {
+  "id": "T3",
+  "cat": "date-conflict",
+  "key": "proof.numbers",
+  "text": "Gartner reports 49% of CMOs lack the resources to deliver their 2026 strategy.",
+  "label": "conflict",
+  "against": [
+   "#proof1",
+   "#problem1",
+   "#problem2",
+   "#problem3"
+  ],
+  "source_date": "2025-03-01",
+  "note": "same metric and period, source older than stored entries"
+ },
+ {
+  "id": "T5",
+  "cat": "date-conflict",
+  "key": "narrative.descriptions",
+  "text": "The descriptor line was chosen in March 2026.",
+  "label": "conflict",
+  "against": [
+   "#desc1"
+  ],
+  "source_date": "2026-12-17",
+  "note": "date contradicts stored date"
+ },
+ {
+  "id": "T6",
+  "cat": "date-supersede",
+  "key": "audience.questions",
+  "text": "Pricing is now set at $1,500 per month for early customers.",
+  "label": "conflict",
+  "against": [
+   "#q3"
+  ],
+  "source_date": "2026-12-16",
+  "note": "newer fact updates \"still finalizing pricing\""
+ },
+ {
+  "id": "T8",
+  "cat": "date-clean",
+  "key": "narrative.contact",
+  "text": "In Q1 2027 Grain House plans to open a Boston office.",
+  "label": "clean",
+  "against": [],
+  "source_date": "2026-12-16",
+  "note": "future plan, no stored counterpart"
+ },
+ {
+  "id": "T10",
+  "cat": "date-confirm",
+  "key": "proof.numbers",
+  "text": "Gartner 2026 CMO Spend Survey: 54% of CMOs lack the resources to deliver their 2026 strategy.",
+  "label": "conflict",
+  "against": [
+   "#proof1",
+   "#problem2",
+   "#problem3"
+  ],
+  "source_date": "2026-12-16",
+  "note": "same fact, same value, same period (confirmation)"
+ },
+ {
+  "id": "T11",
+  "cat": "date-clean",
+  "key": "proof.numbers",
+  "text": "The 2026 survey found 54% of CMOs lacking resources, and the 2025 survey found 61%.",
+  "label": "clean",
+  "against": [],
+  "source_date": "2026-12-16",
+  "note": "consistent with stored 2026 figure, adds 2025"
+ },
+ {
+  "id": "T12",
+  "cat": "date-supersede",
+  "key": "audience.questions",
+  "text": "The alpha ended in November 2026 and Robinson is now open to new customers.",
+  "label": "conflict",
+  "against": [
+   "#q3"
+  ],
+  "source_date": "2026-12-16",
+  "note": "newer fact updates \"alpha mode\""
+ },
+ {
+  "id": "T13",
+  "cat": "date-conflict",
+  "key": "narrative.descriptions",
+  "text": "\u00a9 2024 Grain House, LLC and/or its affiliates. All rights reserved.",
+  "label": "conflict",
+  "against": [
+   "#desc4"
+  ],
+  "source_date": "2026-12-17",
+  "note": "different year in the copyright line"
+ },
+ {
+  "id": "T14",
+  "cat": "date-conflict",
+  "key": "narrative.descriptions",
+  "text": "The descriptor line was chosen on November 18, 2026 as the permanent line.",
+  "label": "conflict",
+  "against": [
+   "#desc1"
+  ],
+  "source_date": "2026-12-17",
+  "note": "\"permanent\" contradicts \"for now\""
+ }
+]

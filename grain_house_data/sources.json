@@ -1,0 +1,113 @@
+[
+ {
+  "id": "smxge5vx2zmu",
+  "data": {
+   "addedAt": "2026-12-09T17:17:55.286Z",
+   "assetId": "afe0fda8206ded193ff28cf86be108a2",
+   "chars": 10217,
+   "kind": "file",
+   "name": "Grain House slide template.pdf",
+   "textAssetId": "d4ad9070cc6e3c72668f4a5e2cf6a179",
+   "truncated": false,
+   "type": "Official brand document"
+  },
+  "version": 1,
+  "updatedAt": "2026-12-16T14:22:18.51399Z"
+ },
+ {
+  "id": "smxge5vx5kif",
+  "data": {
+   "addedAt": "2026-12-09T17:17:55.289Z",
+   "assetId": "03b2e7c22fc950105c40f330a017687e",
+   "chars": 10517,
+   "kind": "file",
+   "name": "Grain House Brand System.pdf",
+   "textAssetId": "d5faba44e6fcb1922680ff5e984b387f",
+   "truncated": false,
+   "type": "Official brand document"
+  },
+  "version": 1,
+  "updatedAt": "2026-12-16T14:22:18.521839Z"
+ },
+ {
+  "id": "smxgeemo6358",
+  "data": {
+   "addedAt": "2026-12-09T17:24:43.206Z",
+   "assetId": "abefcfff67bb41e47545b6c34cf92ae3",
+   "chars": 23516,
+   "kind": "file",
+   "name": "Grain House Brand Book.pdf",
+   "textAssetId": "4231a60fbd230cd0a2ecef4b06541e43",
+   "truncated": false,
+   "type": "Official brand document"
+  },
+  "version": 1,
+  "updatedAt": "2026-12-16T14:22:18.529964Z"
+ },
+ {
+  "id": "smxgg9ss0819",
+  "data": {
+   "addedAt": "2026-12-09T18:16:57.072Z",
+   "assetId": "19a88482721a9f945ab249e260fdb4c1",
+   "chars": 2673,
+   "kind": "file",
+   "name": "Grain House Iconography Library.pdf",
+   "textAssetId": "9815fc11eb8da24a4bb38c3604fb644c",
+   "truncated": false,
+   "type": "Official brand document"
+  },
+  "version": 1,
+  "updatedAt": "2026-12-16T14:22:18.53783Z"
+ },
+ {
+  "id": "smxi2l6gztdb",
+  "data": {
+   "addedAt": "2026-12-10T21:29:25.763Z",
+   "assetId": "4f7d015db7cec7ea7ca34b1def14d8ba",
+   "chars": 4838,
+   "docDate": "2026-12-10",
+   "kind": "file",
+   "name": "Global_B2B_SaaS_Marketing_Notices.pdf",
+   "suggested": true,
+   "textAssetId": "a4d647ead4a744a4fd922f042ac758cd",
+   "truncated": false,
+   "type": "Brand guide"
+  },
+  "version": 1,
+  "updatedAt": "2026-12-16T14:22:18.547592Z"
+ },
+ {
+  "id": "smxi2ucj7hxa",
+  "data": {
+   "addedAt": "2026-12-10T21:36:33.523Z",
+   "assetId": "d2bc687ef7e21ba9c4dfb9e827d290a0",
+   "chars": 4838,
+   "docDate": "2026-12-10",
+   "kind": "file",
+   "name": "Global_B2B_SaaS_Marketing_Notices.pdf",
+   "suggested": true,
+   "textAssetId": "63192e17b81dbccaaf83e97cdb6d558f",
+   "truncated": false,
+   "type": "Brand guide"
+  },
+  "version": 1,
+  "updatedAt": "2026-12-16T14:22:18.554037Z"
+ },
+ {
+  "id": "smxi35t6glop",
+  "data": {
+   "addedAt": "2026-12-10T21:45:28.312Z",
+   "assetId": "70f534a876b3cb6f9eb07e0225b82d6a",
+   "chars": 4844,
+   "docDate": "2026-12-10",
+   "kind": "file",
+   "name": "Global_B2B_SaaS_Marketing_Notices_Grain_House_2026.pdf",
+   "suggested": true,
+   "textAssetId": "e11be8b37de7f07aa26697ceba3b8233",
+   "truncated": false,
+   "type": "Draft or old version"
+  },
+  "version": 1,
+  "updatedAt": "2026-12-16T14:22:18.56094Z"
+ }
+]

@@ -1,0 +1,83 @@
+[
+ {
+  "id": "imxhob1v2669b",
+  "data": {
+   "au": "Insiders",
+   "cat": "soc",
+   "ch": "LinkedIn",
+   "cta": "Feedback\nTry it with your brand",
+   "date": "2026-12-16",
+   "go": "Drive interest in the launch",
+   "init": "nmxho4qtv0q7i",
+   "kind": "item",
+   "oth": "",
+   "st": 0,
+   "theme": null,
+   "title": "Announcement: Robinson v2 prototype",
+   "ty": "Product announcement"
+  },
+  "version": 1,
+  "updatedAt": "2026-12-16T14:22:18.568605Z"
+ },
+ {
+  "id": "imxhob1v2xxqe",
+  "data": {
+   "au": "Insiders",
+   "cat": "soc",
+   "ch": "LinkedIn",
+   "cta": "Feedback\nTry it with your brand",
+   "date": "2026-12-09",
+   "go": "Build awareness before launch",
+   "init": "nmxho4qtv0q7i",
+   "kind": "item",
+   "oth": "",
+   "st": 0,
+   "theme": null,
+   "title": "Teaser: something is coming",
+   "ty": "Teaser"
+  },
+  "version": 1,
+  "updatedAt": "2026-12-16T14:22:18.578658Z"
+ },
+ {
+  "id": "imxhob1v3ttmw",
+  "data": {
+   "au": "Insiders",
+   "cat": "soc",
+   "ch": "LinkedIn",
+   "cta": "Feedback\nTry it with your brand",
+   "date": "2026-12-19",
+   "go": "Show what customers can do now",
+   "init": "nmxho4qtv0q7i",
+   "kind": "item",
+   "oth": "",
+   "st": 0,
+   "theme": null,
+   "title": "Follow-up: what customers can do now",
+   "ty": "Follow-up"
+  },
+  "version": 1,
+  "updatedAt": "2026-12-16T14:22:18.586129Z"
+ },
+ {
+  "id": "nmxho4qtv0q7i",
+  "data": {
+   "a": [
+    "Working prototype with updated UI and brand harness. ",
+    "Insiders",
+    "They care about the progress of Robinson and are practitioners who can provide valuable feedback. We love them.  ",
+    null,
+    "1. Working prototype\n2. Demo\n3. One-pager (stretch)",
+    "Andrew Slotnick must approve no exceptions. \nImplied NDA - ie; don’t steal it. ",
+    "Feedback\nTry it with your brand"
+   ],
+   "at": "2026-12-10T14:44:44.371Z",
+   "date": "2026-12-16",
+   "kind": "init",
+   "name": "Robinson v2 prototype",
+   "type": "Product launch"
+  },
+  "version": 1,
+  "updatedAt": "2026-12-16T14:22:18.593501Z"
+ }
+]

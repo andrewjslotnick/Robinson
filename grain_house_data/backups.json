@@ -1,0 +1,2632 @@
+[
+ {
+  "id": "pre-migration",
+  "data": {
+   "at": "2026-12-16T15:09:01.313Z",
+   "entries": {
+    "audience.cares": {
+     "key": "audience.cares",
+     "live": {
+      "at": "2026-12-10T15:08:47.879Z",
+      "by": "Andrew",
+      "confirmations": [
+       {
+        "at": "2026-12-14T18:18:53.435Z",
+        "location": "Page 30",
+        "quote": "Reaching baseline productivity with AI requires resources most organizations aren’t ready to invest.",
+        "source": "Grain House slide template.pdf",
+        "sourceId": "smxge5vx2zmu"
+       }
+      ],
+      "evidence": [],
+      "source": "Typed in Robinson",
+      "value": [
+       {
+        "description": "1. Produce content at the volume and velocity required to raise brand awareness. The fear is that a small team just can’t keep up with the demand to do this well enough to move the needle. \n2. Generate high quality opportunities among ICPs with targeted content and campaigns. The fear is that without a way to capture meaningful insights about ICPs the material required to attract the ICPs won’t be good enough.  \n3. Maintain brand standards as the use of AI spike across the orginization. The fear is that with everybody using AI the materials being produced outside of marketing by teams such as sales is off-brand, off-message, and is eroding the brand.",
+        "name": "B2B companies with a marketing team and a budget"
+       }
+      ]
+     },
+     "pending": null
+    },
+    "audience.decisions": {
+     "key": "audience.decisions",
+     "live": {
+      "at": "2026-12-10T15:16:02.773Z",
+      "by": "Andrew",
+      "confirmations": [],
+      "evidence": [],
+      "source": "Typed in Robinson",
+      "value": [
+       {
+        "description": "Managing their brand across multiple enterprise tech systems\nA centralized marketing communications function staffed with multiple FTEs\nEnterprise LLM’s that have boosted output but significantly undermined quality and the ability to maintain brand standards",
+        "name": "B2B companies with a marketing team and a budget"
+       }
+      ]
+     },
+     "pending": null
+    },
+    "audience.icp": {
+     "key": "audience.icp",
+     "live": {
+      "at": "2026-12-11T16:29:54.701Z",
+      "by": "Andrew",
+      "confirmations": [],
+      "evidence": [],
+      "source": "Typed in Robinson",
+      "value": [
+       {
+        "description": "Company type and industry: B2B companies\nSize: $50M to $200M in annual revenue\nStage or funding: Typically Series A to D, pre-ipo\nSituation: Orginization that are short on senior marketing strategy or on the capacity to execute it. They’re frequently frozen between hiring senior leadership or spending on execution. Many companies are trying to accomplish both by hiring a junior or mid-level marketer into a senior titled role. This is a bad strategy, not the answer, and is destined for failure.     \nMarketing team and budget: Typically a VP of below leading a small team of marketers. Sometimes the marketing team is a single person.",
+        "name": "B2B companies with a marketing team and a budget"
+       },
+       {
+        "description": "Company type and industry: B2B companies\nSize: Enterprise \nSituation: A CMO whose brand has to live in more than 10 core systems, businesses and sub-brands, each needing a digital version of the brand. Teams use several AI and design tools, and each tool holds its own copy of the brand. Staff and contractors come and go, and what they knew about the brand leaves with them.\nMarketing team and budget: A centralized marketing function with full-time staff and contractors. Has people and budget, though budgets for the next fiscal year may be flat or falling while demands rise.",
+        "name": "CMO frantically trying to maintain control over a brand across multiple channels and stakeholders."
+       }
+      ]
+     },
+     "pending": null
+    },
+    "audience.process": {
+     "key": "audience.process",
+     "live": {
+      "at": "2026-12-11T16:31:19.216Z",
+      "by": "Andrew",
+      "confirmations": [],
+      "evidence": [],
+      "source": "Typed in Robinson",
+      "value": [
+       {
+        "description": "For now, the process is that we connect with ICPs through our professional network. They hear a pitch, see the software and make the decision. We’re still learning here…",
+        "name": "B2B companies with a marketing team and a budget"
+       }
+      ]
+     },
+     "pending": {
+      "at": "2026-12-11T16:31:57.997Z",
+      "by": "Andrew",
+      "source": "Typed in Robinson",
+      "value": [
+       {
+        "description": "For now, the process is that we connect with ICPs through our professional network. They hear a pitch, see the software and make the decision. We’re still learning here…",
+        "name": "B2B companies with a marketing team and a budget"
+       },
+       {
+        "description": "The CMO buys and owns the brand. Who runs Robinson day to day, such as a brand or marketing operations lead, is not yet learned from buyers.",
+        "name": "CMO frantically trying to maintain control over a brand across multiple channels and stakeholders."
+       }
+      ]
+     }
+    },
+    "audience.questions": {
+     "key": "audience.questions",
+     "live": {
+      "at": "2026-12-11T16:35:01.383Z",
+      "by": "Andrew",
+      "confirmations": [],
+      "evidence": [],
+      "source": "Typed in Robinson",
+      "value": [
+       {
+        "description": "You probably could, however Robinson has already been build to address the needs you have right now and eliminates the steep learning curve you’d experience trying to build it yourself as well as the ongoing maintenance. \n\nTry Robinson for 6-months and if you don’t like it, we’ll give you all your structured information and you can use it to build your own.",
+        "name": "Why wouldn’t I just build this myself?"
+       },
+       {
+        "description": "Robinson sits with you, not within the enterprise tech systems like Hubspot and Canva, which means you are the single point of authority for your brand. Robinson also makes it super easy to provide a digital representation of your brand to any other system that needs it, the beauty of it is that everything is governed and updated directly through Robinson.",
+        "name": "We use other enterprise tools like Hubspot and Canva - they say they have something like this too. Why should we use Robinson?"
+       },
+       {
+        "description": "We’re still finalizing pricing. Today we’re in alpha mode. Early customers can expect a discounted rate. \nWe believe that the value of Robinson is that it significantly offsets the cost of traditional marketing resources and enables teams to do much more, higher quality on-brand work, with significantly less.",
+        "name": "How much does Robinson cost?"
+       },
+       {
+        "description": "Robinson doesn't replace them. It holds the one approved version of your brand that those tools draw from, so each tool stops keeping its own copy. Today Robinson feeds your AI tools from the harness with updated information about your brand the tools would otherwise lack or require from human intervention.",
+        "name": "What if my team is already using another LLM like ChatGPT or Gemini?"
+       }
+      ]
+     },
+     "pending": null
+    },
+    "audience.roles": {
+     "key": "audience.roles",
+     "live": {
+      "at": "2026-12-10T15:13:43.528Z",
+      "by": "Andrew",
+      "confirmations": [
+       {
+        "at": "2026-12-10T21:29:59.691Z",
+        "location": "Page 38, How we work together, 01 Align",
+        "quote": "Intake calls with your CMO, CEO, CCO and marketers to understand the needs and goals for your marketing budget.",
+        "source": "Grain House slide template.pdf",
+        "sourceId": "smxge5vx2zmu"
+       }
+      ],
+      "evidence": [],
+      "source": "Typed in Robinson",
+      "value": [
+       {
+        "description": "Marketing lead, CMO, CEO. We do not expect the buying committee to be too challenging based on the price point so this reflects the individual who’s engaged and who’s experiencing the problem of brand drift the most.",
+        "name": "B2B companies with a marketing team and a budget"
+       }
+      ]
+     },
+     "pending": null
+    },
+    "competitors.set": {
+     "key": "competitors.set",
+     "live": {
+      "at": "2026-12-09T18:46:21.244Z",
+      "by": "Andrew",
+      "confirmations": [
+       {
+        "at": "2026-12-10T21:30:12.784Z",
+        "location": "Page 28",
+        "quote": "Most companies fund the strategy or the execution. CEOs expect both.",
+        "source": "Grain House slide template.pdf",
+        "sourceId": "smxge5vx2zmu"
+       },
+       {
+        "at": "2026-12-10T21:30:12.784Z",
+        "location": "Page 28",
+        "quote": "A team, without a senior owner of the plan.",
+        "source": "Grain House slide template.pdf",
+        "sourceId": "smxge5vx2zmu"
+       },
+       {
+        "at": "2026-12-10T21:30:12.784Z",
+        "location": "Page 30",
+        "quote": "Reaching baseline productivity with AI requires resources most organizations aren’t ready to invest.",
+        "source": "Grain House slide template.pdf",
+        "sourceId": "smxge5vx2zmu"
+       },
+       {
+        "at": "2026-12-10T21:30:12.784Z",
+        "location": "Page 29",
+        "quote": "CMO-level strategy and full execution on the budget you already have.",
+        "source": "Grain House slide template.pdf",
+        "sourceId": "smxge5vx2zmu"
+       },
+       {
+        "at": "2026-12-10T21:46:15.140Z",
+        "location": "Page 4, Problem",
+        "quote": "Most companies fund strategy or the execution. CEOs expect both.",
+        "source": "Grain House Brand System.pdf",
+        "sourceId": "smxge5vx5kif"
+       }
+      ],
+      "source": "Grain House slide template.pdf, Page 28, left table heading; Grain House slide template.pdf, Page 28, right table heading; Grain House slide template.pdf, Page 29, headline; Grain House Brand System.pdf, Page 4, Positioning, 02 Problem; Grain House slide template.pdf, Page 30, subhead",
+      "value": [
+       {
+        "description": "The buyer funds the strategy but not the execution: \"A plan, without the resources to execute it.\" Compared because \"Most companies fund the strategy or the execution. CEOs expect both.\"",
+        "name": "Strategy without capacity"
+       },
+       {
+        "description": "The buyer funds execution roles but has no senior owner of the plan: \"A team, without a senior owner of the plan.\" Compared because Grain House offers CMO-level strategy and full execution on one budget, not more headcount.",
+        "name": "Capacity without strategy"
+       },
+       {
+        "description": "The buyer's own team tries to reach productivity with AI. Compared because it \"requires resources most organizations aren’t ready to invest\": time, training, tolerance and keeping up.",
+        "name": "Building AI capability in-house"
+       }
+      ]
+     },
+     "pending": null
+    },
+    "diff.set": {
+     "key": "diff.set",
+     "live": {
+      "at": "2026-12-10T22:05:26.702Z",
+      "by": "Andrew",
+      "confirmations": [],
+      "evidence": [
+       {
+        "location": "Page 6",
+        "quote": "Grain House builds and maintains every agent and skill. A person answers to the client.",
+        "source": "Grain House Brand System.pdf",
+        "sourceId": "smxge5vx5kif",
+        "verified": true
+       },
+       {
+        "location": "Page 7",
+        "quote": "Every Grain House offering draws on a library of custom-built and maintained capabilities.",
+        "source": "Grain House Brand System.pdf",
+        "sourceId": "smxge5vx5kif",
+        "verified": true
+       },
+       {
+        "location": "Page 4, Proof",
+        "quote": "Senior people own the judgment, named agents own the production, and a person approves every deliverable.",
+        "source": "Grain House Brand System.pdf",
+        "sourceId": "smxge5vx5kif",
+        "verified": true
+       }
+      ],
+      "source": "Grain House Brand System.pdf, Page 6; Grain House Brand System.pdf, Page 7; Grain House Brand System.pdf, Page 4, Proof",
+      "value": [
+       {
+        "description": "Marketing leadership has never been harder, we know that and that is why we built Robinson.",
+        "name": "Built by CMO’s to address key pain points of CMO’s in today’s market"
+       },
+       {
+        "description": "Every offering draws on a library of custom-built and maintained skills across Product Marketing, Organic Growth Content and Field Marketing Support. Brand and design, market intelligence and digital personas are built into every offering.",
+        "name": "Library of custom-built and maintained (by us) AI capabilities"
+       },
+       {
+        "description": "Robinson is a family of five named agents: Liza, Fritz, William, Ernie and Franz. Grain House builds and maintains every agent and skill. William checks everything before it goes to a person, and a person approves every deliverable. Senior people own the judgment, named agents own the production.",
+        "name": "Named agents built and maintained by Grain House, with a person approving every deliverable"
+       }
+      ]
+     },
+     "pending": null
+    },
+    "look.colors": {
+     "key": "look.colors",
+     "live": {
+      "at": "2026-12-09T18:11:58.875Z",
+      "by": "Andrew",
+      "confirmations": [
+       {
+        "at": "2026-12-10T15:27:09.582Z",
+        "location": "Brand Book, page 3, 02 Color",
+        "quote": "Every piece of Grain House work uses only these colors",
+        "source": "Grain House Brand Book.pdf",
+        "sourceId": "smxgeemo6358"
+       },
+       {
+        "at": "2026-12-10T15:27:09.582Z",
+        "location": "Brand Book, page 3, Paper and ink",
+        "quote": "Default slide and page ground: warm cream. Ink 16.3:1 on it.",
+        "source": "Grain House Brand Book.pdf",
+        "sourceId": "smxgeemo6358"
+       },
+       {
+        "at": "2026-12-10T15:27:09.582Z",
+        "location": "Brand System, page 14, Color",
+        "quote": "Warm neutrals carry the work. Deep grounds and one accent mark what matters.",
+        "source": "Grain House Brand System.pdf",
+        "sourceId": "smxge5vx5kif"
+       }
+      ],
+      "source": "Grain House Brand Book.pdf, Page 3, 02 Color; Grain House Brand System.pdf, Page 14, Color; Grain House Brand Book.pdf, Page 4, Accents and secondary text",
+      "value": [
+       {
+        "description": "#F7F2E9. Default slide and page ground: warm cream. Ink 16.3:1 on it.",
+        "name": "Paper"
+       },
+       {
+        "description": "#EEE6D8. Quiet panels on paper: table stripes, the job-posting card, appendix boxes.",
+        "name": "Paper-2"
+       },
+       {
+        "description": "#D9CFBE. 1px rules, chart gridlines, table dividers on paper. Decorative only.",
+        "name": "Hairline"
+       },
+       {
+        "description": "#111713. Headlines, body text and big numbers on paper.",
+        "name": "Ink"
+       },
+       {
+        "description": "#434D46. Captions, secondary text and source footers on paper.",
+        "name": "Ink-muted"
+       },
+       {
+        "description": "#0B1A2E. Dark ground for the cover, closing slide and anything about Robinson, the agents or data. Product Marketing offering color.",
+        "name": "Navy"
+       },
+       {
+        "description": "#14301F. Dark ground for what stays human and for section breaks. Organic Growth Content offering color. Never put forest and navy edge to edge.",
+        "name": "Forest"
+       },
+       {
+        "description": "#4E1F1F. Use as background color or in headline type copy. Field Marketing Support offering color. Maroon marks agents.",
+        "name": "Maroon"
+       },
+       {
+        "description": "#E4CCAF. Light warm tint: highlight bands on paper and agent marks on navy.",
+        "name": "Sand"
+       },
+       {
+        "description": "#B3461F. The one accent on light grounds: the stat that carries the slide, red-pen annotations, one key phrase. Once per slide.",
+        "name": "Terracotta"
+       },
+       {
+        "description": "#E8794F. The accent on dark grounds. Never on paper.",
+        "name": "Terracotta-light"
+       },
+       {
+        "description": "#C4912F. Warm gold for human bullets on paper (never as text on paper) and marks on dark grounds.",
+        "name": "Yellow"
+       },
+       {
+        "description": "#B9B9B0. Secondary text and source footers on navy, forest or Maroon.",
+        "name": "On-dark-muted"
+       },
+       {
+        "description": "#233041. Motif tone on navy: navy plus 10% paper. Decorative only, never text or icons.",
+        "name": "Navy-tone"
+       },
+       {
+        "description": "#2B4333. Motif tone on forest: forest plus 10% paper. The wheat in the logo band. Decorative only, never text or icons.",
+        "name": "Forest-tone"
+       },
+       {
+        "description": "#5F3433. Motif tone on Maroon: Maroon plus 10% paper. Decorative only, never text or icons.",
+        "name": "Maroon-tone"
+       }
+      ]
+     },
+     "pending": null
+    },
+    "look.fonts": {
+     "key": "look.fonts",
+     "live": {
+      "at": "2026-12-09T18:11:40.848Z",
+      "by": "Andrew",
+      "confirmations": [
+       {
+        "at": "2026-12-10T15:27:09.582Z",
+        "location": "Brand Book, page 5, 03 Type",
+        "quote": "Inter Tight for everything you read. JetBrains Mono for labels and sources.",
+        "source": "Grain House Brand Book.pdf",
+        "sourceId": "smxgeemo6358"
+       },
+       {
+        "at": "2026-12-10T15:27:09.582Z",
+        "location": "Brand Book, page 2, Content fundamentals",
+        "quote": "Footnotes and source lines are always 6pt,",
+        "source": "Grain House Brand Book.pdf",
+        "sourceId": "smxgeemo6358"
+       },
+       {
+        "at": "2026-12-10T15:27:09.582Z",
+        "location": "Brand System, page 15, Typography",
+        "quote": "Labels, deliverable lists and source lines. Caps allowed only here.",
+        "source": "Grain House Brand System.pdf",
+        "sourceId": "smxge5vx5kif"
+       }
+      ],
+      "source": "Grain House Brand Book.pdf, Page 5, 03 Type; Grain House Brand System.pdf, Page 15, Typography; Grain House Brand System.pdf, Page 15, Typography",
+      "value": [
+       {
+        "description": "Everything people read. Weights 400 to 700. Headlines and big numbers heavy (700), subheads 600, body regular 400 (18px/28px at 1280 wide). Sentence case. Headline 48px, display 72px, stat 160px. Fallback: not stated in the sources.",
+        "name": "Inter Tight"
+       },
+       {
+        "description": "Labels, deliverable lists and source lines. Weights 400 and 500. Label 12px mono 500 with +0.08em, source 11px mono 400. Caps allowed only here. Footnotes and source lines 6pt in ink-muted. Fallback: not stated in the sources.",
+        "name": "JetBrains Mono"
+       }
+      ]
+     },
+     "pending": null
+    },
+    "look.graphics": {
+     "key": "look.graphics",
+     "live": {
+      "at": "2026-12-10T15:48:34.221Z",
+      "by": "Andrew",
+      "confirmations": [
+       {
+        "at": "2026-12-10T21:45:54.877Z",
+        "location": "Brand Book, page 9, 08 Graphic Elements",
+        "quote": "Wheat stalks along a bottom edge.",
+        "source": "Grain House Brand Book.pdf",
+        "sourceId": "smxgeemo6358"
+       },
+       {
+        "at": "2026-12-10T21:45:54.877Z",
+        "location": "Brand System, page 19, Graphic Elements",
+        "quote": "Five to nine loose kernels, rising away from the one stat or quote that matters.",
+        "source": "Grain House Brand System.pdf",
+        "sourceId": "smxge5vx5kif"
+       }
+      ],
+      "evidence": [],
+      "source": "Typed in Robinson",
+      "value": [
+       {
+        "description": "This is a motion file. The graphic is meant to be used as a header or a footer with minimal copy and plenty of space between the copy and the grain. Represents standing out in a crowded field.",
+        "file": {
+         "id": "31744ac79eb48d8e7504cfabfe81ead1",
+         "name": "field-navy.svg",
+         "type": "image/svg+xml",
+         "url": "/_blob/31744ac79eb48d8e7504cfabfe81ead1"
+        },
+        "name": "field-navy"
+       },
+       {
+        "description": "To be used as a point of interest. Represents standing out in a crowded field.",
+        "file": {
+         "id": "d0f51aec77e9906f607927c6a0cb2268",
+         "name": "kernels-navy-accent.svg",
+         "type": "image/svg+xml",
+         "url": "/_blob/d0f51aec77e9906f607927c6a0cb2268"
+        },
+        "name": "kernels-navy-accent"
+       }
+      ]
+     },
+     "pending": null
+    },
+    "look.icons": {
+     "key": "look.icons",
+     "live": {
+      "at": "2026-12-09T18:41:57.835Z",
+      "by": "Andrew",
+      "confirmations": [
+       {
+        "at": "2026-12-10T15:27:09.582Z",
+        "location": "Brand Book, page 9, 07 Iconography",
+        "quote": "30 single-weight line icons on a 24px grid with a 1.5 stroke, round ends and round joins.",
+        "source": "Grain House Brand Book.pdf",
+        "sourceId": "smxgeemo6358"
+       },
+       {
+        "at": "2026-12-10T15:27:09.582Z",
+        "location": "Iconography Library, page 2, Construction",
+        "quote": "Ink on paper and sand grounds. Sand on navy, forest and Maroon. Never terracotta.",
+        "source": "Grain House Iconography Library.pdf",
+        "sourceId": "smxgg9ss0819"
+       },
+       {
+        "at": "2026-12-10T15:27:09.582Z",
+        "location": "Iconography Library, page 5, Meaning",
+        "quote": "The person with a spark. Use for a named AI agent.",
+        "source": "Grain House Iconography Library.pdf",
+        "sourceId": "smxgg9ss0819"
+       }
+      ],
+      "source": "Typed in Robinson",
+      "value": [
+       {
+        "description": "Single-weight line icons on a 24px grid. Stroke 1.5, round ends, round joins. Never filled, never a new stroke weight. Ink on paper and sand grounds. Sand on navy, forest and Maroon. Never terracotta. Size 48 to 64px on slides. Scale an icon, never restyle it. Every icon in a deck comes from this set. New icons are drawn to the same grid and stroke, then added to the set first. Social icons (LinkedIn, YouTube, X) are the platforms' own filled marks and never mix with this set.",
+        "file": {
+         "id": "f61506bb34a45efb7e3f6b59f34f5b76",
+         "name": "Grain House Iconography Library.pdf",
+         "type": "application/pdf",
+         "url": "/_blob/f61506bb34a45efb7e3f6b59f34f5b76"
+        },
+        "name": "Grain House Iconography Library"
+       },
+       {
+        "description": "The person with a spark. Use for a named AI agent.",
+        "file": {
+         "id": "121b32663d8b8176769d58ddd28f11a6",
+         "name": "agent-ink.svg",
+         "type": "image/svg+xml",
+         "url": "/_blob/121b32663d8b8176769d58ddd28f11a6"
+        },
+        "name": "agent"
+       },
+       {
+        "description": "The chip. Use for AI as a capability.",
+        "file": {
+         "id": "e03a2d38442b12be4b08e5a0dfda969e",
+         "name": "ai-ink.svg",
+         "type": "image/svg+xml",
+         "url": "/_blob/e03a2d38442b12be4b08e5a0dfda969e"
+        },
+        "name": "ai"
+       },
+       {
+        "description": "",
+        "file": {
+         "id": "b534366416ba9d142edf1116e46e16e2",
+         "name": "approve-ink.svg",
+         "type": "image/svg+xml",
+         "url": "/_blob/b534366416ba9d142edf1116e46e16e2"
+        },
+        "name": "approve"
+       },
+       {
+        "description": "",
+        "file": {
+         "id": "7993f8470fe32e03d4f961dabfe83f34",
+         "name": "budget-ink.svg",
+         "type": "image/svg+xml",
+         "url": "/_blob/7993f8470fe32e03d4f961dabfe83f34"
+        },
+        "name": "budget"
+       },
+       {
+        "description": "",
+        "file": {
+         "id": "875ad3baaebdef4c75ce4944aa8850d5",
+         "name": "capacity-ink.svg",
+         "type": "image/svg+xml",
+         "url": "/_blob/875ad3baaebdef4c75ce4944aa8850d5"
+        },
+        "name": "capacity"
+       },
+       {
+        "description": "",
+        "file": {
+         "id": "acc67917bee23cbb3da17f3b59d34772",
+         "name": "change-ink.svg",
+         "type": "image/svg+xml",
+         "url": "/_blob/acc67917bee23cbb3da17f3b59d34772"
+        },
+        "name": "change"
+       },
+       {
+        "description": "",
+        "file": {
+         "id": "8a6c28b277ae9d685af7e392c5407701",
+         "name": "channels-ink.svg",
+         "type": "image/svg+xml",
+         "url": "/_blob/8a6c28b277ae9d685af7e392c5407701"
+        },
+        "name": "channels"
+       },
+       {
+        "description": "The bar chart. Use for results and reporting.",
+        "file": {
+         "id": "0ae2f9745b8fe47283d9afc2fe2c889e",
+         "name": "chart-ink.svg",
+         "type": "image/svg+xml",
+         "url": "/_blob/0ae2f9745b8fe47283d9afc2fe2c889e"
+        },
+        "name": "chart"
+       },
+       {
+        "description": "",
+        "file": {
+         "id": "b8404d975e48665da6a78c07ee4c5753",
+         "name": "checklist-ink.svg",
+         "type": "image/svg+xml",
+         "url": "/_blob/b8404d975e48665da6a78c07ee4c5753"
+        },
+        "name": "checklist"
+       },
+       {
+        "description": "",
+        "file": {
+         "id": "09b81d1fb14e3e9f0241bb921c08944b",
+         "name": "content-ink.svg",
+         "type": "image/svg+xml",
+         "url": "/_blob/09b81d1fb14e3e9f0241bb921c08944b"
+        },
+        "name": "content"
+       },
+       {
+        "description": "The database. Use for data sources and stores.",
+        "file": {
+         "id": "d1b7ba6810f54796e55ea158d119890c",
+         "name": "data-ink.svg",
+         "type": "image/svg+xml",
+         "url": "/_blob/d1b7ba6810f54796e55ea158d119890c"
+        },
+        "name": "data"
+       },
+       {
+        "description": "",
+        "file": {
+         "id": "bcf163c21400223ab9bfc45c0805f11a",
+         "name": "design-ink.svg",
+         "type": "image/svg+xml",
+         "url": "/_blob/bcf163c21400223ab9bfc45c0805f11a"
+        },
+        "name": "design"
+       },
+       {
+        "description": "",
+        "file": {
+         "id": "4041970fa682f2dbe31d6bd590fcee5a",
+         "name": "email-ink.svg",
+         "type": "image/svg+xml",
+         "url": "/_blob/4041970fa682f2dbe31d6bd590fcee5a"
+        },
+        "name": "email"
+       },
+       {
+        "description": "",
+        "file": {
+         "id": "2d6f81261564943dc769aff056e72855",
+         "name": "events-ink.svg",
+         "type": "image/svg+xml",
+         "url": "/_blob/2d6f81261564943dc769aff056e72855"
+        },
+        "name": "events"
+       },
+       {
+        "description": "",
+        "file": {
+         "id": "0865bb4eb3a38f56447cf9b5f14eed88",
+         "name": "growth-ink.svg",
+         "type": "image/svg+xml",
+         "url": "/_blob/0865bb4eb3a38f56447cf9b5f14eed88"
+        },
+        "name": "growth"
+       },
+       {
+        "description": "",
+        "file": {
+         "id": "67b9a5ac779b3c209ba585e0ee52c92b",
+         "name": "idea-ink.svg",
+         "type": "image/svg+xml",
+         "url": "/_blob/67b9a5ac779b3c209ba585e0ee52c92b"
+        },
+        "name": "idea"
+       },
+       {
+        "description": "",
+        "file": {
+         "id": "f70879749101e08c517d86b1872133d5",
+         "name": "integration-ink.svg",
+         "type": "image/svg+xml",
+         "url": "/_blob/f70879749101e08c517d86b1872133d5"
+        },
+        "name": "integration"
+       },
+       {
+        "description": "",
+        "file": {
+         "id": "9c146f52ad4401033e39d8fb621038ab",
+         "name": "market-ink.svg",
+         "type": "image/svg+xml",
+         "url": "/_blob/9c146f52ad4401033e39d8fb621038ab"
+        },
+        "name": "market"
+       },
+       {
+        "description": "",
+        "file": {
+         "id": "54b5cb259478ba94716f8b9c389ac61a",
+         "name": "memory-ink.svg",
+         "type": "image/svg+xml",
+         "url": "/_blob/54b5cb259478ba94716f8b9c389ac61a"
+        },
+        "name": "memory"
+       },
+       {
+        "description": "",
+        "file": {
+         "id": "d94cdc833fdd431a6a3e5548dd453c42",
+         "name": "message-ink.svg",
+         "type": "image/svg+xml",
+         "url": "/_blob/d94cdc833fdd431a6a3e5548dd453c42"
+        },
+        "name": "message"
+       },
+       {
+        "description": "",
+        "file": {
+         "id": "3c18d59712377cc09d81c53a69195ac8",
+         "name": "people-ink.svg",
+         "type": "image/svg+xml",
+         "url": "/_blob/3c18d59712377cc09d81c53a69195ac8"
+        },
+        "name": "people"
+       },
+       {
+        "description": "",
+        "file": {
+         "id": "a5ffca54b9edddfd8f6e9ad3f586d497",
+         "name": "persona-ink.svg",
+         "type": "image/svg+xml",
+         "url": "/_blob/a5ffca54b9edddfd8f6e9ad3f586d497"
+        },
+        "name": "persona"
+       },
+       {
+        "description": "",
+        "file": {
+         "id": "c148d21ed8d221c815680d4a34629572",
+         "name": "positioning-ink.svg",
+         "type": "image/svg+xml",
+         "url": "/_blob/c148d21ed8d221c815680d4a34629572"
+        },
+        "name": "positioning"
+       },
+       {
+        "description": "",
+        "file": {
+         "id": "94fa0a7f3dc8f5e2523614e50c74d504",
+         "name": "presentation-ink.svg",
+         "type": "image/svg+xml",
+         "url": "/_blob/94fa0a7f3dc8f5e2523614e50c74d504"
+        },
+        "name": "presentation"
+       },
+       {
+        "description": "",
+        "file": {
+         "id": "9adfcbde7353ad27ba0e3f2e575386ec",
+         "name": "research-ink.svg",
+         "type": "image/svg+xml",
+         "url": "/_blob/9adfcbde7353ad27ba0e3f2e575386ec"
+        },
+        "name": "research"
+       },
+       {
+        "description": "",
+        "file": {
+         "id": "5297fc8cbb24b329873177dd5b8aa5d2",
+         "name": "risk-ink.svg",
+         "type": "image/svg+xml",
+         "url": "/_blob/5297fc8cbb24b329873177dd5b8aa5d2"
+        },
+        "name": "risk"
+       },
+       {
+        "description": "",
+        "file": {
+         "id": "3a26ba3cd6194fd678835ccb51f8662f",
+         "name": "sales-kit-ink.svg",
+         "type": "image/svg+xml",
+         "url": "/_blob/3a26ba3cd6194fd678835ccb51f8662f"
+        },
+        "name": "sales-kit"
+       },
+       {
+        "description": "",
+        "file": {
+         "id": "f1b152240f36ef09fff7c11bd81a4055",
+         "name": "strategy-ink.svg",
+         "type": "image/svg+xml",
+         "url": "/_blob/f1b152240f36ef09fff7c11bd81a4055"
+        },
+        "name": "strategy"
+       },
+       {
+        "description": "",
+        "file": {
+         "id": "1b61b811f75ba00898fe3ba7d19b68c7",
+         "name": "time-ink.svg",
+         "type": "image/svg+xml",
+         "url": "/_blob/1b61b811f75ba00898fe3ba7d19b68c7"
+        },
+        "name": "time"
+       },
+       {
+        "description": "",
+        "file": {
+         "id": "5495a5a28e4fff91ed5e0998c7c08622",
+         "name": "training-ink.svg",
+         "type": "image/svg+xml",
+         "url": "/_blob/5495a5a28e4fff91ed5e0998c7c08622"
+        },
+        "name": "training"
+       }
+      ]
+     },
+     "pending": null
+    },
+    "look.imagery": {
+     "key": "look.imagery",
+     "live": {
+      "at": "2026-12-14T14:41:58.048Z",
+      "by": "Andrew",
+      "confirmations": [],
+      "evidence": [],
+      "interval": {
+       "kind": "preset",
+       "months": 12
+      },
+      "reason": null,
+      "source": "Typed in Robinson",
+      "value": [
+       {
+        "description": "Text is allowed on the image but not covering the main subject.",
+        "file": {
+         "id": "e8c95b3d01ea9b7d968a4e8fa9656fa6",
+         "name": "IMG_6441.jpeg",
+         "type": "image/jpeg",
+         "url": "/_blob/e8c95b3d01ea9b7d968a4e8fa9656fa6"
+        },
+        "name": "Test_1"
+       }
+      ]
+     },
+     "pending": null
+    },
+    "look.logo": {
+     "key": "look.logo",
+     "live": {
+      "at": "2026-12-14T14:32:47.571Z",
+      "by": "Andrew",
+      "confirmations": [],
+      "evidence": [],
+      "interval": {
+       "kind": "preset",
+       "months": 12
+      },
+      "reason": null,
+      "source": "Typed in Robinson",
+      "value": [
+       {
+        "description": "The default signature: the branding band on every slide, documents, invoices, the website footer. A house outline with an ear of wheat inside, drawn as one continuous line, followed by \"Grain House\" in Inter Tight 700. Black/ink on light grounds, cream/paper on dark. The floor of the house sits on the baseline of the type. Minimum 96px wide on screen; house mark alone 20px. Never fill it, recolor it outside ink or paper, add strokes to it, or stretch any file.",
+        "file": {
+         "id": "78d59eadb74679f15aeb043f02c936d9",
+         "name": "logo-1-ink.svg",
+         "type": "image/svg+xml",
+         "url": "/_blob/78d59eadb74679f15aeb043f02c936d9"
+        },
+        "name": "Logo 1 · House mark"
+       },
+       {
+        "description": "Large placements only: covers, title and logo slides, social posts, campaign headers. \"Grain House\" in Inter Tight 700 with the \"ai\" in terracotta under a small roof. Terracotta accent on paper, terracotta-light on navy, Maroon on sand. Never capitalize the AI or build shapes inside the word. Never beside the house mark and never in the branding band. Minimum 96px wide on screen.",
+        "file": {
+         "id": "0a0e7d85110856465188cfa49d74ee0b",
+         "name": "logo-2-ink.svg",
+         "type": "image/svg+xml",
+         "url": "/_blob/0a0e7d85110856465188cfa49d74ee0b"
+        },
+        "name": "Logo 2 · Wordmark"
+       },
+       {
+        "description": "",
+        "file": {
+         "id": "c7e38d20951b62ecfaa9acad79f752d2",
+         "name": "logo-2-stacked-ink.svg",
+         "type": "image/svg+xml",
+         "url": "/_blob/c7e38d20951b62ecfaa9acad79f752d2"
+        },
+        "name": "Logo 3 - Stacked word mark"
+       },
+       {
+        "description": "App icons, favicons and avatars. The wheat alone in a rounded square (corner radius 21% of the tile). Navy tile with terracotta-light wheat, or paper/cream tile with terracotta wheat. Minimum 32px; below 32px, use the small-size icon with one leaf pair and a heavier 4.2 stroke. Never sits beside either logo.",
+        "file": {
+         "id": "f2866d3567f943783dc092e12a51ae32",
+         "name": "icon-navy.svg",
+         "type": "image/svg+xml",
+         "url": "/_blob/f2866d3567f943783dc092e12a51ae32"
+        },
+        "name": "App icon"
+       }
+      ]
+     },
+     "pending": null
+    },
+    "look.shapes": {
+     "key": "look.shapes",
+     "live": null,
+     "pending": {
+      "at": "2026-12-09T17:25:50.102Z",
+      "by": "Robinson",
+      "confidence": "exact",
+      "evidence": [
+       {
+        "location": "Page 6, 04 Space and Shape",
+        "quote": "A 4px base, square by default, softened only where it helps.",
+        "source": "Grain House Brand Book.pdf",
+        "sourceId": "smxgeemo6358",
+        "verified": true
+       },
+       {
+        "location": "Page 6, Interface style",
+        "quote": "paper fill, 1px hairline border, 8px radius",
+        "source": "Grain House Brand Book.pdf",
+        "sourceId": "smxgeemo6358",
+        "verified": true
+       },
+       {
+        "location": "Page 10, Logo band",
+        "quote": "The system has no gradients anywhere.",
+        "source": "Grain House Brand Book.pdf",
+        "sourceId": "smxgeemo6358",
+        "verified": true
+       },
+       {
+        "location": "Page 4, How the grounds work",
+        "quote": "No outlines on dark grounds.",
+        "source": "Grain House Brand Book.pdf",
+        "sourceId": "smxgeemo6358",
+        "verified": true
+       }
+      ],
+      "source": "Grain House Brand Book.pdf, Page 6, 04 Space and Shape; Grain House Brand Book.pdf, Page 6, Interface style; Grain House Brand Book.pdf, Page 10, Logo band; Grain House Brand Book.pdf, Page 4, How the grounds work",
+      "value": [
+       {
+        "description": "radius-0, 0px. Blocks, bars, tables, charts and images are square.",
+        "name": "Default radius"
+       },
+       {
+        "description": "radius-sm, 2px. Inputs on web surfaces only.",
+        "name": "Input radius"
+       },
+       {
+        "description": "radius-box, 4px. Offering headers, callout panels.",
+        "name": "Small filled boxes"
+       },
+       {
+        "description": "radius-card, 8px. Outlined interface cards, name tags and web buttons.",
+        "name": "Cards, tags and buttons"
+       },
+       {
+        "description": "radius-full, 9999px. Coloured bullets, and the rare pill that adds new information.",
+        "name": "Full radius"
+       },
+       {
+        "description": "Paper fill, 1px hairline border, 8px radius. A card opens with an icon from the core set and a bracket label.",
+        "name": "Outlined cards"
+       },
+       {
+        "description": "No outlines on dark grounds; elements separate by color alone. No gradients anywhere.",
+        "name": "Dark grounds and gradients"
+       },
+       {
+        "description": "4px base. Slide margins and page gutters 64px (1280px-wide slide). Branding band 70px (104px on the 1920 template) along the bottom of every slide. Headline to body gap 48px; content blocks 32px; column gutters 24px.",
+        "name": "Margins and spacing"
+       }
+      ]
+     }
+    },
+    "look.templates": {
+     "key": "look.templates",
+     "live": {
+      "at": "2026-12-14T17:53:04.402Z",
+      "by": "Andrew",
+      "confirmations": [
+       {
+        "at": "2026-12-14T18:18:26.521Z",
+        "location": "Page 26, In use · Content tiles",
+        "quote": "Every post type has a ready-made tile.",
+        "source": "Grain House Brand System.pdf",
+        "sourceId": "smxge5vx5kif"
+       },
+       {
+        "at": "2026-12-14T18:18:26.521Z",
+        "location": "Page 11, 10 Video (LinkedIn)",
+        "quote": "4:5 vertical, 1080×1350, 30 fps, H.264 MP4.",
+        "source": "Grain House Brand Book.pdf",
+        "sourceId": "smxgeemo6358"
+       }
+      ],
+      "evidence": [],
+      "interval": {
+       "kind": "preset",
+       "months": 12
+      },
+      "reason": null,
+      "source": "Typed in Robinson",
+      "value": [
+       {
+        "description": "Format: Social\nContent it is for: LinkedIn posts. Ideal for highlighting a key data point\nWhat stays fixed: branding and structure\nWhat can change: Copy, color, and fonts can change\nNotes: LinkedIn Stat template w/movement",
+        "file": {
+         "id": "b083ff9775bd723b369b0b18fd79759c",
+         "name": "Template 1 Stat post (example copy)@1x.png",
+         "type": "image/png",
+         "url": "/_blob/b083ff9775bd723b369b0b18fd79759c"
+        },
+        "name": "Template 1 Stat post (example copy)@1x"
+       },
+       {
+        "description": "Format: Social\nContent it is for: For video treatment\nWhat stays fixed: Layout, logo position and branding\nWhat can change: Copy, color, and fonts can change\nNotes: Video treatments for social posts, bottom blue",
+        "file": {
+         "id": "61ba09f1fade78838f2b5e518bbadf60",
+         "name": "GH_LinkedIn_Video_01-First-Frame.png",
+         "type": "image/png",
+         "url": "/_blob/61ba09f1fade78838f2b5e518bbadf60"
+        },
+        "name": "GH_LinkedIn_Video_01-First-Frame"
+       }
+      ]
+     },
+     "pending": null
+    },
+    "messaging.offer": {
+     "key": "messaging.offer",
+     "live": {
+      "at": "2026-12-09T17:40:51.502Z",
+      "by": "Andrew",
+      "confirmations": [
+       {
+        "at": "2026-12-10T21:30:08.220Z",
+        "location": "Page 7",
+        "quote": "Positioning that every sales and marketing asset builds from.",
+        "source": "Grain House Brand System.pdf",
+        "sourceId": "smxge5vx5kif"
+       },
+       {
+        "at": "2026-12-10T21:30:08.220Z",
+        "location": "Page 7",
+        "quote": "The content that never gets made because nobody has time.",
+        "source": "Grain House Brand System.pdf",
+        "sourceId": "smxge5vx5kif"
+       },
+       {
+        "at": "2026-12-10T21:30:08.220Z",
+        "location": "Page 7",
+        "quote": "Event-ready content without leaning on your AEs or events team.",
+        "source": "Grain House Brand System.pdf",
+        "sourceId": "smxge5vx5kif"
+       },
+       {
+        "at": "2026-12-10T21:30:08.220Z",
+        "location": "Page 4, Proof",
+        "quote": "Senior people own the judgment, named agents own the production, and a person approves every deliverable.",
+        "source": "Grain House Brand System.pdf",
+        "sourceId": "smxge5vx5kif"
+       },
+       {
+        "at": "2026-12-10T21:46:11.061Z",
+        "location": "Page 36, Product Marketing",
+        "quote": "Positioning that every sales and marketing asset builds from.",
+        "source": "Grain House slide template.pdf",
+        "sourceId": "smxge5vx2zmu"
+       }
+      ],
+      "source": "Grain House Brand System.pdf, Page 7, Product Marketing; Grain House Brand System.pdf, Page 7, Organic Growth Content; Grain House Brand System.pdf, Page 7, Field Marketing Support; Grain House Brand System.pdf, Page 4, Positioning 04 Proof; Grain House Brand System.pdf, Page 4, Positioning 01 Buyer; Grain House Brand Book.pdf, Page 4, How the grounds work",
+      "value": [
+       {
+        "description": "Value statement: \"Positioning that every sales and marketing asset builds from.\" Skills (the capabilities behind it): Core positioning, Product and segment messaging, Quarterly plans, Sales enablement, Competitive intel. Key messages and proof: the sources give no separate key messages for this offer. The overall Grain House proof applies: \"Senior people own the judgment, named agents own the production, and a person approves every deliverable.\" ICP: not stated per offer. The company-level buyer is \"B2B companies with a marketing team and a budget, short on senior strategy or on the capacity to execute it.\"",
+        "name": "Product Marketing"
+       },
+       {
+        "description": "Value statement: \"The content that never gets made because nobody has time.\" Skills (the capabilities behind it): Campaign themes, Social posts and templates, Email, Landing pages, AEO insights. Key messages and proof: the sources give no separate key messages for this offer. The overall Grain House proof applies: \"Senior people own the judgment, named agents own the production, and a person approves every deliverable.\" ICP: not stated per offer. The company-level buyer is \"B2B companies with a marketing team and a budget, short on senior strategy or on the capacity to execute it.\"",
+        "name": "Organic Growth Content"
+       },
+       {
+        "description": "Value statement: \"Event-ready content without leaning on your AEs or events team.\" Skills (the capabilities behind it): Event themes and messaging, Event sales kits, Promotional materials, Hosted event support, Booth design and swag. Key messages and proof: the sources give no separate key messages for this offer. The overall Grain House proof applies: \"Senior people own the judgment, named agents own the production, and a person approves every deliverable.\" ICP: not stated per offer. The company-level buyer is \"B2B companies with a marketing team and a budget, short on senior strategy or on the capacity to execute it.\"",
+        "name": "Field Marketing Support"
+       }
+      ]
+     },
+     "pending": null
+    },
+    "narrative.contact": {
+     "key": "narrative.contact",
+     "live": {
+      "at": "2026-12-14T18:06:23.057Z",
+      "by": "Andrew",
+      "confirmations": [],
+      "evidence": [],
+      "interval": {
+       "kind": "preset",
+       "months": 6
+      },
+      "reason": null,
+      "source": "Typed in Robinson",
+      "value": "Www.GrainHouse.ai"
+     },
+     "pending": null
+    },
+    "narrative.cta": {
+     "key": "narrative.cta",
+     "live": {
+      "at": "2026-12-14T18:06:03.693Z",
+      "by": "Andrew",
+      "confirmations": [],
+      "evidence": [],
+      "interval": {
+       "kind": "preset",
+       "months": 6
+      },
+      "reason": null,
+      "source": "Typed in Robinson",
+      "value": [
+       {
+        "description": "Used on digital pages, typically used for softer sell sittuations. It would not be used for a specific follow up action such as for a product offering.",
+        "name": "Lets Connect."
+       }
+      ]
+     },
+     "pending": null
+    },
+    "narrative.descriptions": {
+     "key": "narrative.descriptions",
+     "live": {
+      "at": "2026-12-10T02:51:47.215Z",
+      "by": "Andrew",
+      "confirmations": [],
+      "evidence": [],
+      "source": "Typed in Robinson",
+      "value": [
+       {
+        "description": "Brand idea and tagline. Appears on the slide template (every page) and the brand system cover. Where it is not used: the brand book flags the template's logo slide line as undecided, asking whether it becomes \"Real fresh marketing\".",
+        "name": "Tagline: Human by design."
+       },
+       {
+        "description": "Chosen November 18, 2026, \"for now\". Set in mono caps. Used in the sign-off (the closing lockup: video end cards, deck closing slides, final carousel frame, back of a one-pager) and in video captions/sign-off. Never punctuate it as three beats.",
+        "name": "Descriptor line: REAL FRESH MARKETING"
+       },
+       {
+        "description": "Subtitle line in the slide template header on pages 1-5. Used on the template's opening slides only.",
+        "name": "Short description: Marketing strategy and execution, on one budget"
+       },
+       {
+        "description": "The positioning line in the brand system. Used for positioning and proof content.",
+        "name": "Positioning statement (long description): Grain House is a CMO-led marketing team that runs on AI, on the budget you already have."
+       }
+      ]
+     },
+     "pending": {
+      "at": "2026-12-14T18:19:06.032Z",
+      "by": "Robinson",
+      "confidence": "guess",
+      "evidence": [
+       {
+        "location": "Page 1, 1. Copyright Notice",
+        "quote": "© 2026 Grain House, LLC and/or its affiliates. All rights reserved.",
+        "source": "Global_B2B_SaaS_Marketing_Notices_Grain_House_2026.pdf",
+        "sourceId": "smxi35t6glop",
+        "verified": true
+       }
+      ],
+      "kind": "change",
+      "source": "Global_B2B_SaaS_Marketing_Notices_Grain_House_2026.pdf, Page 1, 1. Copyright Notice",
+      "value": [
+       {
+        "description": "Brand idea and tagline. Appears on the slide template (every page) and the brand system cover. Where it is not used: the brand book flags the template's logo slide line as undecided, asking whether it becomes \"Real fresh marketing\".",
+        "name": "Tagline: Human by design."
+       },
+       {
+        "description": "Chosen November 18, 2026, \"for now\". Set in mono caps. Used in the sign-off (the closing lockup: video end cards, deck closing slides, final carousel frame, back of a one-pager) and in video captions/sign-off. Never punctuate it as three beats.",
+        "name": "Descriptor line: REAL FRESH MARKETING"
+       },
+       {
+        "description": "Subtitle line in the slide template header on pages 1-5. Used on the template's opening slides only.",
+        "name": "Short description: Marketing strategy and execution, on one budget"
+       },
+       {
+        "description": "The positioning line in the brand system. Used for positioning and proof content.",
+        "name": "Positioning statement (long description): Grain House is a CMO-led marketing team that runs on AI, on the budget you already have."
+       },
+       {
+        "description": "© 2026 Grain House, LLC and/or its affiliates. All rights reserved. This material and its contents—including software interfaces, methodologies, and visual assets—are protected by international copyright laws and treaties. Unauthorized reproduction, distribution, or modification without prior written permission is prohibited.",
+        "name": "Boilerplate: Copyright notice"
+       }
+      ]
+     }
+    },
+    "narrative.diff": {
+     "key": "narrative.diff",
+     "live": {
+      "at": "2026-12-14T17:57:28.629Z",
+      "by": "Andrew",
+      "confirmations": [
+       {
+        "at": "2026-12-15T14:01:25.139Z",
+        "location": "Page 7",
+        "quote": "Every Grain House offering draws on a library of custom-built and maintained capabilities.",
+        "source": "Grain House Brand System.pdf",
+        "sourceId": "smxge5vx5kif"
+       },
+       {
+        "at": "2026-12-15T14:01:25.139Z",
+        "location": "Page 6",
+        "quote": "Grain House builds and maintains every agent and skill. A person answers to the client.",
+        "source": "Grain House Brand System.pdf",
+        "sourceId": "smxge5vx5kif"
+       }
+      ],
+      "evidence": [],
+      "interval": {
+       "kind": "preset",
+       "months": 6
+      },
+      "reason": null,
+      "source": "Typed in Robinson",
+      "value": [
+       {
+        "description": "Marketing leadership has never been harder, we know that and that is why we built Robinson.",
+        "name": "Built by CMO’s to address key pain points of CMO’s in today’s market"
+       },
+       {
+        "description": "Every offering draws on a library of custom-built and maintained skills across Product Marketing, Organic Growth Content and Field Marketing Support. Brand and design, market intelligence and digital personas are built into every offering.",
+        "name": "Library of custom-built and maintained (by us) AI capabilities"
+       }
+      ]
+     },
+     "pending": null
+    },
+    "narrative.how": {
+     "key": "narrative.how",
+     "live": null,
+     "pending": {
+      "at": "2026-12-14T17:58:37.665Z",
+      "by": "Andrew",
+      "source": "Typed in Robinson",
+      "value": "Senior people own the judgment. AI owns the production. Grain House builds and maintains every agent and skill, and a person answers to the client."
+     }
+    },
+    "narrative.positioning": {
+     "key": "narrative.positioning",
+     "live": null,
+     "pending": null
+    },
+    "narrative.problem": {
+     "key": "narrative.problem",
+     "live": {
+      "at": "2026-12-16T15:08:11.776Z",
+      "by": "Andrew",
+      "confirmations": [],
+      "evidence": [],
+      "interval": {
+       "kind": "preset",
+       "months": 6
+      },
+      "reason": null,
+      "source": "Typed in Robinson",
+      "value": "Your team’s capacity potential has skyrocketed with AI. So have expectations. Here’s the problem, every marketer and every system withn your tech stack represent your brand differently. Your brand is your company and this problem is compounding with every new model, agent, version and enterrise AI widget. \n\nRobinson was developed to help your teams harness the emerging and evolving power of AI, while addressing the unavoidable risk of brand drift. From a single brand command center that feeds all your other AI’s, Robinson puts control of your brand back into your hands."
+     },
+     "pending": null
+    },
+    "off.copyright": {
+     "key": "off.copyright",
+     "live": {
+      "at": "2026-12-10T21:46:45.687Z",
+      "by": "Andrew",
+      "confirmations": [
+       {
+        "at": "2026-12-14T18:19:45.907Z",
+        "location": "Page 1, 1. Copyright Notice, Template Language",
+        "quote": "Unauthorized reproduction, distribution, or modification without prior written permission is prohibited.",
+        "source": "Global_B2B_SaaS_Marketing_Notices.pdf",
+        "sourceId": "smxi2ucj7hxa"
+       }
+      ],
+      "evidence": [
+       {
+        "location": "Page 1, 1. Copyright Notice, Template Language",
+        "quote": "© [Year] [Company Name] and/or its affiliates. All rights reserved.",
+        "source": "Global_B2B_SaaS_Marketing_Notices.pdf",
+        "sourceId": "smxi2l6gztdb",
+        "verified": true
+       }
+      ],
+      "source": "Global_B2B_SaaS_Marketing_Notices.pdf, Page 1, 1. Copyright Notice, Template Language",
+      "value": [
+       {
+        "description": "Wording: © [Year] [Company Name] and/or its affiliates. All rights reserved. This material and its contents—including software interfaces, methodologies, and visual assets—are protected by international copyright laws and treaties. Unauthorized reproduction, distribution, or modification without prior written permission is prohibited.",
+        "name": "Copyright notice"
+       }
+      ]
+     },
+     "pending": null
+    },
+    "off.disclaimer": {
+     "key": "off.disclaimer",
+     "live": {
+      "at": "2026-12-10T21:47:24.582Z",
+      "by": "Andrew",
+      "confirmations": [
+       {
+        "at": "2026-12-14T18:19:45.907Z",
+        "location": "Page 1, 3. General Disclaimer, Template Language",
+        "quote": "does not constitute a binding offer, warranty, or part of any master services agreement (MSA).",
+        "source": "Global_B2B_SaaS_Marketing_Notices.pdf",
+        "sourceId": "smxi2ucj7hxa"
+       }
+      ],
+      "evidence": [
+       {
+        "location": "Page 1, 3. General Disclaimer, Template Language",
+        "quote": "This material is provided for general informational and evaluation purposes only and does not constitute a binding offer, warranty, or part of any master services agreement (MSA).",
+        "source": "Global_B2B_SaaS_Marketing_Notices.pdf",
+        "sourceId": "smxi2l6gztdb",
+        "verified": true
+       }
+      ],
+      "source": "Global_B2B_SaaS_Marketing_Notices.pdf, Page 1, 3. General Disclaimer, Template Language",
+      "value": [
+       {
+        "description": "Wording: This material is provided for general informational and evaluation purposes only and does not constitute a binding offer, warranty, or part of any master services agreement (MSA). Platform features, service availability, and pricing may vary by region and are subject to change without notice. All offerings are governed strictly by a mutually executed contract.",
+        "name": "General disclaimer"
+       }
+      ]
+     },
+     "pending": null
+    },
+    "off.forward": {
+     "key": "off.forward",
+     "live": {
+      "at": "2026-12-10T21:47:31.423Z",
+      "by": "Andrew",
+      "confirmations": [
+       {
+        "at": "2026-12-14T18:19:45.907Z",
+        "location": "Page 2, 4. Forward-Looking Statement, Template Language",
+        "quote": "Purchasing decisions should be based strictly on currently available, generally released functionality",
+        "source": "Global_B2B_SaaS_Marketing_Notices.pdf",
+        "sourceId": "smxi2ucj7hxa"
+       }
+      ],
+      "evidence": [
+       {
+        "location": "Page 2, 4. Forward-Looking Statement, Template Language",
+        "quote": "are subject to change, delay, or cancellation without notice.",
+        "source": "Global_B2B_SaaS_Marketing_Notices.pdf",
+        "sourceId": "smxi2l6gztdb",
+        "verified": true
+       }
+      ],
+      "source": "Global_B2B_SaaS_Marketing_Notices.pdf, Page 2, 4. Forward-Looking Statement, Template Language",
+      "value": [
+       {
+        "description": "Wording: References to upcoming platform features, product roadmaps, or future service capabilities represent [Company Name]’s current directional plans and are subject to change, delay, or cancellation without notice. Purchasing decisions should be based strictly on currently available, generally released functionality rather than future roadmap commitments.",
+        "name": "Forward-looking statement"
+       }
+      ]
+     },
+     "pending": null
+    },
+    "off.internal": {
+     "key": "off.internal",
+     "live": {
+      "at": "2026-12-10T21:47:41.565Z",
+      "by": "Andrew",
+      "confirmations": [
+       {
+        "at": "2026-12-14T18:19:45.907Z",
+        "location": "Page 2, 6. Internal-Only Notice, Template Language",
+        "quote": "Do not distribute externally to prospects, customers, or unauthorized third parties.",
+        "source": "Global_B2B_SaaS_Marketing_Notices.pdf",
+        "sourceId": "smxi2ucj7hxa"
+       }
+      ],
+      "evidence": [
+       {
+        "location": "Page 2, 6. Internal-Only Notice, Template Language",
+        "quote": "CONFIDENTIAL — INTERNAL & AUTHORIZED PARTNER USE ONLY.",
+        "source": "Global_B2B_SaaS_Marketing_Notices.pdf",
+        "sourceId": "smxi2l6gztdb",
+        "verified": true
+       }
+      ],
+      "source": "Global_B2B_SaaS_Marketing_Notices.pdf, Page 2, 6. Internal-Only Notice, Template Language",
+      "value": [
+       {
+        "description": "Wording: CONFIDENTIAL — INTERNAL & AUTHORIZED PARTNER USE ONLY. This material contains unannounced product positioning, competitive intelligence, or pricing frameworks intended strictly for [Company Name] employees and authorized global channel partners. Do not distribute externally to prospects, customers, or unauthorized third parties.",
+        "name": "Internal-only notice"
+       }
+      ]
+     },
+     "pending": null
+    },
+    "off.never": {
+     "key": "off.never",
+     "live": null,
+     "pending": {
+      "at": "2026-12-09T17:26:48.227Z",
+      "by": "Robinson",
+      "confidence": "repeated",
+      "evidence": [
+       {
+        "location": "Page 14, LOGO 2",
+        "quote": "Never capitalize the AI or build shapes inside the word.",
+        "source": "Grain House slide template.pdf",
+        "sourceId": "smxge5vx2zmu",
+        "verified": true
+       },
+       {
+        "location": "Page 17, RULES",
+        "quote": "Logo 2 never goes in the branding band.",
+        "source": "Grain House slide template.pdf",
+        "sourceId": "smxge5vx2zmu",
+        "verified": true
+       },
+       {
+        "location": "Page 7, 05 Logo",
+        "quote": "Never fill the house mark, recolor it outside ink or paper, add strokes to it, or stretch any file.",
+        "source": "Grain House Brand Book.pdf",
+        "sourceId": "smxgeemo6358",
+        "verified": true
+       },
+       {
+        "location": "Page 8, 06 Name tags",
+        "quote": "Never for a status, a category, a client's tools or a generic feature.",
+        "source": "Grain House Brand Book.pdf",
+        "sourceId": "smxgeemo6358",
+        "verified": true
+       },
+       {
+        "location": "Page 2, Content fundamentals",
+        "quote": "Avoid \"we do this, not that\" constructions, \"unlock\", \"leverage\", \"seamless\".",
+        "source": "Grain House Brand Book.pdf",
+        "sourceId": "smxgeemo6358",
+        "verified": true
+       },
+       {
+        "location": "Page 2, Content fundamentals",
+        "quote": "Every number has a source,",
+        "source": "Grain House Brand Book.pdf",
+        "sourceId": "smxgeemo6358",
+        "verified": true
+       },
+       {
+        "location": "Page 3, 02 Color",
+        "quote": "No other color, tint or gradient.",
+        "source": "Grain House Brand Book.pdf",
+        "sourceId": "smxgeemo6358",
+        "verified": true
+       },
+       {
+        "location": "Page 4, How the grounds work",
+        "quote": "If two things are terracotta, neither is.",
+        "source": "Grain House Brand Book.pdf",
+        "sourceId": "smxgeemo6358",
+        "verified": true
+       },
+       {
+        "location": "Page 21, Imagery direction",
+        "quote": "never AI-generated images or staged visual puns.",
+        "source": "Grain House Brand System.pdf",
+        "sourceId": "smxge5vx5kif",
+        "verified": true
+       },
+       {
+        "location": "Page 23, Brand choices",
+        "quote": "no gradients, glows or circuit imagery.",
+        "source": "Grain House Brand System.pdf",
+        "sourceId": "smxge5vx5kif",
+        "verified": true
+       },
+       {
+        "location": "Page 9, 08 Graphic elements",
+        "quote": "Never on a surface with Logo 1 or the wheat icon",
+        "source": "Grain House Brand Book.pdf",
+        "sourceId": "smxgeemo6358",
+        "verified": true
+       },
+       {
+        "location": "Page 11, 10 Video",
+        "quote": "No open card.",
+        "source": "Grain House Brand Book.pdf",
+        "sourceId": "smxgeemo6358",
+        "verified": true
+       },
+       {
+        "location": "Page 10, 09 Descriptor line",
+        "quote": "Never punctuate it as three beats.",
+        "source": "Grain House Brand Book.pdf",
+        "sourceId": "smxgeemo6358",
+        "verified": true
+       }
+      ],
+      "source": "Grain House slide template.pdf, Page 14, LOGO 2; Grain House slide template.pdf, Page 17, RULES; Grain House Brand Book.pdf, Page 7, 05 Logo; Grain House Brand Book.pdf, Page 8, 06 Name tags; Grain House Brand Book.pdf, Page 2, Content fundamentals; Grain House Brand Book.pdf, Page 2, Content fundamentals; Grain House Brand Book.pdf, Page 3, 02 Color; Grain House Brand Book.pdf, Page 4, How the grounds work; Grain House Brand System.pdf, Page 21, Imagery direction; Grain House Brand System.pdf, Page 23, Brand choices; Grain House Brand Book.pdf, Page 9, 08 Graphic elements; Grain House Brand Book.pdf, Page 11, 10 Video; Grain House Brand Book.pdf, Page 10, 09 Descriptor line",
+      "value": [
+       {
+        "description": "Never capitalize the AI or build shapes inside the word. This keeps the wordmark intact.",
+        "name": "Capitalizing the AI or building shapes inside the Logo 2 wordmark"
+       },
+       {
+        "description": "Logo 2 never sits beside the house mark and never goes in the branding band. The icon never sits beside either logo. The logos and icon are never combined, and each has one job.",
+        "name": "Logo 2 beside the house mark, or in the branding band"
+       },
+       {
+        "description": "Never fill the house mark, recolor it outside ink or paper, add strokes to it, or stretch any file.",
+        "name": "Recoloring, filling, stroking or stretching the logo files"
+       },
+       {
+        "description": "Never use a tag for a status, a category, a client's tools or a generic feature. Tags mark only what Grain House built. They are never outlines.",
+        "name": "Name tags for anything Grain House did not build"
+       },
+       {
+        "description": "Avoid \"unlock\", \"leverage\", \"seamless\" and \"we do this, not that\" constructions. The voice is crisp and plain. Off-tone examples include hedged claims like \"could potentially help\" and empty claims like \"Our proven approach delivers real results.\"",
+        "name": "AI speak in copy"
+       },
+       {
+        "description": "Every number has a source, named in a source footer on every data slide. Primary source only.",
+        "name": "Unsourced numbers"
+       },
+       {
+        "description": "Write \"Ernie researches\", not \"the research agent\". The agents are people with names.",
+        "name": "Generic agent labels"
+       },
+       {
+        "description": "No other color, tint or gradient is used. A new color is added to the palette first, never used one-off.",
+        "name": "Colors outside the 16-color palette"
+       },
+       {
+        "description": "They are only 1.2:1 apart. Split them with paper or a gap.",
+        "name": "Navy and forest edge to edge"
+       },
+       {
+        "description": "If two things are terracotta, neither is. Terracotta-light is never used on paper (3.0:1), and terracotta never sits as text on sand (3.6:1).",
+        "name": "More than one terracotta accent per slide"
+       },
+       {
+        "description": "Icons are never terracotta, never filled, and never use a new stroke weight.",
+        "name": "Terracotta icons, filled icons, or new stroke weights"
+       },
+       {
+        "description": "Imagery comes from nature and real work, never AI-generated images or staged visual puns.",
+        "name": "AI-generated images or staged visual puns"
+       },
+       {
+        "description": "Nature is drawn in precise lines: human warmth with no rustic cues, and no gradients, glows or circuit imagery.",
+        "name": "Gradients, glows, circuit imagery and rustic cues"
+       },
+       {
+        "description": "Never put the Field motif on a surface with Logo 1 or the wheat icon, so never on a slide with the branding band. The one exception is tone-on-tone inside the logo band.",
+        "name": "Field motif on a slide with the branding band"
+       },
+       {
+        "description": "Brackets are for labels only. Never use them in a headline, and never for agents or skills.",
+        "name": "Brackets outside labels"
+       },
+       {
+        "description": "No dot, bullet or colored marker beside a headline, sub-header, card title or card label. Never add a tag, pill or label that repeats what the headline, card header or caption already says.",
+        "name": "Markers or repeated tags beside headlines"
+       },
+       {
+        "description": "If a headline runs longer than two lines, cut words; never shrink the type.",
+        "name": "Shrinking headline type to fit"
+       },
+       {
+        "description": "Videos open on footage, with no logo card. The first frame is usually the thumbnail, so it shows the subject.",
+        "name": "Opening a video on a logo card"
+       },
+       {
+        "description": "No music unless Grain House holds the license.",
+        "name": "Music in videos without a license"
+       },
+       {
+        "description": "Never punctuate \"Real fresh marketing\" as three beats.",
+        "name": "Punctuating the descriptor as three beats"
+       }
+      ]
+     }
+    },
+    "off.privacy": {
+     "key": "off.privacy",
+     "live": {
+      "at": "2026-12-10T21:47:44.186Z",
+      "by": "Andrew",
+      "confirmations": [
+       {
+        "at": "2026-12-14T18:19:45.907Z",
+        "location": "Page 2, 7. Privacy and Terms Notice, Template Language",
+        "quote": "you may exercise your privacy rights or opt out of marketing communications at any time.",
+        "source": "Global_B2B_SaaS_Marketing_Notices.pdf",
+        "sourceId": "smxi2ucj7hxa"
+       }
+      ],
+      "evidence": [
+       {
+        "location": "Page 2, 7. Privacy and Terms Notice, Template Language",
+        "quote": "Terms of Service and Global Privacy Notice, available at [Website URL].",
+        "source": "Global_B2B_SaaS_Marketing_Notices.pdf",
+        "sourceId": "smxi2l6gztdb",
+        "verified": false
+       }
+      ],
+      "source": "Global_B2B_SaaS_Marketing_Notices.pdf, Page 2, 7. Privacy and Terms Notice, Template Language",
+      "value": [
+       {
+        "description": "Wording: By accessing this resource or submitting your business contact details, you acknowledge [Company Name]’s Terms of Service and Global Privacy Notice, available at [Website URL]. We process personal data in accordance with applicable international data protection laws (including GDPR and UK GDPR, where applicable), and you may exercise your privacy rights or opt out of marketing communications at any time.",
+        "name": "Privacy and terms notice"
+       }
+      ]
+     },
+     "pending": null
+    },
+    "off.results": {
+     "key": "off.results",
+     "live": {
+      "at": "2026-12-10T21:47:39.310Z",
+      "by": "Andrew",
+      "confirmations": [
+       {
+        "at": "2026-12-14T18:19:45.907Z",
+        "location": "Page 2, 5. Results Disclaimer, Template Language",
+        "quote": "Actual results will vary depending on your organization’s data environment",
+        "source": "Global_B2B_SaaS_Marketing_Notices.pdf",
+        "sourceId": "smxi2ucj7hxa"
+       }
+      ],
+      "evidence": [
+       {
+        "location": "Page 2, 5. Results Disclaimer, Template Language",
+        "quote": "Case studies, benchmarks, and ROI estimates presented herein reflect specific client deployments and do not guarantee future performance.",
+        "source": "Global_B2B_SaaS_Marketing_Notices.pdf",
+        "sourceId": "smxi2l6gztdb",
+        "verified": true
+       }
+      ],
+      "source": "Global_B2B_SaaS_Marketing_Notices.pdf, Page 2, 5. Results Disclaimer, Template Language",
+      "value": [
+       {
+        "description": "Wording: Case studies, benchmarks, and ROI estimates presented herein reflect specific client deployments and do not guarantee future performance. Actual results will vary depending on your organization’s data environment, system configuration, user adoption, and local market or regulatory conditions.",
+        "name": "Results disclaimer"
+       }
+      ]
+     },
+     "pending": null
+    },
+    "off.tm": {
+     "key": "off.tm",
+     "live": {
+      "at": "2026-12-10T21:47:00.611Z",
+      "by": "Andrew",
+      "confirmations": [
+       {
+        "at": "2026-12-14T18:19:45.907Z",
+        "location": "Page 1, 2. Trademark Notice, Template Language",
+        "quote": "are the property of their respective owners.",
+        "source": "Global_B2B_SaaS_Marketing_Notices.pdf",
+        "sourceId": "smxi2ucj7hxa"
+       }
+      ],
+      "evidence": [
+       {
+        "location": "Page 1, 2. Trademark Notice, Template Language",
+        "quote": "and associated logos are trademarks or registered trademarks of [Company Name] or its affiliates in [Home Country] and other jurisdictions worldwide.",
+        "source": "Global_B2B_SaaS_Marketing_Notices.pdf",
+        "sourceId": "smxi2l6gztdb",
+        "verified": true
+       }
+      ],
+      "source": "Global_B2B_SaaS_Marketing_Notices.pdf, Page 1, 2. Trademark Notice, Template Language",
+      "value": [
+       {
+        "description": "Wording: [Company Name], [Platform/Product Name], and associated logos are trademarks or registered trademarks of [Company Name] or its affiliates in [Home Country] and other jurisdictions worldwide. All third-party product names, integration partners, and brand marks referenced herein are the property of their respective owners.",
+        "name": "Trademark notice"
+       }
+      ]
+     },
+     "pending": null
+    },
+    "offer.builtfor": {
+     "key": "offer.builtfor",
+     "live": {
+      "at": "2026-12-09T17:39:03.941Z",
+      "by": "Andrew",
+      "confirmations": [
+       {
+        "at": "2026-12-10T21:30:05.050Z",
+        "location": "Page 4, Buyer",
+        "quote": "B2B companies with a marketing team and a budget, short on senior strategy or on the capacity to execute it.",
+        "source": "Grain House Brand System.pdf",
+        "sourceId": "smxge5vx5kif"
+       }
+      ],
+      "source": "Grain House Brand System.pdf, Page 4, Buyer",
+      "value": [
+       {
+        "description": "Built for B2B companies with a marketing team and a budget, short on senior strategy or on the capacity to execute it. Use cases it does not fit: not stated in sources.",
+        "name": "Grain House (all offerings)"
+       }
+      ]
+     },
+     "pending": null
+    },
+    "offer.delivery": {
+     "key": "offer.delivery",
+     "live": null,
+     "pending": {
+      "at": "2026-12-09T17:26:12.212Z",
+      "by": "Robinson",
+      "confidence": "exact",
+      "evidence": [
+       {
+        "location": "Page 38",
+        "quote": "Intake calls with your CMO, CEO, CCO and marketers to understand the needs and goals for your marketing budget.",
+        "source": "Grain House slide template.pdf",
+        "sourceId": "smxge5vx2zmu",
+        "verified": true
+       },
+       {
+        "location": "Page 38",
+        "quote": "Every quarter, we plan together so our shared focus ties directly to your KPIs and business objectives",
+        "source": "Grain House slide template.pdf",
+        "sourceId": "smxge5vx2zmu",
+        "verified": true
+       },
+       {
+        "location": "Page 34",
+        "quote": "Every deliverable passes an agent check and a human review before it reaches you.",
+        "source": "Grain House slide template.pdf",
+        "sourceId": "smxge5vx2zmu",
+        "verified": true
+       }
+      ],
+      "source": "Grain House slide template.pdf, Page 38; Grain House slide template.pdf, Page 38; Grain House slide template.pdf, Page 34",
+      "value": [
+       {
+        "description": "Intake calls with your CMO, CEO, CCO and marketers to understand needs and goals for the marketing budget. Together, we agree on a scope of work. Who: Grain House with client leadership. Timing not stated.",
+        "name": "01 Align"
+       },
+       {
+        "description": "Every quarter, we plan together so shared focus ties to your KPIs and business objectives, and deliver an updated plan within the agreed scope. Timing: quarterly.",
+        "name": "02 Plan"
+       },
+       {
+        "description": "Grain House works with your stakeholders as a member of the team, delivering the work as planned and adjusting when priorities change.",
+        "name": "03 Execute"
+       },
+       {
+        "description": "Brief: client request comes in. Robinson agents draft the work. William's QA check; if it fails, back with notes. A person reviews and approves. Work reaches the client.",
+        "name": "Work flow per deliverable"
+       }
+      ]
+     }
+    },
+    "offer.description": {
+     "key": "offer.description",
+     "live": {
+      "at": "2026-12-14T17:31:11.308Z",
+      "by": "Andrew",
+      "confirmations": [],
+      "evidence": [],
+      "interval": {
+       "kind": "preset",
+       "months": 6
+      },
+      "reason": null,
+      "source": "Typed in Robinson",
+      "value": [
+       {
+        "description": "Full-stack marketing strategy and execution on the budget you already have. Clients choose Product Marketing, Organic Growth Content or Field Marketing Support, or all three.",
+        "name": "Grain House (overall)"
+       }
+      ]
+     },
+     "pending": null
+    },
+    "offer.features": {
+     "key": "offer.features",
+     "live": {
+      "at": "2026-12-09T17:38:35.218Z",
+      "by": "Andrew",
+      "confirmations": [
+       {
+        "at": "2026-12-10T21:30:05.050Z",
+        "location": "Page 7",
+        "quote": "BUILT INTO EVERY OFFERING   Brand and design   Market intelligence   Digital personas",
+        "source": "Grain House Brand System.pdf",
+        "sourceId": "smxge5vx5kif"
+       },
+       {
+        "at": "2026-12-10T21:30:05.050Z",
+        "location": "Page 7",
+        "quote": "Core positioning  Product and segment messaging  Quarterly plans  Sales enablement  Competitive intel",
+        "source": "Grain House Brand System.pdf",
+        "sourceId": "smxge5vx5kif"
+       },
+       {
+        "at": "2026-12-10T21:30:05.050Z",
+        "location": "Page 7",
+        "quote": "Event themes and messaging  Event sales kits  Promotional materials  Hosted event support  Booth design and swag",
+        "source": "Grain House Brand System.pdf",
+        "sourceId": "smxge5vx5kif"
+       }
+      ],
+      "source": "Grain House Brand System.pdf, Page 7; Grain House Brand System.pdf, Page 7; Grain House Brand System.pdf, Page 7; Grain House Brand System.pdf, Page 7",
+      "value": [
+       {
+        "description": "Includes: Core positioning, Product and segment messaging, Quarterly plans, Sales enablement, Competitive intel. Built into every offering: Brand and design, Market intelligence, Digital personas. Exclusions, integrations and limits not stated.",
+        "name": "Product Marketing"
+       },
+       {
+        "description": "Includes: Campaign themes, Social posts and templates, Email, Landing pages, AEO insights. Built into every offering: Brand and design, Market intelligence, Digital personas. Exclusions, integrations and limits not stated.",
+        "name": "Organic Growth Content"
+       },
+       {
+        "description": "Includes: Event themes and messaging, Event sales kits, Promotional materials, Hosted event support, Booth design and swag. Built into every offering: Brand and design, Market intelligence, Digital personas. Exclusions, integrations and limits not stated.",
+        "name": "Field Marketing Support"
+       }
+      ]
+     },
+     "pending": null
+    },
+    "offer.name": {
+     "key": "offer.name",
+     "live": {
+      "at": "2026-12-09T17:38:05.599Z",
+      "by": "Andrew",
+      "source": "Grain House slide template.pdf, Page 36; Grain House slide template.pdf, Page 36; Grain House Brand System.pdf, Page 7",
+      "value": [
+       {
+        "description": "Positioning that every sales and marketing asset builds from.",
+        "name": "Product Marketing"
+       },
+       {
+        "description": "The content that never gets made because nobody has time.",
+        "name": "Organic Growth Content"
+       },
+       {
+        "description": "Event-ready content without leaning on your AEs or events team.",
+        "name": "Field Marketing Support"
+       }
+      ]
+     },
+     "pending": null
+    },
+    "offer.problem": {
+     "key": "offer.problem",
+     "live": {
+      "at": "2026-12-09T17:38:22.279Z",
+      "by": "Andrew",
+      "confirmations": [
+       {
+        "at": "2026-12-10T21:30:05.050Z",
+        "location": "Page 4, Problem",
+        "quote": "Most companies fund strategy or the execution. CEOs expect both. 54% of CMOs lack the resources to deliver their 2026 strategy.",
+        "source": "Grain House Brand System.pdf",
+        "sourceId": "smxge5vx5kif"
+       },
+       {
+        "at": "2026-12-10T21:30:05.050Z",
+        "location": "Page 4, Buyer",
+        "quote": "B2B companies with a marketing team and a budget, short on senior strategy or on the capacity to execute it.",
+        "source": "Grain House Brand System.pdf",
+        "sourceId": "smxge5vx5kif"
+       }
+      ],
+      "source": "Grain House Brand System.pdf, Page 4, Problem; Grain House Brand System.pdf, Page 4, Buyer",
+      "value": [
+       {
+        "description": "Problem: \"Most companies fund strategy or the execution. CEOs expect both.\" Also: \"54% of CMOs lack the resources to deliver their 2026 strategy.\" ICP: B2B companies with a marketing team and a budget, short on senior strategy or on the capacity to execute it. Search trigger: not stated in sources.",
+        "name": "Grain House (overall)"
+       }
+      ]
+     },
+     "pending": null
+    },
+    "offer.questions": {
+     "key": "offer.questions",
+     "live": {
+      "at": "2026-12-09T21:11:01.337Z",
+      "by": "Andrew",
+      "source": "Typed in Robinson",
+      "value": [
+       {
+        "description": "How can I make my marketing team more productive without more budget?\nHow can I make my marketing on brand with AI?\nHow can I get my AI to learn my brand?",
+        "name": "Grain House (overall)"
+       }
+      ]
+     },
+     "pending": null
+    },
+    "p.pmxnjraqng6.builtfor": {
+     "key": "p.pmxnjraqng6.builtfor",
+     "live": null,
+     "pending": {
+      "at": "2026-12-14T18:08:37.784Z",
+      "by": "Andrew",
+      "source": "Typed in Robinson",
+      "value": "B2B companies with a marketing team and a budget\nCMO frantically trying to maintain control over a brand across multiple channels and stakeholders."
+     }
+    },
+    "p.pmxnjraqng6.category": {
+     "key": "p.pmxnjraqng6.category",
+     "live": null,
+     "pending": {
+      "at": "2026-12-14T18:08:25.379Z",
+      "by": "Andrew",
+      "source": "Typed in Robinson",
+      "value": "Marketing as a service, AI-enabled marketing, Marketing services, agency services"
+     }
+    },
+    "p.pmxnjraqng6.description": {
+     "key": "p.pmxnjraqng6.description",
+     "live": {
+      "at": "2026-12-11T15:23:03.437Z",
+      "by": "Andrew",
+      "confirmations": [],
+      "evidence": [],
+      "importedFrom": "offer.description",
+      "source": "Typed in Robinson",
+      "value": "Full-stack marketing strategy and execution on the budget you already have. Clients choose Product Marketing, Organic Growth Content or Field Marketing Support, or all three."
+     },
+     "pending": null
+    },
+    "p.pmxnjraqng6.features": {
+     "key": "p.pmxnjraqng6.features",
+     "live": {
+      "at": "2026-12-14T18:16:30.290Z",
+      "by": "Andrew",
+      "confirmations": [],
+      "evidence": [],
+      "interval": {
+       "kind": "preset",
+       "months": 6
+      },
+      "reason": null,
+      "source": "Typed in Robinson",
+      "value": [
+       {
+        "description": "Marketing as a service. Services that place accountability and judgement in the hands of CMO-level leaders and leverage purpose built AI for marketing execution at scale.",
+        "name": "AI enabled marketing"
+       }
+      ]
+     },
+     "pending": null
+    },
+    "p.pmxnjraqng6.problem": {
+     "key": "p.pmxnjraqng6.problem",
+     "live": {
+      "at": "2026-12-14T18:11:07.651Z",
+      "by": "Andrew",
+      "confirmations": [],
+      "evidence": [],
+      "interval": {
+       "kind": "preset",
+       "months": 6
+      },
+      "reason": null,
+      "source": "Typed in Robinson",
+      "value": [
+       {
+        "description": "Problem: \"Most companies fund strategy or the execution. CEOs expect both.\" ALso, \"54% of CMOs lack the resources to deliver their 2026 strategy.\"\nWhat it costs them: Unable to fund their strategies. 54% of CMOs lack the resources to deliver their 2026 strategy.\nWhat triggers the search: Annual Budgeting and strategic planning",
+        "name": "CEO Expectations"
+       }
+      ]
+     },
+     "pending": null
+    },
+    "p.pmxnjraqng6.questions": {
+     "key": "p.pmxnjraqng6.questions",
+     "live": {
+      "at": "2026-12-09T21:11:01.337Z",
+      "by": "Andrew",
+      "importedFrom": "offer.questions",
+      "source": "Typed in Robinson",
+      "value": [
+       {
+        "description": "",
+        "name": "How can I make my marketing team more productive without more budget?"
+       },
+       {
+        "description": "",
+        "name": "How can I make my marketing on brand with AI?"
+       },
+       {
+        "description": "",
+        "name": "How can I get my AI to learn my brand?"
+       }
+      ]
+     },
+     "pending": null
+    },
+    "p.pmxnjrcngu1.description": {
+     "key": "p.pmxnjrcngu1.description",
+     "live": {
+      "at": "2026-12-11T15:23:03.437Z",
+      "by": "Andrew",
+      "confirmations": [],
+      "evidence": [],
+      "importedFrom": "offer.description",
+      "source": "Typed in Robinson",
+      "value": "CMO-level strategic oversight and the full work of a product marketing team, from core positioning and messaging to launch plans and competitive intelligence."
+     },
+     "pending": null
+    },
+    "p.pmxnjrcngu1.features": {
+     "key": "p.pmxnjrcngu1.features",
+     "live": {
+      "at": "2026-12-09T17:38:35.218Z",
+      "by": "Andrew",
+      "confirmations": [
+       {
+        "at": "2026-12-10T21:30:05.050Z",
+        "location": "Page 7",
+        "quote": "BUILT INTO EVERY OFFERING   Brand and design   Market intelligence   Digital personas",
+        "source": "Grain House Brand System.pdf",
+        "sourceId": "smxge5vx5kif"
+       },
+       {
+        "at": "2026-12-10T21:30:05.050Z",
+        "location": "Page 7",
+        "quote": "Core positioning  Product and segment messaging  Quarterly plans  Sales enablement  Competitive intel",
+        "source": "Grain House Brand System.pdf",
+        "sourceId": "smxge5vx5kif"
+       },
+       {
+        "at": "2026-12-10T21:30:05.050Z",
+        "location": "Page 7",
+        "quote": "Event themes and messaging  Event sales kits  Promotional materials  Hosted event support  Booth design and swag",
+        "source": "Grain House Brand System.pdf",
+        "sourceId": "smxge5vx5kif"
+       }
+      ],
+      "importedFrom": "offer.features",
+      "source": "Grain House Brand System.pdf, Page 7; Grain House Brand System.pdf, Page 7; Grain House Brand System.pdf, Page 7; Grain House Brand System.pdf, Page 7",
+      "value": [
+       {
+        "description": "Includes: Core positioning, Product and segment messaging, Quarterly plans, Sales enablement, Competitive intel. Built into every offering: Brand and design, Market intelligence, Digital personas. Exclusions, integrations and limits not stated.",
+        "name": "All features"
+       }
+      ]
+     },
+     "pending": null
+    },
+    "p.pmxnjrcngu1.messaging": {
+     "key": "p.pmxnjrcngu1.messaging",
+     "live": {
+      "at": "2026-12-09T17:40:51.502Z",
+      "by": "Andrew",
+      "confirmations": [
+       {
+        "at": "2026-12-10T21:30:08.220Z",
+        "location": "Page 7",
+        "quote": "Positioning that every sales and marketing asset builds from.",
+        "source": "Grain House Brand System.pdf",
+        "sourceId": "smxge5vx5kif"
+       },
+       {
+        "at": "2026-12-10T21:30:08.220Z",
+        "location": "Page 7",
+        "quote": "The content that never gets made because nobody has time.",
+        "source": "Grain House Brand System.pdf",
+        "sourceId": "smxge5vx5kif"
+       },
+       {
+        "at": "2026-12-10T21:30:08.220Z",
+        "location": "Page 7",
+        "quote": "Event-ready content without leaning on your AEs or events team.",
+        "source": "Grain House Brand System.pdf",
+        "sourceId": "smxge5vx5kif"
+       },
+       {
+        "at": "2026-12-10T21:30:08.220Z",
+        "location": "Page 4, Proof",
+        "quote": "Senior people own the judgment, named agents own the production, and a person approves every deliverable.",
+        "source": "Grain House Brand System.pdf",
+        "sourceId": "smxge5vx5kif"
+       },
+       {
+        "at": "2026-12-10T21:46:11.061Z",
+        "location": "Page 36, Product Marketing",
+        "quote": "Positioning that every sales and marketing asset builds from.",
+        "source": "Grain House slide template.pdf",
+        "sourceId": "smxge5vx2zmu"
+       }
+      ],
+      "importedFrom": "messaging.offer",
+      "source": "Grain House Brand System.pdf, Page 7, Product Marketing; Grain House Brand System.pdf, Page 7, Organic Growth Content; Grain House Brand System.pdf, Page 7, Field Marketing Support; Grain House Brand System.pdf, Page 4, Positioning 04 Proof; Grain House Brand System.pdf, Page 4, Positioning 01 Buyer; Grain House Brand Book.pdf, Page 4, How the grounds work",
+      "value": [
+       {
+        "description": "Value statement: \"Positioning that every sales and marketing asset builds from.\" Skills (the capabilities behind it): Core positioning, Product and segment messaging, Quarterly plans, Sales enablement, Competitive intel. Key messages and proof: the sources give no separate key messages for this offer. The overall Grain House proof applies: \"Senior people own the judgment, named agents own the production, and a person approves every deliverable.\" ICP: not stated per offer. The company-level buyer is \"B2B companies with a marketing team and a budget, short on senior strategy or on the capacity to execute it.\"",
+        "name": "Messages"
+       }
+      ]
+     },
+     "pending": null
+    },
+    "p.pmxnjrdp3fh.description": {
+     "key": "p.pmxnjrdp3fh.description",
+     "live": {
+      "at": "2026-12-11T15:23:03.437Z",
+      "by": "Andrew",
+      "confirmations": [],
+      "evidence": [],
+      "importedFrom": "offer.description",
+      "source": "Typed in Robinson",
+      "value": "Content strategy and the content itself. Grain House turns thought leadership, video and customer outcomes into social posts, email and landing pages that build awareness and demand over time."
+     },
+     "pending": null
+    },
+    "p.pmxnjrdp3fh.features": {
+     "key": "p.pmxnjrdp3fh.features",
+     "live": {
+      "at": "2026-12-09T17:38:35.218Z",
+      "by": "Andrew",
+      "confirmations": [
+       {
+        "at": "2026-12-10T21:30:05.050Z",
+        "location": "Page 7",
+        "quote": "BUILT INTO EVERY OFFERING   Brand and design   Market intelligence   Digital personas",
+        "source": "Grain House Brand System.pdf",
+        "sourceId": "smxge5vx5kif"
+       },
+       {
+        "at": "2026-12-10T21:30:05.050Z",
+        "location": "Page 7",
+        "quote": "Core positioning  Product and segment messaging  Quarterly plans  Sales enablement  Competitive intel",
+        "source": "Grain House Brand System.pdf",
+        "sourceId": "smxge5vx5kif"
+       },
+       {
+        "at": "2026-12-10T21:30:05.050Z",
+        "location": "Page 7",
+        "quote": "Event themes and messaging  Event sales kits  Promotional materials  Hosted event support  Booth design and swag",
+        "source": "Grain House Brand System.pdf",
+        "sourceId": "smxge5vx5kif"
+       }
+      ],
+      "importedFrom": "offer.features",
+      "source": "Grain House Brand System.pdf, Page 7; Grain House Brand System.pdf, Page 7; Grain House Brand System.pdf, Page 7; Grain House Brand System.pdf, Page 7",
+      "value": [
+       {
+        "description": "Includes: Campaign themes, Social posts and templates, Email, Landing pages, AEO insights. Built into every offering: Brand and design, Market intelligence, Digital personas. Exclusions, integrations and limits not stated.",
+        "name": "All features"
+       }
+      ]
+     },
+     "pending": null
+    },
+    "p.pmxnjrdp3fh.messaging": {
+     "key": "p.pmxnjrdp3fh.messaging",
+     "live": {
+      "at": "2026-12-09T17:40:51.502Z",
+      "by": "Andrew",
+      "confirmations": [
+       {
+        "at": "2026-12-10T21:30:08.220Z",
+        "location": "Page 7",
+        "quote": "Positioning that every sales and marketing asset builds from.",
+        "source": "Grain House Brand System.pdf",
+        "sourceId": "smxge5vx5kif"
+       },
+       {
+        "at": "2026-12-10T21:30:08.220Z",
+        "location": "Page 7",
+        "quote": "The content that never gets made because nobody has time.",
+        "source": "Grain House Brand System.pdf",
+        "sourceId": "smxge5vx5kif"
+       },
+       {
+        "at": "2026-12-10T21:30:08.220Z",
+        "location": "Page 7",
+        "quote": "Event-ready content without leaning on your AEs or events team.",
+        "source": "Grain House Brand System.pdf",
+        "sourceId": "smxge5vx5kif"
+       },
+       {
+        "at": "2026-12-10T21:30:08.220Z",
+        "location": "Page 4, Proof",
+        "quote": "Senior people own the judgment, named agents own the production, and a person approves every deliverable.",
+        "source": "Grain House Brand System.pdf",
+        "sourceId": "smxge5vx5kif"
+       },
+       {
+        "at": "2026-12-10T21:46:11.061Z",
+        "location": "Page 36, Product Marketing",
+        "quote": "Positioning that every sales and marketing asset builds from.",
+        "source": "Grain House slide template.pdf",
+        "sourceId": "smxge5vx2zmu"
+       }
+      ],
+      "importedFrom": "messaging.offer",
+      "source": "Grain House Brand System.pdf, Page 7, Product Marketing; Grain House Brand System.pdf, Page 7, Organic Growth Content; Grain House Brand System.pdf, Page 7, Field Marketing Support; Grain House Brand System.pdf, Page 4, Positioning 04 Proof; Grain House Brand System.pdf, Page 4, Positioning 01 Buyer; Grain House Brand Book.pdf, Page 4, How the grounds work",
+      "value": [
+       {
+        "description": "Value statement: \"The content that never gets made because nobody has time.\" Skills (the capabilities behind it): Campaign themes, Social posts and templates, Email, Landing pages, AEO insights. Key messages and proof: the sources give no separate key messages for this offer. The overall Grain House proof applies: \"Senior people own the judgment, named agents own the production, and a person approves every deliverable.\" ICP: not stated per offer. The company-level buyer is \"B2B companies with a marketing team and a budget, short on senior strategy or on the capacity to execute it.\"",
+        "name": "Messages"
+       }
+      ]
+     },
+     "pending": null
+    },
+    "p.pmxnjrm4hiy.description": {
+     "key": "p.pmxnjrm4hiy.description",
+     "live": {
+      "at": "2026-12-11T15:23:03.437Z",
+      "by": "Andrew",
+      "confirmations": [],
+      "evidence": [],
+      "importedFrom": "offer.description",
+      "source": "Typed in Robinson",
+      "value": "The custom messaging, sales materials, promotional content and swag behind a customer event or conference."
+     },
+     "pending": null
+    },
+    "p.pmxnjrm4hiy.features": {
+     "key": "p.pmxnjrm4hiy.features",
+     "live": {
+      "at": "2026-12-09T17:38:35.218Z",
+      "by": "Andrew",
+      "confirmations": [
+       {
+        "at": "2026-12-10T21:30:05.050Z",
+        "location": "Page 7",
+        "quote": "BUILT INTO EVERY OFFERING   Brand and design   Market intelligence   Digital personas",
+        "source": "Grain House Brand System.pdf",
+        "sourceId": "smxge5vx5kif"
+       },
+       {
+        "at": "2026-12-10T21:30:05.050Z",
+        "location": "Page 7",
+        "quote": "Core positioning  Product and segment messaging  Quarterly plans  Sales enablement  Competitive intel",
+        "source": "Grain House Brand System.pdf",
+        "sourceId": "smxge5vx5kif"
+       },
+       {
+        "at": "2026-12-10T21:30:05.050Z",
+        "location": "Page 7",
+        "quote": "Event themes and messaging  Event sales kits  Promotional materials  Hosted event support  Booth design and swag",
+        "source": "Grain House Brand System.pdf",
+        "sourceId": "smxge5vx5kif"
+       }
+      ],
+      "importedFrom": "offer.features",
+      "source": "Grain House Brand System.pdf, Page 7; Grain House Brand System.pdf, Page 7; Grain House Brand System.pdf, Page 7; Grain House Brand System.pdf, Page 7",
+      "value": [
+       {
+        "description": "Includes: Event themes and messaging, Event sales kits, Promotional materials, Hosted event support, Booth design and swag. Built into every offering: Brand and design, Market intelligence, Digital personas. Exclusions, integrations and limits not stated.",
+        "name": "All features"
+       }
+      ]
+     },
+     "pending": null
+    },
+    "p.pmxnjrm4hiy.messaging": {
+     "key": "p.pmxnjrm4hiy.messaging",
+     "live": {
+      "at": "2026-12-09T17:40:51.502Z",
+      "by": "Andrew",
+      "confirmations": [
+       {
+        "at": "2026-12-10T21:30:08.220Z",
+        "location": "Page 7",
+        "quote": "Positioning that every sales and marketing asset builds from.",
+        "source": "Grain House Brand System.pdf",
+        "sourceId": "smxge5vx5kif"
+       },
+       {
+        "at": "2026-12-10T21:30:08.220Z",
+        "location": "Page 7",
+        "quote": "The content that never gets made because nobody has time.",
+        "source": "Grain House Brand System.pdf",
+        "sourceId": "smxge5vx5kif"
+       },
+       {
+        "at": "2026-12-10T21:30:08.220Z",
+        "location": "Page 7",
+        "quote": "Event-ready content without leaning on your AEs or events team.",
+        "source": "Grain House Brand System.pdf",
+        "sourceId": "smxge5vx5kif"
+       },
+       {
+        "at": "2026-12-10T21:30:08.220Z",
+        "location": "Page 4, Proof",
+        "quote": "Senior people own the judgment, named agents own the production, and a person approves every deliverable.",
+        "source": "Grain House Brand System.pdf",
+        "sourceId": "smxge5vx5kif"
+       },
+       {
+        "at": "2026-12-10T21:46:11.061Z",
+        "location": "Page 36, Product Marketing",
+        "quote": "Positioning that every sales and marketing asset builds from.",
+        "source": "Grain House slide template.pdf",
+        "sourceId": "smxge5vx2zmu"
+       }
+      ],
+      "importedFrom": "messaging.offer",
+      "source": "Grain House Brand System.pdf, Page 7, Product Marketing; Grain House Brand System.pdf, Page 7, Organic Growth Content; Grain House Brand System.pdf, Page 7, Field Marketing Support; Grain House Brand System.pdf, Page 4, Positioning 04 Proof; Grain House Brand System.pdf, Page 4, Positioning 01 Buyer; Grain House Brand Book.pdf, Page 4, How the grounds work",
+      "value": [
+       {
+        "description": "Value statement: \"Event-ready content without leaning on your AEs or events team.\" Skills (the capabilities behind it): Event themes and messaging, Event sales kits, Promotional materials, Hosted event support, Booth design and swag. Key messages and proof: the sources give no separate key messages for this offer. The overall Grain House proof applies: \"Senior people own the judgment, named agents own the production, and a person approves every deliverable.\" ICP: not stated per offer. The company-level buyer is \"B2B companies with a marketing team and a budget, short on senior strategy or on the capacity to execute it.\"",
+        "name": "Messages"
+       }
+      ]
+     },
+     "pending": null
+    },
+    "proof.numbers": {
+     "key": "proof.numbers",
+     "live": {
+      "at": "2026-12-09T17:41:06.874Z",
+      "by": "Andrew",
+      "confirmations": [
+       {
+        "at": "2026-12-10T21:30:10.708Z",
+        "location": "Page 4, Positioning, 02 Problem",
+        "quote": "54% of CMOs lack the resources to deliver their 2026 strategy.",
+        "source": "Grain House Brand System.pdf",
+        "sourceId": "smxge5vx5kif"
+       },
+       {
+        "at": "2026-12-10T21:30:10.708Z",
+        "location": "Page 8, Voice and Tone",
+        "quote": "54% of CMOs lack the resources to deliver their 2026 strategy.",
+        "source": "Grain House Brand System.pdf",
+        "sourceId": "smxge5vx5kif"
+       },
+       {
+        "at": "2026-12-10T21:30:10.708Z",
+        "location": "Page 2, Content fundamentals",
+        "quote": "Every number has a source,   named in a source footer on every data slide",
+        "source": "Grain House Brand Book.pdf",
+        "sourceId": "smxgeemo6358"
+       }
+      ],
+      "source": "Grain House Brand System.pdf, Page 4, Positioning, Problem; Grain House Brand System.pdf, Page 4, Positioning; Grain House Brand System.pdf, Page 8, Voice and tone; Grain House Brand Book.pdf, Page 2, Content fundamentals",
+      "value": [
+       {
+        "description": "Measures the share of CMOs lacking the resources to deliver their 2026 strategy. Period: 2026. Named source: Gartner CMO Spend Survey 2026 (the Brand Book words it \"Gartner 2026 CMO Spend Survey\"; primary source only). Link: none in the sources. Date checked: not given in the sources. Rule: every number is printed with its source in a source footer on data slides.",
+        "name": "54% of CMOs lack the resources to deliver their 2026 strategy"
+       }
+      ]
+     },
+     "pending": null
+    },
+    "purpose.mission": {
+     "key": "purpose.mission",
+     "live": {
+      "at": "2026-12-11T14:43:35.693Z",
+      "by": "Andrew",
+      "confirmations": [
+       {
+        "at": "2026-12-14T18:18:03.100Z",
+        "location": "Page 5, Brand idea",
+        "quote": "Senior people own the judgment. AI owns the production.",
+        "source": "Grain House Brand System.pdf",
+        "sourceId": "smxge5vx5kif"
+       },
+       {
+        "at": "2026-12-14T18:18:03.100Z",
+        "location": "Page 10, Web hero",
+        "quote": "Mediocre has never been easier.",
+        "source": "Grain House Brand Book.pdf",
+        "sourceId": "smxgeemo6358"
+       },
+       {
+        "at": "2026-12-14T18:18:03.100Z",
+        "location": "Page 8, Graphic elements (Brand Book page 9)",
+        "quote": "AI for the volume, CMO-level judgment for what matters.",
+        "source": "Grain House Brand Book.pdf",
+        "sourceId": "smxgeemo6358"
+       }
+      ],
+      "evidence": [],
+      "source": "Typed in Robinson",
+      "value": "Mediocre marketing has never been easier to avhieve. Grain House keeps the human parts of a B2B brand in senior hands and puts AI to work on the rest."
+     },
+     "pending": null
+    },
+    "purpose.values": {
+     "key": "purpose.values",
+     "live": {
+      "at": "2026-12-11T14:53:46.079Z",
+      "by": "Andrew",
+      "confirmations": [],
+      "evidence": [],
+      "source": "Typed in Robinson",
+      "value": [
+       {
+        "description": "We are human by design. True value stems from the previously unimaginable.",
+        "name": "Authentic"
+       },
+       {
+        "description": "Senior level humans are accountable. Full stop.",
+        "name": "Trust"
+       },
+       {
+        "description": "What lies beyond the algorithms is probably where real inspiration will be found. A single speck of grain amidst a crowded field.",
+        "name": "Curious"
+       }
+      ]
+     },
+     "pending": null
+    },
+    "purpose.vision": {
+     "key": "purpose.vision",
+     "live": {
+      "at": "2026-12-15T14:00:34.745Z",
+      "by": "Andrew",
+      "confirmations": [],
+      "evidence": [],
+      "interval": {
+       "kind": "preset",
+       "months": 12
+      },
+      "reason": null,
+      "source": "Typed in Robinson",
+      "value": "A world where B2B brands remain distinct."
+     },
+     "pending": null
+    },
+    "voice.mechanics": {
+     "key": "voice.mechanics",
+     "live": {
+      "at": "2026-12-14T14:07:14.580Z",
+      "by": "Andrew",
+      "confirmations": [],
+      "evidence": [],
+      "interval": {
+       "kind": "preset",
+       "months": 12
+      },
+      "reason": null,
+      "source": "Typed in Robinson",
+      "value": [
+       {
+        "description": "Rule: United States English is the default\nNotes: United States English is the default language for Grain House",
+        "name": "Spelling"
+       },
+       {
+        "description": "Rule: State it plainly\nNotes: Headlines are full sentences that make a claim and fit on two lines at 48px (about 100 characters with spaces, roughly 50 per line); if longer, cut words and never shrink the type.",
+        "name": "Headlines must do work"
+       },
+       {
+        "description": "Rule: Make the point, convincingly, and move on.",
+        "name": "One idea per slide"
+       },
+       {
+        "description": "Never use brackets in a headline.",
+        "name": "Brackets are for labels only"
+       },
+       {
+        "description": "Every number must have a primary source, named in a source footer within the resrouce.",
+        "name": "Sourcing is a must"
+       }
+      ]
+     },
+     "pending": null
+    },
+    "voice.principles": {
+     "key": "voice.principles",
+     "live": {
+      "at": "2026-12-11T15:59:09.398Z",
+      "by": "Andrew",
+      "confirmations": [
+       {
+        "at": "2026-12-14T18:18:45.551Z",
+        "location": "Page 8, Voice and tone",
+        "quote": "We use crisp, to-the-point language and avoid repetition.",
+        "source": "Grain House Brand System.pdf",
+        "sourceId": "smxge5vx5kif"
+       },
+       {
+        "at": "2026-12-14T18:18:45.551Z",
+        "location": "Page 8, Voice and tone",
+        "quote": "We believe AI could potentially help your team do more.",
+        "source": "Grain House Brand System.pdf",
+        "sourceId": "smxge5vx5kif"
+       },
+       {
+        "at": "2026-12-14T18:18:45.551Z",
+        "location": "Page 8, Voice and tone",
+        "quote": "AI has changed what humans can do.",
+        "source": "Grain House Brand System.pdf",
+        "sourceId": "smxge5vx5kif"
+       }
+      ],
+      "evidence": [],
+      "source": "Typed in Robinson",
+      "value": [
+       {
+        "description": "Rule: Say it once, in as few words as it takes.\nBoundary: Crisp but not curt\nReason: Marketers value strong communication and brand voice and are overloaded by AI speak. \nBefore: Our proven approach delivers real results. Results that matter.\nAfter: 54% of CMOs lack the resources to deliver their 2026 strategy.",
+        "name": "Crisp, with no repetition"
+       },
+       {
+        "description": "Rule:  State the claim and stand behind it\nBoundary: direct but not brash.   \nReason: The audience needs to feel that we are confident in what we’re doing\nBefore: We believe AI could potentially help your team do more.\nAfter: AI has changed what humans can do.",
+        "name": "Say it plainly, without hedging"
+       }
+      ]
+     },
+     "pending": null
+    },
+    "voice.samples": {
+     "key": "voice.samples",
+     "live": {
+      "at": "2026-12-11T16:13:13.890Z",
+      "by": "Andrew",
+      "confirmations": [
+       {
+        "at": "2026-12-14T18:18:45.551Z",
+        "location": "Page 2, Content fundamentals",
+        "quote": "Marketing budgets have been flat since 2024, but expectations keep rising.",
+        "source": "Grain House Brand Book.pdf",
+        "sourceId": "smxgeemo6358"
+       },
+       {
+        "at": "2026-12-14T18:18:45.551Z",
+        "location": "Page 10, Web hero and button",
+        "quote": "Mediocre has never been easier.  Stand out.",
+        "source": "Grain House Brand Book.pdf",
+        "sourceId": "smxgeemo6358"
+       }
+      ],
+      "evidence": [],
+      "source": "Typed in Robinson",
+      "value": [
+       {
+        "description": "Sample: Marketing budgets have been flat since 2024, but expectations keep rising\nWhy it is on voice:  It is a full sentence that makes a claim",
+        "name": "Deck headline"
+       },
+       {
+        "description": "Sample: Mediocre has never been easier. Stand out.\nWhy it is on voice: Its clean, crisp and does work.",
+        "name": "Web Hero"
+       }
+      ]
+     },
+     "pending": null
+    },
+    "voice.summary": {
+     "key": "voice.summary",
+     "live": {
+      "at": "2026-12-14T14:05:01.674Z",
+      "by": "Andrew",
+      "confirmations": [
+       {
+        "at": "2026-12-14T18:18:45.551Z",
+        "location": "Page 8, Voice and tone",
+        "quote": "We use crisp, to-the-point language and avoid repetition.",
+        "source": "Grain House Brand System.pdf",
+        "sourceId": "smxge5vx5kif"
+       },
+       {
+        "at": "2026-12-14T18:18:45.551Z",
+        "location": "Page 2, Content fundamentals",
+        "quote": "Crisp, plain language. No AI speak.",
+        "source": "Grain House Brand Book.pdf",
+        "sourceId": "smxgeemo6358"
+       },
+       {
+        "at": "2026-12-14T18:18:45.551Z",
+        "location": "Page 2, Content fundamentals",
+        "quote": "Write \"Ernie researches\", not \"the research agent\".",
+        "source": "Grain House Brand Book.pdf",
+        "sourceId": "smxgeemo6358"
+       },
+       {
+        "at": "2026-12-14T18:18:45.551Z",
+        "location": "Page 23, Brand choices",
+        "quote": "Each rule is built for senior buyers who judge both the evidence and the craft.",
+        "source": "Grain House Brand System.pdf",
+        "sourceId": "smxge5vx5kif"
+       }
+      ],
+      "evidence": [],
+      "interval": {
+       "kind": "preset",
+       "months": 12
+      },
+      "reason": null,
+      "source": "Typed in Robinson",
+      "value": "Grain House writes as a CMO-led team talking to senior buyers who judge both the evidence and the craft. We use crisp, to-the-point language and avoid repetition. Headlines are full sentences that make a claim, and every number names its primary source. We name who does the work. Ernie researches, Fritz designs, and a person approves every deliverable. We never use AI speak."
+     },
+     "pending": null
+    },
+    "voice.tone": {
+     "key": "voice.tone",
+     "live": {
+      "at": "2026-12-11T16:03:33.756Z",
+      "by": "Andrew",
+      "confirmations": [
+       {
+        "at": "2026-12-14T18:18:45.551Z",
+        "location": "Page 2, Content fundamentals",
+        "quote": "Headlines carry the story.",
+        "source": "Grain House Brand Book.pdf",
+        "sourceId": "smxgeemo6358"
+       },
+       {
+        "at": "2026-12-14T18:18:45.551Z",
+        "location": "Page 2, Content fundamentals",
+        "quote": "Read only the headlines and you get the pitch.",
+        "source": "Grain House Brand Book.pdf",
+        "sourceId": "smxgeemo6358"
+       },
+       {
+        "at": "2026-12-14T18:18:45.551Z",
+        "location": "Page 2, Content fundamentals",
+        "quote": "One idea per slide or section.",
+        "source": "Grain House Brand Book.pdf",
+        "sourceId": "smxgeemo6358"
+       }
+      ],
+      "evidence": [],
+      "source": "Typed in Robinson",
+      "value": [
+       {
+        "description": "Rules that apply here: Headlines carry the story. Read only the headlines and you get the pitch. One idea per slide.\nFormal to casual: Leaning formal\nSerious to funny: Serious\nRespectful to irreverent: Respectful\nMatter-of-fact to enthusiastic: Matter-of-fact",
+        "name": "Decks"
+       },
+       {
+        "description": "Formal to casual: Leaning formal\nSerious to funny: Serious\nRespectful to irreverent: Respectful\nMatter-of-fact to enthusiastic: Matter-of-fact",
+        "name": "One-pagers, product briefs, solution briefs"
+       }
+      ]
+     },
+     "pending": null
+    },
+    "voice.words": {
+     "key": "voice.words",
+     "live": {
+      "at": "2026-12-11T16:09:08.842Z",
+      "by": "Andrew",
+      "confirmations": [],
+      "evidence": [],
+      "source": "Typed in Robinson",
+      "value": [
+       {
+        "description": "Type: Construction to avoid\nWrite instead: Say it once.\nReplaces: Repetition and repetitious language",
+        "name": "Saying the same thing twice"
+       }
+      ]
+     },
+     "pending": null
+    }
+   },
+   "note": "v3 entries before migration to records. Nothing was removed from entries."
+  },
+  "version": 1,
+  "updatedAt": "2026-12-16T15:09:01.518733Z"
+ }
+]
