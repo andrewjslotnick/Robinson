@@ -29,7 +29,7 @@ async function check(ws, entry, opts = {}) {
   const trigger = opts.trigger || 'submit_for_approval';
   if (!TRIGGERS.includes(trigger)) throw new Error('unknown trigger ' + trigger);
   if (!entry.sourceDate) throw new Error('sourceDate is required: the model judges dates, so every entry needs one');
-  const records = opts.records || ws.records();
+  const records = opts.records || await ws.records();
   const idx = opts.codeIndex || RC.index(records);
   const ctx = { key: entry.input, names: opts.names || [], kept: [], sameKeyOk: true, self: entry.self || undefined };
   const code = RC.excludedKey(entry.input) ? [] : RC.check(entry.text, idx, ctx).map(f => ({ kind: f.kind, level: f.level, tag: f.tag, sim: f.sim, text: f.text, stored: f.stored }));

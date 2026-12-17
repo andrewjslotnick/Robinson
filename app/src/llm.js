@@ -25,10 +25,10 @@ async function logged(ws, client, trigger, promptVersion, req) {
   const t0 = Date.now();
   try {
     const out = await client.complete(req);
-    ws.logModelCall({ trigger, model: client.model, promptVersion, input: req, output: out, ms: Date.now() - t0 });
+    await ws.logModelCall({ trigger, model: client.model, promptVersion, input: req, output: out, ms: Date.now() - t0 });
     return out;
   } catch (e) {
-    ws.logModelCall({ trigger, model: client.model, promptVersion, input: req, error: String(e.message || e), ms: Date.now() - t0 });
+    await ws.logModelCall({ trigger, model: client.model, promptVersion, input: req, error: String(e.message || e), ms: Date.now() - t0 });
     throw e;
   }
 }

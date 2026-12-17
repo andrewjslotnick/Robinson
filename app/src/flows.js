@@ -13,28 +13,28 @@ async function submit(ws, who, b, opts) {
   if (!b.wording || !b.input || !b.sourceDate) throw new Error('input, wording and sourceDate are required');
   const r = await integrity.check(ws, { id: b.id, input: b.input, text: b.wording, sourceDate: b.sourceDate }, Object.assign({ trigger: 'submit_for_approval' }, opts));
   const g = gate(r, b.acknowledge); if (g) return g;
-  const tag = S.nextTag(b.type, ws.records());
-  ws.put('records', tag, { tag, type: b.type, name: b.name || '', wording: b.wording, status: 'pending', rev: 1, scope: S.scopeOf('company'), legacy: { key: b.input },
+  const tag = S.nextTag(b.type, await ws.records());
+  await ws.put('records', tag, { tag, type: b.type, name: b.name || '', wording: b.wording, status: 'pending', rev: 1, scope: S.scopeOf('company'), legacy: { key: b.input },
     sourceDate: b.sourceDate, period: b.period || '', proposedBy: who, proposedAt: new Date().toISOString(), reviewDate: b.reviewDate || '', integrity: { status: r.status, acknowledged: b.acknowledge || null, reasons: r.reasons } });
-  log(ws, 'proposed', who, { tag, check: r.status, acknowledged: b.acknowledge || null });
+  await log(ws, 'proposed', who, { tag, check: r.status, acknowledged: b.acknowledge || null });
   return { tag, check: r };
 }
 // Approval is a person's action. It does not call the model.
-function approve(ws, who, tag) {
-  const r = ws.get('records', tag); if (!r) throw new Error('no such record'); if (r.status !== 'pending') throw new Error('only pending records can be approved');
-  r.status = 'approved'; r.approvedAt = new Date().toISOString(); r.approvedBy = who; ws.put('records', tag, r); log(ws, 'approved', who, { tag }); return r;
+async function approve(ws, who, tag) {
+  const r = await ws.get('records', tag); if (!r) throw new Error('no such record'); if (r.status !== 'pending') throw new Error('only pending records can be approved');
+  r.status = 'approved'; r.approvedAt = new Date().toISOString(); r.approvedBy = who; await ws.put('records', tag, r); await log(ws, 'approved', who, { tag }); return r;
 }
-function reject(ws, who, tag, reason) {
-  const r = ws.get('records', tag); if (!r) throw new Error('no such record'); r.status = 'rejected'; r.rejectReason = reason || ''; ws.put('records', tag, r); log(ws, 'rejected', who, { tag }); return r;
+async function reject(ws, who, tag, reason) {
+  const r = await ws.get('records', tag); if (!r) throw new Error('no such record'); r.status = 'rejected'; r.rejectReason = reason || ''; await ws.put('records', tag, r); await log(ws, 'rejected', who, { tag }); return r;
 }
 // Trigger 2: retire. Restated-fact case: other live entries that repeat the retiring wording would keep stating it.
 async function retire(ws, who, tag, b, opts) {
-  const r = ws.get('records', tag); if (!r) throw new Error('no such record');
+  const r = await ws.get('records', tag); if (!r) throw new Error('no such record');
   const res = await integrity.check(ws, { id: 'retire-' + tag, input: r.legacy && r.legacy.key, text: String(r.wording).replace(/^Wording: /, ''), sourceDate: (r.sourceDate || r.approvedAt || '').slice(0, 10) || new Date().toISOString().slice(0, 10), self: tag },
     Object.assign({ trigger: 'retire' }, opts));
   const g = gate(res, b.acknowledge); if (g) return g;
-  r.status = 'retired'; r.retiredAt = new Date().toISOString(); r.retiredBy = who; ws.put('records', tag, r);
-  log(ws, 'retired', who, { tag, check: res.status, acknowledged: b.acknowledge || null }); return { tag, check: res };
+  r.status = 'retired'; r.retiredAt = new Date().toISOString(); r.retiredBy = who; await ws.put('records', tag, r);
+  await log(ws, 'retired', who, { tag, check: res.status, acknowledged: b.acknowledge || null }); return { tag, check: res };
 }
 // Trigger 3: source upload. Checks each paragraph of the source text (capped) against the harness; nothing is stored as a record.
 async function sourceCheck(ws, who, b, opts) {
@@ -46,8 +46,8 @@ async function sourceCheck(ws, who, b, opts) {
     if (r.status !== 'clear') findings.push({ text: p.slice(0, 300), check: r });
   }
   const id = 's' + Date.now().toString(36);
-  ws.put('sources', id, { name: b.name, addedAt: new Date().toISOString(), chars: String(b.text).length, sourceDate: b.sourceDate, checked: paras.length, flagged: findings.length, type: b.type || '' });
-  log(ws, 'source-checked', who, { id, checked: paras.length, flagged: findings.length });
+  await ws.put('sources', id, { name: b.name, addedAt: new Date().toISOString(), chars: String(b.text).length, sourceDate: b.sourceDate, checked: paras.length, flagged: findings.length, type: b.type || '' });
+  await log(ws, 'source-checked', who, { id, checked: paras.length, flagged: findings.length });
   return { id, checked: paras.length, truncated: String(b.text).split(/\n\s*\n/).filter(s => s.split(/\s+/).length >= 6).length > MAX, findings };
 }
 module.exports = { submit, approve, reject, retire, sourceCheck };

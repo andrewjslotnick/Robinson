@@ -15,11 +15,12 @@ function csv(t) { const rows = []; let r = [], f = '', q = false;
 function recorded() { const rows = csv(fs.readFileSync(path.join(__dirname, '../seed/results_v2.csv'), 'utf8')), h = rows[0], o = {};
   rows.slice(1).forEach(r => { const g = n => r[h.indexOf(n)]; o[g('Case')] = { id: g('Case'), verdict: g('Model verdict'), against: (g('Model matched') || '').split(/[,\s]+/).filter(Boolean), confidence: g('Model confidence'), reason: g('Model reason') }; }); return o; }
 
+let runs = 0;
 async function run({ casesFile, mode = 'code', recordsFile, workspaceDir }) {
-  process.env.ROBINSON_WORKSPACES = workspaceDir || fs.mkdtempSync(path.join(require('os').tmpdir(), 'rob-eval-'));
-  const ws = workspace('eval');
+  if (!process.env.TURSO_DATABASE_URL && !process.env.ROBINSON_WORKSPACES) process.env.ROBINSON_WORKSPACES = workspaceDir || fs.mkdtempSync(path.join(require('os').tmpdir(), 'rob-eval-'));
+  const ws = workspace('eval-' + Date.now().toString(36) + '-' + (++runs)); // fresh workspace per run, so no records leak between runs
   const recs = JSON.parse(fs.readFileSync(recordsFile || path.join(__dirname, '../seed/harness_records.json'), 'utf8'));
-  recs.forEach(r => ws.put('records', r.tag, r));
+  for (const r of recs) await ws.put('records', r.tag, r);
   const cases = JSON.parse(fs.readFileSync(casesFile || path.join(__dirname, '../seed/test_cases.json'), 'utf8'));
   const client = mode === 'live' ? llm.anthropic() : mode === 'replay' ? llm.replay(recorded()) : null;
   const out = [];
@@ -48,5 +49,5 @@ function report(s, mode) {
 module.exports = { run, report, summarize, recorded };
 if (require.main === module) {
   const a = process.argv.slice(2), mode = a.includes('--live') ? 'live' : a.includes('--replay') ? 'replay' : 'code', cf = a.find(x => x.endsWith('.json'));
-  run({ casesFile: cf, mode, recordsFile: cf && /main/.test(cf) ? path.join(__dirname, '../seed/main/records_flat.json') : undefined }).then(r => { console.log(report(r.summary, mode)); });
+  run({ casesFile: cf, mode, recordsFile: cf && /main/.test(cf) ? path.join(__dirname, '../seed/main/records_flat.json') : undefined }).then(async r => { console.log(report(r.summary, mode)); await require('../src/db').close(); });
 }

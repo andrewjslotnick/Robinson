@@ -1,42 +1,31 @@
 'use strict';
-// Magic-link sign-in. Auth data lives in its own SQLite file, apart from every client workspace.
-// Tokens and session ids are stored as SHA-256 hashes only.
-const fs = require('fs'), path = require('path'), crypto = require('crypto');
-const { DatabaseSync } = require('node:sqlite');
-const { DIR } = require('./db');
+// Magic-link sign-in. Tokens and session ids are stored as SHA-256 hashes only.
+const crypto = require('crypto');
+const { db } = require('./db');
 const LINK_TTL_MS = 15 * 60e3, SESSION_TTL_MS = 14 * 864e5;
 const sha = s => crypto.createHash('sha256').update(s).digest('hex');
 const rnd = () => crypto.randomBytes(32).toString('base64url');
-let db;
-function open() {
-  if (db) return db;
-  fs.mkdirSync(DIR, { recursive: true });
-  db = new DatabaseSync(path.join(DIR, '_auth.db'));
-  db.exec(`CREATE TABLE IF NOT EXISTS users (email TEXT PRIMARY KEY, createdAt TEXT);
-    CREATE TABLE IF NOT EXISTS memberships (email TEXT, clientId TEXT, role TEXT DEFAULT 'member', PRIMARY KEY(email, clientId));
-    CREATE TABLE IF NOT EXISTS links (hash TEXT PRIMARY KEY, email TEXT, expires INTEGER, used INTEGER DEFAULT 0);
-    CREATE TABLE IF NOT EXISTS sessions (hash TEXT PRIMARY KEY, email TEXT, expires INTEGER)`);
-  return db;
-}
 const norm = e => String(e || '').trim().toLowerCase();
-function grant(email, clientId, role) { open(); email = norm(email);
-  db.prepare('INSERT OR IGNORE INTO users VALUES(?,?)').run(email, new Date().toISOString());
-  db.prepare('INSERT OR REPLACE INTO memberships VALUES(?,?,?)').run(email, clientId, role || 'member'); }
+const one = async (sql, args) => (await (await db()).execute({ sql, args })).rows[0];
+const run = async (sql, args) => (await db()).execute({ sql, args });
+
+async function grant(email, clientId, role) { email = norm(email);
+  await run('INSERT OR IGNORE INTO users VALUES(?,?)', [email, new Date().toISOString()]);
+  await run('INSERT OR REPLACE INTO memberships VALUES(?,?,?)', [email, clientId, role || 'member']); }
 // Only invited users get a link. Returns the raw token (for the mailer) or null; callers must answer identically either way.
-function requestLink(email, now = Date.now()) { open(); email = norm(email);
-  if (!db.prepare('SELECT 1 FROM users WHERE email=?').get(email)) return null;
-  const t = rnd(); db.prepare('INSERT INTO links VALUES(?,?,?,0)').run(sha(t), email, now + LINK_TTL_MS); return t; }
-function redeem(token, now = Date.now()) { open();
-  const r = db.prepare('SELECT * FROM links WHERE hash=?').get(sha(String(token)));
+async function requestLink(email, now = Date.now()) { email = norm(email);
+  if (!(await one('SELECT 1 AS x FROM users WHERE email=?', [email]))) return null;
+  const t = rnd(); await run('INSERT INTO links VALUES(?,?,?,0)', [sha(t), email, now + LINK_TTL_MS]); return t; }
+async function redeem(token, now = Date.now()) {
+  const r = await one('SELECT * FROM links WHERE hash=?', [sha(String(token))]);
   if (!r || r.used || r.expires < now) return null;
-  db.prepare('UPDATE links SET used=1 WHERE hash=?').run(r.hash);
-  const s = rnd(); db.prepare('INSERT INTO sessions VALUES(?,?,?)').run(sha(s), r.email, now + SESSION_TTL_MS); return s; }
-function userFor(session, now = Date.now()) { open(); if (!session) return null;
-  const r = db.prepare('SELECT email, expires FROM sessions WHERE hash=?').get(sha(String(session)));
+  const u = await run('UPDATE links SET used=1 WHERE hash=? AND used=0', [r.hash]); if (!u.rowsAffected) return null; // single use even under races
+  const s = rnd(); await run('INSERT INTO sessions VALUES(?,?,?)', [sha(s), r.email, now + SESSION_TTL_MS]); return s; }
+async function userFor(session, now = Date.now()) { if (!session) return null;
+  const r = await one('SELECT email, expires FROM sessions WHERE hash=?', [sha(String(session))]);
   return r && r.expires >= now ? r.email : null; }
-function logout(session) { open(); db.prepare('DELETE FROM sessions WHERE hash=?').run(sha(String(session))); }
-function canAccess(email, clientId) { open(); return !!email && !!db.prepare('SELECT 1 FROM memberships WHERE email=? AND clientId=?').get(email, clientId); }
-function clientsOf(email) { open(); return db.prepare('SELECT clientId FROM memberships WHERE email=? ORDER BY clientId').all(email).map(r => r.clientId); }
-function reset() { if (db) { db.close(); db = null; } }
+async function logout(session) { if (session) await run('DELETE FROM sessions WHERE hash=?', [sha(String(session))]); }
+async function canAccess(email, clientId) { return !!email && !!(await one('SELECT 1 AS x FROM memberships WHERE email=? AND clientId=?', [email, clientId])); }
+async function clientsOf(email) { return (await run('SELECT clientId FROM memberships WHERE email=? ORDER BY clientId', [email])).rows.map(r => r.clientId); }
 const cookie = req => (String(req.headers.cookie || '').match(/(?:^|;\s*)rob_session=([^;]+)/) || [])[1];
-module.exports = { grant, requestLink, redeem, userFor, logout, canAccess, clientsOf, cookie, reset, LINK_TTL_MS };
+module.exports = { grant, requestLink, redeem, userFor, logout, canAccess, clientsOf, cookie, LINK_TTL_MS };

@@ -2,13 +2,13 @@
 const test = require('node:test'), assert = require('node:assert');
 const fs = require('fs'), os = require('os'), path = require('path');
 process.env.ROBINSON_WORKSPACES = fs.mkdtempSync(path.join(os.tmpdir(), 'rob-auth-'));
-const auth = require('../src/auth'), server = require('../src/server'), { workspace } = require('../src/db');
+const auth = require('../src/auth'), server = require('../src/server'), { workspace, close } = require('../src/db');
 let base, sent = [];
 test.before(async () => { server.mailer.send = async (to, link) => sent.push({ to, link });
-  auth.grant('a@x.com', 'client-a'); auth.grant('b@x.com', 'client-b');
-  workspace('client-a').put('records', '#x1', { tag: '#x1', wording: 'secret A' }); workspace('client-b');
+  await auth.grant('a@x.com', 'client-a'); await auth.grant('b@x.com', 'client-b');
+  await workspace('client-a').put('records', '#x1', { tag: '#x1', wording: 'secret A' }); workspace('client-b');
   await new Promise(r => server.listen(0, '127.0.0.1', r)); base = 'http://127.0.0.1:' + server.address().port; });
-test.after(() => server.close());
+test.after(async () => { server.close(); await close(); });
 const post = (p, b, h) => fetch(base + p, { method: 'POST', headers: { 'content-type': 'application/json', ...h }, body: JSON.stringify(b || {}) });
 async function signIn(email) { sent.length = 0; await post('/auth/request', { email });
   const link = sent[0].link.replace('http://127.0.0.1:3000', base);
@@ -27,9 +27,9 @@ test('client A user reads A, is refused B', async () => {
   assert.equal((await fetch(base + '/api/clients/client-b/records', { headers: h })).status, 403);
   assert.equal((await fetch(base + '/api/clients/client-b/model-calls', { headers: h })).status, 403);
   assert.equal((await post('/api/clients/client-b/integrity-check', { text: 'x', sourceDate: '2026-12-17' }, h)).status, 403); });
-test('expired link and expired session are rejected', () => {
-  const t = auth.requestLink('a@x.com', 0); assert.equal(auth.redeem(t, auth.LINK_TTL_MS + 1), null);
-  const s = auth.redeem(auth.requestLink('a@x.com', 0), 1); assert.equal(auth.userFor(s, 15 * 864e5), null); });
+test('expired link and expired session are rejected', async () => {
+  const t = await auth.requestLink('a@x.com', 0); assert.equal(await auth.redeem(t, auth.LINK_TTL_MS + 1), null);
+  const s = await auth.redeem(await auth.requestLink('a@x.com', 0), 1); assert.equal(await auth.userFor(s, 15 * 864e5), null); });
 test('logout kills the session', async () => {
   const { cookie } = await signIn('a@x.com'); await post('/auth/logout', {}, { cookie });
   assert.equal((await fetch(base + '/api/clients/client-a/records', { headers: { cookie } })).status, 401); });

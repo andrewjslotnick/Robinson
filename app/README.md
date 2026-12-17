@@ -1,6 +1,6 @@
 # Robinson app (build steps 1 to 4)
 
-Run from `app/` with Node 22.5+ (uses built-in `node:sqlite`, no npm dependencies).
+Run from `app/` with Node 22+ and `npm install`. Storage is libSQL: Turso in production (`TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`), a local file in development. One database, every row carries a client id, and a workspace handle only queries its own client.
 
 - `npm run seed` loads Grain House into `workspaces/grain-house.db` (one SQLite file per client) and applies invites from `ROBINSON_INVITES` or the gitignored `invites.local.json`.
 - `npm test` runs the suite. `npm run eval` prints catch and false-flag rates by case type (code only). Add `--replay` (recorded model verdicts) or `--live` (needs `ANTHROPIC_API_KEY`, model from `ROBINSON_CHECK_MODEL`).
