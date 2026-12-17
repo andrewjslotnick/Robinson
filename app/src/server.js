@@ -10,8 +10,9 @@ const bootstrap = require('./bootstrap');
 // Mailer: Resend when RESEND_API_KEY is set (sender in ROBINSON_MAIL_FROM), console when ROBINSON_MAILER=console, otherwise nothing is sent.
 const mailer = { send: async (to, link) => {
   if (process.env.ROBINSON_MAILER === 'console') console.log('sign-in link for', to, link);
-  if (!process.env.RESEND_API_KEY) return;
-  const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { authorization: 'Bearer ' + process.env.RESEND_API_KEY, 'content-type': 'application/json' },
+  const key = process.env.RESEND_API_KEY || process.env.Robinson_Key; // Robinson_Key: the name it was first saved under
+  if (!key) return;
+  const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { authorization: 'Bearer ' + key, 'content-type': 'application/json' },
     body: JSON.stringify({ from: process.env.ROBINSON_MAIL_FROM, to: [to], subject: 'Your Robinson sign-in link', text: 'Sign in to Robinson: ' + link + '\n\nThe link works once and expires in 15 minutes. If you did not ask for it, ignore this email.' }) });
   if (!r.ok) console.error('mail failed', r.status, (await r.text()).slice(0, 200));
 } };
