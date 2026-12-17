@@ -19,7 +19,9 @@ function h(t,a){var e=document.createElement(t);a=a||{};for(var k in a){if(k==='
  for(var i=2;i<arguments.length;i++){var c=arguments[i];if(c==null||c===false)continue;if(Array.isArray(c))c.forEach(function(x){x&&e.append(x)});else e.append(c.nodeType?c:document.createTextNode(c));}return e;}
 function api(path,body){return fetch('/api'+path,body===undefined?{}:{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}).then(function(r){return r.json().then(function(j){if(r.status===401){S.me=null;render();throw new Error('signed out');}if(!r.ok)throw new Error(j.error||r.status);return j;});});}
 function load(){return api('/clients/'+S.cid+'/records').then(function(r){S.recs=r;render();});}
-function render(){app.replaceChildren(S.me?shell():signIn());}
+function showErr(m){var b=document.getElementById('err');if(!b){b=document.createElement('div');b.id='err';b.style.cssText='position:fixed;left:12px;right:12px;bottom:12px;background:#a63232;color:#fff;padding:10px 14px;border-radius:8px;z-index:9;font:13px system-ui';document.body.append(b);}b.textContent='Page error: '+m;}
+window.addEventListener('error',function(e){showErr(e.message);});window.addEventListener('unhandledrejection',function(e){showErr(String(e.reason&&e.reason.message||e.reason));});
+function render(){try{app.replaceChildren(S.me?shell():signIn());}catch(e){showErr(e.message);}}
 function signIn(){var em=h('input',{type:'email',placeholder:'you@company.com'}),done=h('p',{class:'q'});
  return h('main',null,h('h1',{style:'color:var(--acc)'},'Robinson'),h('p',null,'Sign in with your email. If it is invited, a link will arrive.'),em,h('p',null,h('button',{class:'p',on:{click:function(){fetch('/auth/request',{method:'POST',body:JSON.stringify({email:em.value})}).then(function(){done.textContent='If that address is invited, a sign-in link is on its way.';});}}},'Send link')),done);}
 function shell(){var tabs=[['entries','Entries'],['propose','Propose entry'],['source','Check a source'],['log','Model calls']];
