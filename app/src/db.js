@@ -3,7 +3,7 @@
 // One workspace per client: a handle is bound to one client id and every query it runs carries that id.
 const fs = require('fs'), path = require('path');
 const { createClient } = require('@libsql/client');
-const COLLECTIONS = ['sources', 'offerings', 'records', 'entries', 'log', 'cal', 'backups'];
+const COLLECTIONS = ['sources', 'offerings', 'records', 'entries', 'log', 'cal', 'backups', 'held', 'xreq', 'meta'];
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS items (client_id TEXT NOT NULL, col TEXT NOT NULL, id TEXT NOT NULL, data TEXT NOT NULL, version INTEGER NOT NULL DEFAULT 1, updatedAt TEXT NOT NULL, seq INTEGER, PRIMARY KEY (client_id, col, id))`,
   `CREATE TABLE IF NOT EXISTS model_calls (id INTEGER PRIMARY KEY AUTOINCREMENT, client_id TEXT NOT NULL, at TEXT NOT NULL, trigger TEXT, model TEXT, prompt_version TEXT, input TEXT, output TEXT, error TEXT, ms INTEGER)`,
@@ -44,6 +44,8 @@ function workspace(clientId) {
     async get(col, id) { need(col); const r = (await (await db()).execute({ sql: 'SELECT data FROM items WHERE client_id=? AND col=? AND id=?', args: [clientId, col, String(id)] })).rows[0]; return r ? parse(r) : null; },
     async all(col) { need(col); return (await (await db()).execute({ sql: 'SELECT data FROM items WHERE client_id=? AND col=? ORDER BY seq', args: [clientId, col] })).rows.map(parse); },
     async rows(col) { need(col); return (await (await db()).execute({ sql: 'SELECT id, data FROM items WHERE client_id=? AND col=? ORDER BY seq', args: [clientId, col] })).rows.map(r => Object.assign({ id: r.id }, parse(r))); },
+    async docs(col) { need(col); return (await (await db()).execute({ sql: 'SELECT id, data FROM items WHERE client_id=? AND col=? ORDER BY seq', args: [clientId, col] })).rows.map(r => ({ id: r.id, data: parse(r) })); },
+    async del(col, id) { need(col); await (await db()).execute({ sql: 'DELETE FROM items WHERE client_id=? AND col=? AND id=?', args: [clientId, col, String(id)] }); },
     records() { return ws.all('records'); },
     async logModelCall(c) {
       await (await db()).execute({ sql: 'INSERT INTO model_calls(client_id,at,trigger,model,prompt_version,input,output,error,ms) VALUES(?,?,?,?,?,?,?,?,?)',

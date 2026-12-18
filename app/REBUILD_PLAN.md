@@ -21,3 +21,14 @@ Branding assets (56 icons, logos, images) were not exported; the accent color pe
 ## Stage 1 status (built)
 Served at `/v4` (`public/v4.html`, `public/v4.js`); the narrow UI stays at `/`. Shell, Home (attention list, Brand Harness grid, recent changes), Harness (propose, approve, reject, retire through the integrity-check API, acknowledge-with-reason), Activity, Check a source, Model calls. Added `GET /api/clients/:id/log`; static files carry their own content types. Fixed: approve, reject and retire failed on seeded rows (stored as `comp1`, looked up as `#comp1`).
 Not in Stage 1: review dates and freshness (Stage 2), entries with keys outside the catalog (`offer.*`, `p.*`; Stage 3), `GET /sources`, record edit.
+
+## Hosted prototype (Option A, in progress)
+
+Decision: stop hand-building the v4 screens and host the prototype itself (`ui_reference/robinson_v4_index.html`).
+
+- `/proto` serves `public/proto.html`, which `scripts/sync_proto.js` builds from the prototype file plus one script tag. Run it after the prototype changes; a test fails if the committed copy drifts.
+- `public/proto-db.js` replaces the artifact's `window.claude.use('db')` with the authenticated per-client API (`/api/store/clients`, `/api/clients/:id/store/:col[/:rid]`). Other capabilities (`sample`, `assets`, `downloads`) return null, so Ask Robinson, source extraction, uploads and Export stay inactive until their server routes exist.
+- Writes to `records` run the integrity check in `src/store.js`: a new pending wording, a pending change on an approved record, or an approved-to-retired move. Flagged or unchecked results return 409 and the page shows a dialog; the save goes ahead only with a typed reason (3+ characters), which is logged. Approving never calls the model.
+- Signed-out visits to `/proto` go to `/signin?next=...`; the magic link returns to `next` (same-site paths only).
+- Known limits: writes to the `clients` collection (adding a client) are not routed; the seeded export differs from the prototype's own data (Product Marketing Category and Who it was built for show Not started here); record ids written by the old `/v4` flow use `#tag` while the prototype writes bare tags.
+- `/` (old UI) and `/v4` (hand-built) are unchanged until `/proto` is accepted.

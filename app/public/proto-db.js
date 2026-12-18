@@ -1,0 +1,50 @@
+/* Stand-in for the artifact environment's database, for the hosted v4 prototype.
+   The prototype calls window.claude.use('db') and then collection(path).onSnapshot / doc(id).set / doc(id).delete.
+   Here those go to the authenticated, per-client API. Writes to 'records' run the integrity check on the server; a flagged or unchecked
+   result comes back as 409 and is shown in a dialog, and the save only goes ahead once the person types a reason. All text is set with textContent. */
+(function () {
+  var cache = {}, subs = {}, queue = Promise.resolve();
+  // Signed out: go to the sign-in page before the prototype boots, so it never falls back to its in-memory store.
+  (function () { var x = new XMLHttpRequest(); x.open('GET', '/api/me', false); try { x.send(); } catch (e) {}
+    if (x.status === 401) { location.replace('/signin?next=' + encodeURIComponent(location.pathname + location.hash)); } })();
+  function url(p) { if (p === 'clients') return '/api/store/clients'; var m = p.split('/'); return '/api/clients/' + m[1] + '/store/' + m.slice(2).join('/'); }
+  function req(u, method, body) { return fetch(u, { method: method || 'GET', headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined }).then(function (r) {
+    if (r.status === 401) { location.replace('/signin?next=' + encodeURIComponent(location.pathname + location.hash)); throw new Error('signed out'); }
+    return r.json().then(function (j) { return { s: r.status, j: j }; }); }); }
+  function snap(p) { return { docs: (cache[p] || []).map(function (x) { return { id: x.id, data: function () { return JSON.parse(JSON.stringify(x.data)); } }; }) }; }
+  function emit(p) { (subs[p] || []).forEach(function (f) { try { f.cb(snap(p)); } catch (e) { console.error(e); } }); }
+  function put(p, id, d) { var a = cache[p] || (cache[p] = []), i = a.findIndex(function (x) { return x.id === id; }); if (i < 0) a.push({ id: id, data: d }); else a[i].data = d; emit(p); }
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function ask(checks) { // one dialog at a time; resolves with the reason, or null if cancelled
+    return (queue = queue.then(function () { return new Promise(function (res) {
+      var w = el('div', 'modalw'), m = el('div', 'modal'); w.setAttribute('role', 'dialog'); w.setAttribute('aria-modal', 'true');
+      m.appendChild(el('h2', '', 'Check before saving'));
+      checks.forEach(function (c) { var r = c.check, box = el('div', 'ckbox');
+        box.appendChild(el('div', 'ckh', (c.trigger === 'retire' ? 'Retiring ' : 'Submitting ') + c.tag + ': ' + (r.status === 'unchecked' ? 'not checked, the model check failed' : 'flagged for your review')));
+        box.appendChild(el('div', 'note', c.text.slice(0, 280)));
+        (r.code || []).forEach(function (f) { var d = el('div', 'ckf'); d.appendChild(el('div', 'ckh', 'Code check: ' + f.kind + ' with ' + f.tag)); d.appendChild(el('div', 'ckq', 'Stored: ' + f.stored)); box.appendChild(d); });
+        if (r.model && r.model.verdict !== 'none') { var d = el('div', 'ckf'); d.appendChild(el('div', 'ckh', 'Model check: ' + r.model.verdict + ' with ' + (r.model.against || []).join(', ') + ' (' + r.model.confidence + '). ' + (r.model.reason || ''))); if (r.model.quote_stored) d.appendChild(el('div', 'ckq', 'Stored: ' + r.model.quote_stored)); box.appendChild(d); }
+        if (r.modelError) box.appendChild(el('div', 'note', r.modelError));
+        m.appendChild(box); });
+      m.appendChild(el('div', 'note', 'The model advises only. You decide.'));
+      var inp = el('input', 'fld one'); inp.placeholder = 'Why proceed anyway? At least 3 characters. Logged.'; m.appendChild(inp);
+      var row = el('div', 'row'), ok = el('button', 'pill pri', 'Save anyway'), no = el('button', 'pill', 'Cancel'); ok.type = no.type = 'button';
+      function done(v) { w.remove(); res(v); }
+      ok.onclick = function () { if (inp.value.trim().length < 3) { inp.focus(); return; } done(inp.value.trim()); }; no.onclick = function () { done(null); };
+      row.appendChild(ok); row.appendChild(no); m.appendChild(row); w.appendChild(m); document.body.appendChild(w); inp.focus(); }); })); }
+  function write(p, id, d, ack) { return req(url(p) + '/' + encodeURIComponent(id), 'PUT', { data: d, acknowledge: ack }).then(function (r) {
+    if (r.s === 200) { put(p, id, d); return; }
+    if (r.s === 409 && r.j && r.j.blocked) return ask(r.j.checks).then(function (reason) { if (!reason) throw new Error('Not saved: the integrity check was not acknowledged.'); return write(p, id, d, reason); });
+    throw new Error((r.j && r.j.error) || ('save failed ' + r.s)); }); }
+  var db = { collection: function (p) { return {
+    onSnapshot: function (cb, err) { var rec = { cb: cb }; (subs[p] = subs[p] || []).push(rec);
+      if (cache[p]) setTimeout(function () { cb(snap(p)); }, 0);
+      else req(url(p)).then(function (r) { if (r.s !== 200) throw new Error((r.j && r.j.error) || 'load failed'); cache[p] = r.j; emit(p); }).catch(function (e) { if (err) err(e); });
+      return function () { subs[p] = (subs[p] || []).filter(function (f) { return f !== rec; }); }; },
+    doc: function (id) { return { set: function (d) { return write(p, id, JSON.parse(JSON.stringify(d))); },
+      delete: function () { return req(url(p) + '/' + encodeURIComponent(id), 'DELETE').then(function (r) { if (r.s !== 200) throw new Error('delete failed'); cache[p] = (cache[p] || []).filter(function (x) { return x.id !== id; }); emit(p); }); } }; } }; } };
+  // Other people's changes: refresh every watched collection when the tab regains focus.
+  document.addEventListener('visibilitychange', function () { if (document.hidden) return; Object.keys(subs).forEach(function (p) { if (!(subs[p] || []).length) return;
+    req(url(p)).then(function (r) { if (r.s === 200 && JSON.stringify(r.j) !== JSON.stringify(cache[p])) { cache[p] = r.j; emit(p); } }).catch(function () {}); }); });
+  window.claude = { use: function (n) { return Promise.resolve(n === 'db' ? db : null); } }; // sample, assets, downloads and the model arrive with later stages
+})();

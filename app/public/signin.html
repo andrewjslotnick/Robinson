@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Robinson: sign in</title>
+<link rel="stylesheet" href="/v4.css"></head><body>
+<main style="max-width:460px;padding-top:80px"><h1 class="title">Robinson</h1><p class="subtitle">Sign in with your email. If it is invited, a link will arrive.</p>
+<div class="card" style="margin-top:18px"><input id="em" class="fld one" type="email" placeholder="you@company.com" autocomplete="email">
+<div class="row"><button id="go" class="pill pri" type="button">Send link</button></div><div id="done" class="note"></div></div></main>
+<script>
+var next=new URLSearchParams(location.search).get('next')||'/proto';
+document.getElementById('go').onclick=function(){fetch('/auth/request',{method:'POST',body:JSON.stringify({email:document.getElementById('em').value,next:next})}).then(function(){document.getElementById('done').textContent='If that address is invited, a sign-in link is on its way.';});};
+</script></body></html>

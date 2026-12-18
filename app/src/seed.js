@@ -8,6 +8,8 @@ async function seed(clientId, dir) {
     const f = path.join(dir, c + '.json'); if (!fs.existsSync(f)) continue;
     await ws.putMany(c, JSON.parse(fs.readFileSync(f, 'utf8')));
   }
+  const cf = path.join(dir, 'clients.json'); // the client's own profile (name, accent, website) becomes the workspace's 'meta/client' document
+  if (fs.existsSync(cf)) { const rows = JSON.parse(fs.readFileSync(cf, 'utf8')); if (rows[0]) await ws.putMany('meta', [{ id: 'client', data: rows[0].data }]); }
   return ws;
 }
 // Invites: ROBINSON_INVITES="email:client,email:client" or app/invites.local.json (gitignored) as [{"email","client"}].

@@ -1,0 +1,59 @@
+'use strict';
+const test = require('node:test'), assert = require('node:assert');
+const fs = require('fs'), os = require('os'), path = require('path');
+process.env.ROBINSON_WORKSPACES = fs.mkdtempSync(path.join(os.tmpdir(), 'rob-store-'));
+const auth = require('../src/auth'), server = require('../src/server'), { workspace, close } = require('../src/db');
+let base, sent = [], down = false;
+server.llm = { model: 'fake', async complete({ user }) { if (down) throw new Error('model down');
+  const bad = /CONTRADICTION/.test(user); return JSON.stringify({ verdict: bad ? 'contradicts' : 'none', against: bad ? ['#x1'] : [], confidence: 'high', reason: 'fake' }); } };
+test.before(async () => { server.mailer.send = async (to, link) => sent.push(link);
+  await auth.grant('a@x.com', 'ca'); await auth.grant('b@x.com', 'cb');
+  await workspace('ca').put('meta', 'client', { name: 'Client A', accent: 'Terracotta', createdAt: '2026-01-01T00:00:00Z' }); workspace('cb');
+  await new Promise(r => server.listen(0, '127.0.0.1', r)); base = 'http://127.0.0.1:' + server.address().port; });
+test.after(async () => { server.close(); await close(); });
+async function cookie(email) { sent.length = 0; await fetch(base + '/auth/request', { method: 'POST', body: JSON.stringify({ email }) });
+  return (await fetch(sent[0].replace('http://127.0.0.1:3000', base), { redirect: 'manual' })).headers.get('set-cookie').split(';')[0]; }
+const rec = (tag, extra) => Object.assign({ tag, type: 'claim', name: null, wording: 'A plain statement about audits.', status: 'pending', rev: 1, legacy: { key: 'narrative.how' }, sourceDate: '2026-12-17' }, extra);
+const call = (c, method, p, b) => fetch(base + '/api/clients/ca/store/' + p, { method, headers: { cookie: c }, body: b ? JSON.stringify(b) : undefined }).then(async r => ({ s: r.status, j: await r.json() }));
+
+test('store needs sign-in and stays inside the signed-in client', async () => {
+  assert.equal((await fetch(base + '/api/clients/ca/store/records')).status, 401);
+  const a = await cookie('a@x.com');
+  assert.equal((await fetch(base + '/api/clients/cb/store/records', { headers: { cookie: a } })).status, 403);
+  assert.equal((await fetch(base + '/api/clients/cb/store/records', { method: 'PUT', headers: { cookie: a }, body: JSON.stringify({ data: rec('#x9') }) })).status, 403); });
+test('client list is the signed-in user\'s clients, with profile from meta', async () => {
+  const a = await cookie('a@x.com'), r = await (await fetch(base + '/api/store/clients', { headers: { cookie: a } })).json();
+  assert.deepEqual(r.map(x => x.id), ['ca']); assert.equal(r[0].data.name, 'Client A'); });
+test('unknown collection and bad ids are refused', async () => {
+  const a = await cookie('a@x.com');
+  assert.equal((await call(a, 'GET', 'users')).s, 404); assert.equal((await call(a, 'PUT', 'log/..%2Fx', { data: {} })).s, 400);
+  assert.equal((await call(a, 'PUT', 'records/x1', { data: 'str' })).s, 400); });
+test('clean proposal is written; non-record writes are not gated', async () => {
+  const a = await cookie('a@x.com');
+  assert.equal((await call(a, 'PUT', 'records/x1', { data: rec('#x1') })).s, 200);
+  assert.equal((await call(a, 'GET', 'records')).j[0].id, 'x1');
+  assert.equal((await call(a, 'PUT', 'log/l9', { data: { action: 'note', at: '2026-12-17' } })).s, 200);
+  assert.equal((await call(a, 'DELETE', 'log/l9')).s, 200); assert.ok(!(await call(a, 'GET', 'log')).j.some(l => l.data.action === 'note')); });
+test('flagged proposal answers 409 until a reason is sent; the reason is logged', async () => {
+  const a = await cookie('a@x.com'), bad = rec('#x2', { wording: 'CONTRADICTION: everything is automated.' });
+  const r = await call(a, 'PUT', 'records/x2', { data: bad }); assert.equal(r.s, 409); assert.equal(r.j.blocked, true); assert.equal(r.j.checks[0].check.status, 'flagged');
+  assert.equal(await workspace('ca').get('records', 'x2'), null);
+  assert.equal((await call(a, 'PUT', 'records/x2', { data: bad, acknowledge: 'ok' })).s, 409); // too short to count
+  assert.equal((await call(a, 'PUT', 'records/x2', { data: bad, acknowledge: 'Intentional variant' })).s, 200);
+  const log = (await call(a, 'GET', 'log')).j.map(x => x.data).filter(l => l.tag === '#x2'); assert.equal(log[0].acknowledged, 'Intentional variant'); assert.equal(log[0].by, 'a@x.com'); });
+test('model outage fails closed: unchecked, not clear', async () => {
+  const a = await cookie('a@x.com'); down = true; const r = await call(a, 'PUT', 'records/x3', { data: rec('#x3', { wording: 'Another plain statement.' }) }); down = false;
+  assert.equal(r.s, 409); assert.equal(r.j.checks[0].check.status, 'unchecked'); });
+test('a pending change on an approved record is gated; approving is not', async () => {
+  const a = await cookie('a@x.com'), ws = workspace('ca');
+  await ws.put('records', 'x4', rec('#x4', { status: 'approved', wording: 'Approved wording about audits.', approvedBy: 'a@x.com', approvedAt: '2026-12-01T00:00:00Z' }));
+  const chg = rec('#x4', { status: 'approved', wording: 'Approved wording about audits.', legacy: { key: 'narrative.how', pend: { state: 'change', pos: 0, item: { name: null, wording: 'CONTRADICTION: now it is different.' } } } });
+  assert.equal((await call(a, 'PUT', 'records/x4', { data: chg })).s, 409);
+  down = true; const ap = rec('#x5', { status: 'approved' }); assert.equal((await call(a, 'PUT', 'records/x5', { data: ap })).s, 200); down = false; }); // no model call on approval
+test('retire is gated by the restated-fact check', async () => {
+  const a = await cookie('a@x.com'), ws = workspace('ca');
+  await ws.put('records', 'x6', rec('#x6', { status: 'approved', wording: 'CONTRADICTION about the old claim.' }));
+  const r = await call(a, 'PUT', 'records/x6', { data: rec('#x6', { status: 'retired', wording: 'CONTRADICTION about the old claim.' }) });
+  assert.equal(r.s, 409); assert.equal(r.j.checks[0].trigger, 'retire');
+  assert.equal((await call(a, 'PUT', 'records/x6', { data: rec('#x6', { status: 'retired', wording: 'CONTRADICTION about the old claim.' }), acknowledge: 'Replaced by x7' })).s, 200);
+  assert.equal((await ws.get('records', 'x6')).status, 'retired'); });

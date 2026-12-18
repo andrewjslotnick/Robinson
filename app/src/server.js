@@ -6,6 +6,7 @@ const integrity = require('./integrity');
 const { anthropic } = require('./llm');
 const auth = require('./auth');
 const flows = require('./flows');
+const store = require('./store');
 const bootstrap = require('./bootstrap');
 // Mailer: Resend when RESEND_API_KEY is set (sender in ROBINSON_MAIL_FROM), console when ROBINSON_MAILER=console, otherwise nothing is sent.
 const mailer = { send: async (to, link) => {
@@ -18,6 +19,7 @@ const mailer = { send: async (to, link) => {
 } };
 const baseUrl = () => process.env.ROBINSON_BASE_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? 'https://' + process.env.VERCEL_PROJECT_PRODUCTION_URL : 'http://127.0.0.1:3000');
 const PUBLIC = path.join(__dirname, '../public');
+const safeNext = n => (typeof n === 'string' && /^\/[A-Za-z0-9_\-./#]*$/.test(n) && !n.startsWith('//')) ? n : null; // sign-in may return only to a path on this site
 const MIME = { '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.html': 'text/html; charset=utf-8' };
 
 function send(res, code, body, type = 'application/json') { res.writeHead(code, { 'content-type': type }); res.end(type === 'application/json' ? JSON.stringify(body) : body); }
@@ -28,25 +30,36 @@ const handler = async (req, res) => {
     await bootstrap.ensure();
     const u = new URL(req.url, 'http://x'), p = u.pathname.split('/').filter(Boolean);
     if (req.method === 'POST' && u.pathname === '/auth/request') { // same answer whether or not the email is invited
-      const email = (await body(req)).email, t = await auth.requestLink(email);
-      if (t) await server.mailer.send(String(email).trim().toLowerCase(), baseUrl() + '/auth/callback?token=' + t);
+      const b0 = await body(req), email = b0.email, t = await auth.requestLink(email);
+      if (t) await server.mailer.send(String(email).trim().toLowerCase(), baseUrl() + '/auth/callback?token=' + t + (safeNext(b0.next) ? '&next=' + encodeURIComponent(safeNext(b0.next)) : ''));
       return send(res, 200, { ok: true });
     }
     if (req.method === 'GET' && u.pathname === '/auth/callback') {
       const s = await auth.redeem(u.searchParams.get('token'));
       if (!s) return send(res, 401, { error: 'link invalid or expired' });
-      res.writeHead(302, { 'set-cookie': `rob_session=${s}; HttpOnly; SameSite=Lax; Path=/; Max-Age=1209600${(process.env.NODE_ENV === 'production' || process.env.VERCEL) ? '; Secure' : ''}`, location: '/' }); return res.end();
+      res.writeHead(302, { 'set-cookie': `rob_session=${s}; HttpOnly; SameSite=Lax; Path=/; Max-Age=1209600${(process.env.NODE_ENV === 'production' || process.env.VERCEL) ? '; Secure' : ''}`, location: safeNext(u.searchParams.get('next')) || '/' }); return res.end();
     }
     if (req.method === 'POST' && u.pathname === '/auth/logout') { await auth.logout(auth.cookie(req)); return send(res, 200, { ok: true }); }
     if (p[0] === 'api') {
       const me = await auth.userFor(auth.cookie(req));
       if (!me) return send(res, 401, { error: 'sign in required' });
       if (p[1] === 'me') return send(res, 200, { email: me, clients: await auth.clientsOf(me) });
+      if (p[1] === 'store' && p[2] === 'clients' && req.method === 'GET') { // the prototype's top-level 'clients' collection: only the signed-in user's clients
+        const ids = await auth.clientsOf(me), out = [];
+        for (const id of ids) out.push({ id, data: (await workspace(id).get('meta', 'client')) || { name: id.replace(/[-_]/g, ' ').replace(/\b\w/g, c => c.toUpperCase()), createdAt: '2026-01-01T00:00:00.000Z' } });
+        return send(res, 200, out);
+      }
       if (p[1] === 'clients' && p[2] && !(await auth.canAccess(me, p[2]))) return send(res, 403, { error: 'no access to this client' });
     }
     if (p[0] === 'api' && p[1] === 'clients' && p[2]) {
       const ws = workspace(p[2]);
       if (req.method === 'GET' && p[3] === 'records') return send(res, 200, await ws.records());
+      if (p[3] === 'store' && p[4]) {
+        const m = req.method === 'PUT' || req.method === 'DELETE' || req.method === 'GET' ? req.method : null;
+        if (!m) return send(res, 405, { error: 'method not allowed' });
+        const r = await store.handle(ws, await auth.userFor(auth.cookie(req)), m, p[4], p[5] && decodeURIComponent(p[5]), m === 'PUT' ? await body(req) : {}, { llm: server.llm || anthropic() });
+        return send(res, r.status, r.body);
+      }
       if (req.method === 'GET' && p[3] === 'offerings') return send(res, 200, await ws.rows('offerings'));
       if (req.method === 'GET' && p[3] === 'log') return send(res, 200, await ws.all('log'));
       if (req.method === 'GET' && p[3] === 'model-calls') return send(res, 200, await ws.modelCalls());
@@ -65,7 +78,7 @@ const handler = async (req, res) => {
       }
     }
     if (req.method === 'GET') {
-      const f = path.join(PUBLIC, u.pathname === '/v4' ? 'v4.html' : (p.join('/') || 'index.html'));
+      const f = path.join(PUBLIC, u.pathname === '/v4' ? 'v4.html' : u.pathname === '/proto' ? 'proto.html' : u.pathname === '/signin' ? 'signin.html' : (p.join('/') || 'index.html'));
       if (f.startsWith(PUBLIC + path.sep) && fs.existsSync(f) && fs.statSync(f).isFile()) return send(res, 200, fs.readFileSync(f), MIME[path.extname(f)] || 'text/html; charset=utf-8');
     }
     send(res, 404, { error: 'not found' });
