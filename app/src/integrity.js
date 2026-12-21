@@ -30,7 +30,11 @@ function builtForRule(entry, records) {
   const names = new Map(icp.map(r => [String(r.name).trim().toLowerCase(), r.tag]));
   const picked = String(entry.text || '').split(/\n|;/).map(x => x.trim()).filter(Boolean);
   const unknown = picked.filter(x => !names.has(x.toLowerCase()));
-  return { tags: new Set(picked.map(x => names.get(x.toLowerCase())).filter(Boolean)), unknown, allRestate: picked.length > 0 && !unknown.length };
+  /* The ideal customer and its buying roles describe one audience, so a restatement may name either. */
+  const roles = records.filter(r => r.legacy && r.legacy.key === 'audience.roles' && r.status === 'approved').map(r => r.tag);
+  const tags = new Set(picked.map(x => names.get(x.toLowerCase())).filter(Boolean));
+  if (tags.size) roles.forEach(t => tags.add(t));
+  return { tags, unknown, allRestate: picked.length > 0 && !unknown.length };
 }
 /* entry: {id?, input, text, sourceDate (YYYY-MM-DD, required), period?}. opts: {trigger, llm, names, skipModel}
    Returns {trigger, code:[findings], model:verdict|null, modelError, flagged, reasons[], shortlist:[tags]} */
@@ -57,7 +61,7 @@ async function check(ws, entry, opts = {}) {
   const waived = f => ref && ref.allRestate && f.kind === 'same' && ref.tags.has(f.tag);
   code.filter(f => !waived(f)).forEach(f => out.reasons.push('code:' + f.kind + ' ' + (f.tag || '')));
   const waivedModel = ref && ref.allRestate && out.model && out.model.verdict === 'same_fact' && out.model.against.length && out.model.against.every(t => ref.tags.has(t));
-  if (waivedModel) out.waived = 'built for restates an approved ideal customer (' + out.model.against.join(', ') + ')';
+  if (waivedModel) out.waived = 'built for restates the approved ideal customer or its roles (' + out.model.against.join(', ') + ')';
   else if (out.model && out.model.verdict !== 'none') out.reasons.push('model:' + out.model.verdict + ' ' + out.model.against.join(','));
   if (ref && ref.unknown.length) out.reasons.push('built-for names something that is not an approved ideal customer: ' + ref.unknown.join('; '));
   if (out.modelError) out.reasons.push('model unavailable: ' + out.modelError); // fail closed: cannot be reported as clear

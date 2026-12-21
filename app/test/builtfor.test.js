@@ -25,3 +25,17 @@ test('the allowance is only for built-for: the same restatement elsewhere is sti
 test('built-for with two names needs both to be approved ideal customers', async () => {
   const r = await run('offer.builtfor', 'Hospital revenue cycle leaders\nHealth plans', 'same_fact');
   assert.equal(r.status, 'flagged'); assert.ok(r.reasons.some(x => /Health plans/.test(x))); });
+const roles = { tag: '#icp2', type: 'roles', name: 'Hospital revenue cycle leaders', wording: 'VP Revenue Cycle', status: 'approved', rev: 1, legacy: { key: 'audience.roles' }, scope: icp.scope };
+const llmFor = against => ({ model: 'fake', async complete() { return JSON.stringify({ verdict: 'same_fact', against, confidence: 'medium', reason: 'fake' }); } });
+async function runRoles(text, against, withIcp = true) {
+  const ws = workspace('bfr-' + Math.random().toString(36).slice(2, 7));
+  if (withIcp) await ws.put('records', 'icp1', icp);
+  await ws.put('records', 'icp2', roles);
+  return integrity.check(ws, { id: '#prod1:x', input: 'p.abc.builtfor', text, sourceDate: '2026-12-21', self: '#prod1' }, { trigger: 'submit_for_approval', llm: llmFor(against) });
+}
+test('built-for may restate the ideal customer when the model also names its roles record', async () => {
+  const r = await runRoles('Hospital revenue cycle leaders', ['#icp1', '#icp2']);
+  assert.equal(r.status, 'clear'); assert.match(r.waived, /#icp2/); });
+test('roles alone do not make a name valid: it must still match an approved ideal customer', async () => {
+  const r = await runRoles('Hospital revenue cycle leaders', ['#icp2'], false);
+  assert.equal(r.status, 'flagged'); assert.ok(r.reasons.some(x => /not an approved ideal customer/.test(x))); });
