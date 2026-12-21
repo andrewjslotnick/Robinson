@@ -57,3 +57,16 @@ test('retire is gated by the restated-fact check', async () => {
   assert.equal(r.s, 409); assert.equal(r.j.checks[0].trigger, 'retire');
   assert.equal((await call(a, 'PUT', 'records/x6', { data: rec('#x6', { status: 'retired', wording: 'CONTRADICTION about the old claim.' }), acknowledge: 'Replaced by x7' })).s, 200);
   assert.equal((await ws.get('records', 'x6')).status, 'retired'); });
+
+test('a clean write says what was checked, so a pass is not silent', async () => {
+  const a = await cookie('a@x.com');
+  const r = await call(a, 'PUT', 'records/chk1', { data: rec('#chk1', { wording: 'Our kitchens run on solar power and compost every scrap.', legacy: { key: 'look.palette' } }) });
+  assert.equal(r.s, 200);
+  assert.equal(r.j.checked.length, 1);
+  assert.equal(r.j.checked[0].status, 'clear');
+  assert.equal(r.j.checked[0].trigger, 'submit_for_approval');
+  assert.equal(typeof r.j.checked[0].compared, 'number');
+  assert.equal(r.j.checked[0].model, 'none');
+  const plain = await call(a, 'PUT', 'cal/c1', { data: { n: 1 } });
+  assert.equal(plain.j.checked, undefined, 'writes that are not proposals report nothing');
+});

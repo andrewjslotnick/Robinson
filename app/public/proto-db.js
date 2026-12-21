@@ -32,8 +32,12 @@
       function done(v) { w.remove(); res(v); }
       ok.onclick = function () { if (inp.value.trim().length < 3) { inp.focus(); return; } done(inp.value.trim()); }; no.onclick = function () { done(null); };
       row.appendChild(ok); row.appendChild(no); m.appendChild(row); w.appendChild(m); document.body.appendChild(w); inp.focus(); }); })); }
+  function toast(lines) { var t = el('div', 'note'); t.setAttribute('role', 'status'); t.setAttribute('aria-live', 'polite');
+    t.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1f2937;color:#fff;padding:10px 16px;border-radius:14px;z-index:99;max-width:min(560px,90vw)';
+    lines.forEach(function (l, i) { t.appendChild(el('div', '', l)); }); document.body.appendChild(t); setTimeout(function () { t.remove(); }, 7000); }
+  function said(c) { return c.tag + ' ' + (c.trigger === 'retire' ? 'retire' : 'submit') + ': ' + (c.status === 'clear' ? 'checked, no conflict found' : 'saved with your reason') + ' (compared with ' + c.compared + ' stored entries' + (c.model ? '; model said ' + c.model : '') + ').'; }
   function write(p, id, d, ack) { return req(url(p) + '/' + encodeURIComponent(id), 'PUT', { data: d, acknowledge: ack }).then(function (r) {
-    if (r.s === 200) { put(p, id, d); return; }
+    if (r.s === 200) { put(p, id, d); if (r.j && r.j.checked) toast(r.j.checked.map(said)); return; }
     if (r.s === 409 && r.j && r.j.blocked) return ask(r.j.checks).then(function (reason) { if (!reason) throw new Error('Not saved: the integrity check was not acknowledged.'); return write(p, id, d, reason); });
     throw new Error((r.j && r.j.error) || ('save failed ' + r.s)); }); }
   var db = { collection: function (p) { return {

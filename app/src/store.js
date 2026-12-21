@@ -30,7 +30,7 @@ async function gate(ws, who, id, next, ack, opts) {
   if (bad.length && !(ack && String(ack).trim().length >= 3)) return { ok: false, checks: bad };
   for (const c of checks) await ws.put('log', 'l-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
     { action: 'integrity-checked', at: new Date().toISOString(), by: who, tag: next.tag, key, trigger: c.trigger, check: c.check.status, acknowledged: c.check.status === 'clear' ? null : String(ack).trim() });
-  return { ok: true, props };
+  return { ok: true, props, checks };
 }
 // Returns {status, body}. method: GET | PUT | DELETE.
 async function handle(ws, who, method, col, rid, body, opts) {
@@ -39,12 +39,14 @@ async function handle(ws, who, method, col, rid, body, opts) {
   if (!rid || !ID_RE.test(rid)) return { status: 400, body: { error: 'bad id' } };
   if (method === 'PUT') {
     const data = body && body.data; if (!data || typeof data !== 'object' || Array.isArray(data)) return { status: 400, body: { error: 'data object required' } };
+    let g0 = {};
     if (col === 'records') {
       if (!nz(data.tag)) return { status: 400, body: { error: 'record needs a tag' } };
-      const g = await gate(ws, who, rid, data, body.acknowledge, opts);
-      if (!g.ok) return { status: 409, body: { blocked: true, checks: g.checks } };
+      g0 = await gate(ws, who, rid, data, body.acknowledge, opts);
+      const g = g0; if (!g.ok) return { status: 409, body: { blocked: true, checks: g.checks } };
     }
-    await ws.put(col, rid, data); return { status: 200, body: { ok: true } };
+    let checked; if (col === 'records' && g0.checks && g0.checks.length) checked = g0.checks.map(c => ({ trigger: c.trigger, tag: c.tag, status: c.check.status, compared: c.check.shortlist.length, model: c.check.model ? c.check.model.verdict : null }));
+    await ws.put(col, rid, data); return { status: 200, body: checked ? { ok: true, checked } : { ok: true } };
   }
   if (method === 'DELETE') { await ws.del(col, rid); return { status: 200, body: { ok: true } }; }
   return { status: 405, body: { error: 'method not allowed' } };

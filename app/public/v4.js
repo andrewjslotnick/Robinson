@@ -39,20 +39,21 @@ function typeFor(key){var rs=recsFor(key),c={};rs.forEach(function(r){c[r.type]=
 function pick(ci,ii){S.offs=false;S.view='harness';S.cat=ci;S.inp=ii;S.res=null;S.msg='';S.form={};render();}
 
 /* ---------- integrity verdict (code check, then model check; the model advises only) ---------- */
-function verdict(r){if(!r)return null;var t=r.status==='clear'?'Clear: no conflicts found.':r.status==='unchecked'?'Not checked: the model check failed, so this cannot be called clear.':'Flagged for your review';
+function verdict(r){if(!r)return null;var t=r.status==='clear'?'Checked: no conflict found.':r.status==='unchecked'?'Not checked: the model check failed, so this cannot be called clear.':'Flagged for your review';
   return h('div',{class:'ckbox'},h('div',{class:'ckh'},h('b',null,t)),
     (r.code||[]).map(function(f){return h('div',{class:'ckf'},h('div',{class:'ckh'},h('span',{class:'mono'},'Code check'),f.kind+' with '+f.tag),h('div',{class:'ckq'},'Stored: '+f.stored));}),
     r.model&&r.model.verdict!=='none'&&h('div',{class:'ckf'},h('div',{class:'ckh'},h('span',{class:'mono'},'Model check'),r.model.verdict+' with '+(r.model.against||[]).join(', ')+' ('+r.model.confidence+'). '+(r.model.reason||'')),r.model.quote_stored&&h('div',{class:'ckq'},'Stored: '+r.model.quote_stored)),
-    r.modelError&&h('div',{class:'note'},r.modelError),h('div',{class:'note'},'The model advises only. You decide.'));}
+    r.modelError&&h('div',{class:'note'},r.modelError),
+    h('div',{class:'note'},r.status==='clear'?(r.model?'Compared with '+(r.shortlist||[]).length+' stored entries by the code check and the model check. Model verdict: '+r.model.verdict+'.':'The model check did not run.'):'The model advises only. You decide.'));}
 function ackBox(label,go){var a=h('input',{class:'fld one',placeholder:'Why proceed anyway? At least 3 characters. Logged.'});
   return h('div',{class:'review-box'},h('div',{class:'lab'},'Acknowledge to continue'),a,h('div',{class:'row'},h('button',{class:'pill pri',type:'button',onclick:function(){if(a.value.trim().length<3){S.msg='Type a reason of at least 3 characters.';render();return;}go(a.value.trim());}},label)));}
 
 /* ---------- lifecycle actions: all go through the integrity-check API ---------- */
 function recAct(tag,verb,body,label){S.busy=true;S.msg='';return api(cp('/records/'+encodeURIComponent(tag)+'/'+verb),body||{}).then(function(j){S.busy=false;
-  if(j.blocked){S.res={blocked:true,tag:tag,verb:verb,body:body||{},check:j.check,label:label};render();}else{S.res=null;S.msg=label+' done: '+tag+'.';return loadAll();}}).catch(fail);}
+  if(j.blocked){S.res={blocked:true,tag:tag,verb:verb,body:body||{},check:j.check,label:label};render();}else{S.res=null;S.msg=label+' done: '+tag+'.'+(j.check&&j.check.status?' Checked: '+(j.check.status==='clear'?'no conflict found':j.check.status)+'.':'');return loadAll();}}).catch(fail);}
 function propose(key,f,ack){S.busy=true;S.msg='';var b={type:typeFor(key),input:key,sourceDate:f.date,wording:f.text,name:f.name||'',acknowledge:ack};
   return api(cp('/records'),b).then(function(j){S.busy=false;if(j.blocked){S.res={blocked:true,propose:true,key:key,check:j.check};render();}
-    else{S.res=null;S.form={};S.msg='Submitted as '+j.tag+', pending your approval.';return loadAll();}}).catch(fail);}
+    else{S.res={propose:true,key:key,check:j.check};S.form={};S.msg='Submitted as '+j.tag+', pending your approval.';return loadAll();}}).catch(fail);}
 
 /* ---------- shell ---------- */
 function topbar(){return h('div',{class:'top'},h('button',{class:'rb',type:'button','aria-label':'Menu',onclick:function(){S.sb=!S.sb;render();}},ico(ICN.menu,20,3)),h('span',{class:'sp'}),
