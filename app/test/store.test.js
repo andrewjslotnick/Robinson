@@ -94,3 +94,16 @@ test('a list entry saved through entries yields one gated record per item, and a
   assert.equal((await call(a, 'GET', 'records')).j.filter(x => x.data.legacy.key === 'purpose.values').length, 0);
   assert.equal((await call(a, 'PUT', 'entries/purpose.values', { data: entry('purpose.values', v) })).s, 200);
   assert.equal((await call(a, 'GET', 'records')).j.filter(x => x.data.legacy.key === 'purpose.values').length, 2); });
+
+test('the model is shown a record\'s name as well as its wording', async () => {
+  const a = await cookie('a@x.com'); let seen = '';
+  const keep = server.llm.complete; server.llm.complete = async (x) => { seen = x.user; return keep.call(server.llm, x); };
+  const r = await call(a, 'PUT', 'records/h1', { data: rec('#h1', { name: '#DenialPrevention', wording: 'Type: Campaign\nUsed on: LinkedIn', legacy: { key: 'voice.hashtags' } }) });
+  server.llm.complete = keep; assert.equal(r.s, 200);
+  assert.match(seen, /#DenialPrevention\. Type: Campaign/); });
+test('renaming a pending record, with the same wording, is checked again', async () => {
+  const a = await cookie('a@x.com'); let calls = 0;
+  const keep = server.llm.complete; server.llm.complete = async (x) => { calls++; return keep.call(server.llm, x); };
+  await call(a, 'PUT', 'records/h2', { data: rec('#h2', { name: 'Alpha', wording: 'Same words.', legacy: { key: 'voice.words' } }) });
+  const n = calls; await call(a, 'PUT', 'records/h2', { data: rec('#h2', { name: 'Beta', wording: 'Same words.', legacy: { key: 'voice.words' } }) });
+  server.llm.complete = keep; assert.equal(calls, n + 1); });

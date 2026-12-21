@@ -10,12 +10,15 @@ const COLS = COLLECTIONS;
 const ID_RE = /^[A-Za-z0-9._-]{1,80}$/;
 const nz = s => (s == null ? '' : String(s)).trim();
 
+// What a record says, for the model: its name and its wording. Many entries carry the claim in the name (a hashtag, a value, a differentiator)
+// and only the explanation in the wording, so checking the wording alone leaves out the thing being named.
+const said = r => { const n = nz(r.name), w = nz(r.wording).replace(/^Wording: /, ''); return n && w ? n + '. ' + w : (n || w); };
 function proposals(prev, next) { // the texts this write puts forward for a decision
   const out = [], pend = r => (r && r.legacy && r.legacy.pend && r.legacy.pend.state === 'change') ? r.legacy.pend.item : null;
   const np = pend(next), pp = pend(prev);
-  if (next.status === 'pending' && nz(next.wording || next.name) && (!prev || prev.status !== 'pending' || prev.wording !== next.wording)) out.push({ trigger: 'submit_for_approval', text: nz(next.wording || next.name) });
-  if (np && nz(np.wording || np.name) && (!pp || pp.wording !== np.wording)) out.push({ trigger: 'submit_for_approval', text: nz(np.wording || np.name) });
-  if (prev && prev.status === 'approved' && next.status === 'retired' && nz(prev.wording || prev.name)) out.push({ trigger: 'retire', text: nz(prev.wording || prev.name).replace(/^Wording: /, '') });
+  if (next.status === 'pending' && nz(next.wording || next.name) && (!prev || prev.status !== 'pending' || prev.wording !== next.wording || prev.name !== next.name)) out.push({ trigger: 'submit_for_approval', text: said(next) });
+  if (np && nz(np.wording || np.name) && (!pp || pp.wording !== np.wording || pp.name !== np.name)) out.push({ trigger: 'submit_for_approval', text: said(np) });
+  if (prev && prev.status === 'approved' && next.status === 'retired' && nz(prev.wording || prev.name)) out.push({ trigger: 'retire', text: said(prev) });
   return out;
 }
 async function gate(ws, who, id, next, ack, opts) {
