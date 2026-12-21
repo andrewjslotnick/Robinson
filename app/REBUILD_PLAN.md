@@ -47,3 +47,12 @@ Decision: stop hand-building the v4 screens and host the prototype itself (`ui_r
 - A failed save reports failure to `propose`, which puts the typed draft back and does not log a proposal that never happened.
 - `proto-db.js` sends the record writes of one save as one `PUT records/_batch`: every record is checked, and none is written unless all pass.
 Prototype owner: the same edits belong in the prototype's records module (`entryFor`, `reconcileEntry`) and in `save` and `propose`.
+
+## Ask Robinson (v1, harness-only)
+`POST /api/clients/:id/ask` with `{question, history, catalog, mode:'harness'}` (`src/ask.js`, prompt `prompts/ask_robinson_prompt.md`, `ask_v1`).
+- The server builds the model's context from stored records. Approved entries go in full; every other input goes by name and status only, so pending text is never sent. The browser sends only the question, the last 8 messages and the input catalog (keys, names, kinds, field names).
+- Answers cite `(Section / Input)`. The server checks every cited entry and every key in `sources` against what is approved; anything else is reported as not found.
+- `src/answer_rules.js` checks the finished answer by code: preferred and banned words, quoted phrases from Not to say, figures (each must appear in an approved entry), retired offering names, numerals (only when a mechanics rule asks for them), hashtags, and the approved results disclaimer shown with a cited result. Tone, positioning, free-text mechanics and constructions to avoid are judged by the model and reported as judged, not verified.
+- Every call is in the model-call log under trigger `ask`, with its full input and output. A model failure answers 502 and invents nothing. A reply that is not the expected JSON is shown with nothing verified.
+- Known limits: the whole approved harness is sent (Grain House about 30K characters, Brindle about 5K) and cut at `ROBINSON_ASK_MAX_CONTEXT` with a visible partial note; there is no per-user rate limit; the figures check passes a number if it appears anywhere in approved text; outside mode and web search are not built (`mode` other than `harness` answers 400).
+- Four patches in `scripts/proto_patches.js` route the prototype's panel to this route and show sources and rule results under each answer.

@@ -2307,7 +2307,7 @@ function askScroll(){setTimeout(function(){var el=document.querySelector('.askm'
 function askToggle(){var A=S.ask;if(A.cid!==S.cid){A.cid=S.cid;A.msgs=[];A.draft='';A.busy=false;}A.open=!A.open;S.menu=false;S.acct=false;render();if(A.open)askScroll();}
 function askClean(s){return String(s||'').replace(/\*\*|__/g,'').replace(/^#{1,6}\s*/gm,'').replace(/^\s*[*•]\s+/gm,'- ').replace(/`/g,'').replace(/\n{3,}/g,'\n\n').trim();}
 function askSend(text){var A=S.ask;text=String(text||'').trim();if(!text||A.busy)return;A.msgs.push({role:'u',text:text});A.draft='';
- if(!S.sample){A.msgs.push({role:'a',text:'Calls to Claude are not available in this view. Open the published link.'});render();askScroll();return;}
+ if(!S.sample&&!window.robinsonAsk){A.msgs.push({role:'a',text:'Calls to Claude are not available in this view. Open the published link.'});render();askScroll();return;}
  A.busy=true;render();askScroll();
  var hist=A.msgs.slice(-9,-1).map(function(m){return (m.role==='u'?'Person: ':'Robinson: ')+m.text;}).join('\n'),c=client();
  var prompt=['You are Robinson, the brand harness assistant for '+(c?c.name:'a client')+'. Answer from the harness below and nothing else.',
@@ -2320,8 +2320,8 @@ function askSend(text){var A=S.ask;text=String(text||'').trim();if(!text||A.busy
   '- Propose only what the person asked for.',
   'Return JSON only, in this shape: {"answer":"...","proposal":null} or {"answer":"...","proposal":{"key":"...","value":...,"reason":"one line"}}.',
   '','HARNESS','',askCtx(),'',hist?'CONVERSATION SO FAR\n'+hist+'\n':'','PERSON: '+text].join('\n');
- S.sample(prompt,{modelTier:'default'}).then(function(res){var raw=String(res&&res.text||''),js=parseJson(raw),m={role:'a',text:''};
-  if(js&&typeof js.answer==='string'){m.text=askClean(js.answer);var p=js.proposal;
+ (window.robinsonAsk?window.robinsonAsk(S.cid,text,A.msgs.slice(-9,-1),CAT):S.sample(prompt,{modelTier:'default'})).then(function(res){var raw=String(res&&res.text||''),js=parseJson(raw),m={role:'a',text:''};
+  if(js&&typeof js.answer==='string'){m.text=askClean(js.answer);m.meta=js.meta||null;var p=js.proposal;
    if(p&&BYKEY[p.key]){var inp=BYKEY[p.key],nv=norm(p.value,inp),e=S.entries[p.key];
     if(!valid(nv,inp))m.text+='\n\nI could not turn that into a valid entry, so nothing is queued.';
     else m.prop={key:p.key,value:nv,reason:String(p.reason||''),state:e&&e.pending?'blocked':'new'};}
@@ -2332,7 +2332,18 @@ function askApply(m){var p=m.prop;if(!p||p.state!=='new')return;var e0=S.entries
  var cp=e0?clone(e0):{key:p.key,live:null,pending:null},cur=cp.live,now=new Date().toISOString();
  cp.pending={value:p.value,source:'Ask Robinson, '+fmtD(now),by:'Robinson',at:now,evidence:[]};if(cur)cp.pending.kind='change';
  p.state='sent';render();save(p.key,cp).then(function(){return logIt(p.key,'proposed',cur?cur.value:null,p.value,'Robinson');}).catch(fail);}
-function askMsg(m){var kids=[h('div',{class:'askb '+(m.role==='u'?'u':'a')},m.text)];
+function askMeta(x){var kids=[],r=x.rules||{rows:[],judged:[]},rows=r.rows||[],bad=rows.filter(function(q){return q.status==='fail';}),ok=rows.filter(function(q){return q.status==='pass';}),notes=rows.filter(function(q){return q.status==='note';});
+ if(x.unparsed){kids.push(h('div',{class:'note'},'The answer did not come back in the expected format, so its sources and rules could not be checked.'));return h('div',{class:'ckbox'},kids);}
+ kids.push(h('div',{class:'note'},x.sources&&x.sources.length?'Answered from: '+x.sources.map(function(s){return s.label;}).join('; ')+'.':(x.basis==='not_in_harness'?'The approved harness does not cover this.':'No approved entry was cited.')));
+ if(x.basis==='harness_and_inference')kids.push(h('div',{class:'note'},'Part of this answer is inferred from entries, not written in them.'));
+ if(x.unverified&&x.unverified.length)kids.push(h('div',{class:'note',style:'color:var(--primary)'},'Cited but not in your approved entries: '+x.unverified.join('; ')+'.'));
+ if(x.harness&&x.harness.partial)kids.push(h('div',{class:'note'},'Partial harness: '+x.harness.omitted+' approved input(s) were left out because of size.'));
+ if(rows.length){kids.push(h('div',{class:'note'},'Checked by code against your approved entries: '+ok.length+' passed'+(bad.length?', '+bad.length+' failed':'')+'.'));
+  bad.forEach(function(q){kids.push(h('div',{class:'note',style:'color:var(--primary)'},q.rule+': '+q.detail));});
+  notes.forEach(function(q){kids.push(h('div',{class:'note'},q.detail));});}
+ if((r.judged||[]).length)kids.push(h('div',{class:'note'},'Judged by the model, not verified: '+r.judged.map(function(q){return q.rule.split(':')[0]+' '+q.status.replace('_',' ')+(q.note?' ('+q.note+')':'');}).join('; ')+'.'));
+ return h('div',{class:'ckbox'},kids);}
+function askMsg(m){var kids=[h('div',{class:'askb '+(m.role==='u'?'u':'a')},m.text)];if(m.meta)kids.push(askMeta(m.meta));
  if(m.prop){var inp=BYKEY[m.prop.key],cat=CAT[inp.cat];
   kids.push(h('div',{class:'review-box'},h('b',null,'Proposed change: '+(cat?cat.name+' / ':'')+inp.name),h('div',{class:'note',style:'white-space:pre-wrap'},valText(m.prop.value,inp)),m.prop.reason?h('div',{class:'note'},m.prop.reason):null,
    m.prop.state==='new'?h('div',{class:'row'},pillBtn('Send to review',{pri:true,on:function(){askApply(m);}}),pillBtn('Dismiss',{txt:true,on:function(){m.prop.state='dismissed';render();}})):

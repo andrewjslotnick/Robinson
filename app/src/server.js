@@ -6,7 +6,7 @@ const integrity = require('./integrity');
 const { anthropic } = require('./llm');
 const auth = require('./auth');
 const flows = require('./flows');
-const store = require('./store')
+const store = require('./store'), ask = require('./ask')
 const clients = require('./clients');
 const bootstrap = require('./bootstrap');
 // Mailer: Resend when RESEND_API_KEY is set (sender in ROBINSON_MAIL_FROM), console when ROBINSON_MAILER=console, otherwise nothing is sent.
@@ -65,6 +65,7 @@ const handler = async (req, res) => {
         const r = await store.handle(ws, await auth.userFor(auth.cookie(req)), m, p[4], p[5] && decodeURIComponent(p[5]), m === 'PUT' ? await body(req) : {}, { llm: server.llm || anthropic() });
         return send(res, r.status, r.body);
       }
+      if (req.method === 'POST' && p[3] === 'ask' && !p[4]) { const r = await ask.ask(ws, await auth.userFor(auth.cookie(req)), await body(req), { llm: server.llm || anthropic() }); return send(res, r.status, r.body); }
       if (req.method === 'GET' && p[3] === 'offerings') return send(res, 200, await ws.rows('offerings'));
       if (req.method === 'GET' && p[3] === 'log') return send(res, 200, await ws.all('log'));
       if (req.method === 'GET' && p[3] === 'model-calls') return send(res, 200, await ws.modelCalls());
