@@ -65,6 +65,15 @@ test('code rules fail an answer that breaks them, and say which rule', async () 
   assert.equal(rows.numerals.status, 'fail'); assert.match(rows.numerals.detail, /twelve percent/);
   assert.equal(rows.hashtags.status, 'fail'); assert.match(rows.hashtags.detail, /#Nope is not an approved hashtag/); assert.match(rows.hashtags.detail, /#NoThanks is a barred hashtag/);
   assert.equal(rows.names.status, 'fail'); assert.match(rows.names.detail, /Old Product/); });
+test('a banned term quoted alone is a mention, not a use; a quoted line that holds it is still a use', async () => {
+  const run = async answer => { reply = model({ answer }); return Object.fromEntries((await ask('x')).j.meta.rules.rows.map(r => [r.id, r])); };
+  let rows = await run('Avoid "unlock" and "leverage" in copy. Do not write \u201cRevenue leakage\u201d for buyers. (Voice / Words)');
+  assert.equal(rows.never.status, 'note'); assert.match(rows.never.detail, /Mentioned in quotation marks, not used: "unlock"/);
+  assert.equal(rows.words.status, 'note'); assert.match(rows.words.detail, /Revenue leakage/);
+  rows = await run('Here is a headline: "Unlock your brand today". Never say "unlock". (Voice / Words)');
+  assert.equal(rows.never.status, 'fail'); assert.equal(rows.never.detail, '"Unlock"');
+  rows = await run('We unlock more, and the old phrase "revenue leakage" is retired. Stop revenue leakage. (Voice / Words)');
+  assert.equal(rows.never.status, 'fail'); assert.equal(rows.words.status, 'fail'); assert.doesNotMatch(rows.words.detail, /^"revenue leakage" is/); });
 test('a clean answer passes every code rule, and a cited result carries the approved disclaimer', async () => {
   reply = model({ answer: 'The initial denial rate fell from 11.4% to 8.2% at the pilot sites (Proof / Numbers).', sources: ['proof.numbers'] });
   const rows = (await ask('x')).j.meta.rules.rows;

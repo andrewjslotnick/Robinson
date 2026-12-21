@@ -24,6 +24,27 @@ function termRe(term) {
   return new RegExp('(?<![A-Za-z0-9])' + esc(t).replace(/ /g, '\\s+') + tail + '(?![A-Za-z0-9])', 'i');
 }
 const hit = (text, term) => { const re = termRe(term); const m = re && re.exec(text); return m ? m[0] : null; };
+// Where a term appears in the answer, split into uses and quoted mentions. A mention is the term alone inside
+// double quotation marks ("unlock"), which is how an answer warns against it. A longer quoted line that holds
+// the term, such as a draft headline, still counts as a use.
+function usesOf(text, term) {
+  const re = termRe(term); if (!re) return { used: [], mentioned: [] };
+  const g = new RegExp(re.source, 'gi'), quotes = [];
+  for (const q of text.matchAll(/["\u201c]([^"\u201d\n]{1,200})["\u201d]/g)) quotes.push({ from: q.index, to: q.index + q[0].length, inner: q[1] });
+  const used = [], mentioned = [];
+  for (const m of text.matchAll(g)) {
+    const q = quotes.find(x => m.index > x.from && m.index < x.to);
+    const alone = q && q.inner.trim().replace(/[.,;:!?]+$/, '').length <= m[0].length + 2;
+    (alone ? mentioned : used).push(m[0]);
+  }
+  return { used, mentioned };
+}
+const verdict = (found, fmt) => {
+  const used = found.filter(x => x.u.used.length), said = found.filter(x => !x.u.used.length && x.u.mentioned.length);
+  const note = said.length ? 'Mentioned in quotation marks, not used: ' + said.map(x => '"' + x.u.mentioned[0] + '"').join('; ') : '';
+  if (used.length) return { status: 'fail', detail: used.map(fmt).join('; ') + (note ? '. ' + note : '') };
+  return note ? { status: 'note', detail: note } : { status: 'pass', detail: '' };
+};
 
 // 1. Preferred and banned words (voice.words)
 function wordsRule(answer, items) {
@@ -35,9 +56,8 @@ function wordsRule(answer, items) {
   });
   const live = bans.filter(b => termRe(b.term));
   if (!live.length) return null;
-  const bad = live.map(b => ({ b, m: hit(answer, b.term) })).filter(x => x.m);
-  return { id: 'words', rule: 'Preferred and banned words', checked: live.length, status: bad.length ? 'fail' : 'pass',
-    detail: bad.map(x => '"' + x.m + '"' + (x.b.instead ? ', write "' + x.b.instead + '" instead' : ', a banned word')).join('; ') };
+  const v = verdict(live.map(b => ({ b, u: usesOf(answer, b.term) })), x => '"' + x.u.used[0] + '"' + (x.b.instead ? ', write "' + x.b.instead + '" instead' : ', a banned word'));
+  return { id: 'words', rule: 'Preferred and banned words', checked: live.length, status: v.status, detail: v.detail };
 }
 // 2. Phrases the harness says never to use (off.never): a quoted phrase inside a sentence that says avoid / never / do not.
 function neverRule(answer, items) {
@@ -50,8 +70,8 @@ function neverRule(answer, items) {
   });
   const live = phrases.filter(termRe);
   if (!live.length) return { row: null, unquoted };
-  const bad = live.map(p => ({ p, m: hit(answer, p) })).filter(x => x.m);
-  return { unquoted, row: { id: 'never', rule: 'Phrases the brand never uses', checked: live.length, status: bad.length ? 'fail' : 'pass', detail: bad.map(x => '"' + x.m + '"').join('; ') } };
+  const v = verdict(live.map(p => ({ p, u: usesOf(answer, p) })), x => '"' + x.u.used[0] + '"');
+  return { unquoted, row: { id: 'never', rule: 'Phrases the brand never uses', checked: live.length, status: v.status, detail: v.detail } };
 }
 // 3. Figures: every percentage, amount or number with a unit must appear in an approved entry.
 const FIG = /(?:[$€£]\s?\d[\d,]*(?:\.\d+)?(?:\s?(?:k|m|b|million|billion|thousand)\b)?|\d[\d,]*(?:\.\d+)?\s?(?:%|percent\b|x\b|times\b|minutes?\b|hours?\b|days?\b|weeks?\b|months?\b|years?\b))/gi;
