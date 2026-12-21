@@ -50,11 +50,29 @@ async function entryToRecords(ws, who, key, entry, ack, opts) {
   for (const [id, r] of ready) await ws.put('records', id, r);
   return { status: 200, body: checked.length ? { ok: true, checked: checked.map(c => ({ trigger: c.trigger, tag: c.tag, status: c.check.status, compared: c.check.shortlist.length, model: c.check.model ? c.check.model.verdict : null })) } : { ok: true } };
 }
+// The prototype saves a list entry as one record write per item. Sent one by one, a held item leaves its clean neighbours saved while the
+// person sees "not saved". PUT records/_batch takes them together: every record is checked, and nothing is written unless all of them pass.
+async function recordsBatch(ws, who, items, ack, opts) {
+  if (!Array.isArray(items) || !items.length || items.length > 100) return { status: 400, body: { error: 'items: 1 to 100 records required' } };
+  const ready = [], blocked = [], checked = [], seen = new Set();
+  for (const it of items) {
+    const id = it && it.id, data = it && it.data;
+    if (!id || !ID_RE.test(id) || id === '_batch' || seen.has(id)) return { status: 400, body: { error: 'bad or repeated record id' } };
+    if (!data || typeof data !== 'object' || Array.isArray(data) || !nz(data.tag)) return { status: 400, body: { error: 'every record needs data with a tag' } };
+    seen.add(id);
+    const g = await gate(ws, who, id, data, ack, opts);
+    if (!g.ok) blocked.push(...g.checks); else { ready.push([id, data]); (g.checks || []).forEach(c => checked.push(c)); }
+  }
+  if (blocked.length) return { status: 409, body: { blocked: true, checks: blocked } };
+  for (const [id, data] of ready) await ws.put('records', id, data);
+  return { status: 200, body: checked.length ? { ok: true, checked: checked.map(c => ({ trigger: c.trigger, tag: c.tag, status: c.check.status, compared: c.check.shortlist.length, model: c.check.model ? c.check.model.verdict : null })) } : { ok: true } };
+}
 // Returns {status, body}. method: GET | PUT | DELETE.
 async function handle(ws, who, method, col, rid, body, opts) {
   if (!COLS.includes(col)) return { status: 404, body: { error: 'unknown collection' } };
   if (method === 'GET' && !rid) return { status: 200, body: await ws.docs(col) };
   if (!rid || !ID_RE.test(rid)) return { status: 400, body: { error: 'bad id' } };
+  if (method === 'PUT' && col === 'records' && rid === '_batch') return recordsBatch(ws, who, body && body.items, body && body.acknowledge, opts);
   if (method === 'PUT') {
     const data = body && body.data; if (!data || typeof data !== 'object' || Array.isArray(data)) return { status: 400, body: { error: 'data object required' } };
     if (col === 'entries') return entryToRecords(ws, who, rid, data, body.acknowledge, opts);

@@ -157,7 +157,7 @@
     var recs = records.filter(function (r) { return r.legacy && r.legacy.key === key && !r.variantOf && r.status !== 'retired' && r.status !== 'rejected'; });
     if (!recs.length) return null;
     var shape = recs[0].legacy.shape, extra = recs[0].legacy.entryExtra || {};
-    var holder = recs.filter(function (r) { return r.legacy.holder; })[0];
+    var holder = recs.every(function (r) { return r.legacy.holder; }) ? recs[0] : null; // a stale empty holder must not hide real items saved after it
     var e = { key: key };
     Object.keys(extra).forEach(function (k) { e[k] = clone(extra[k]); });
     if (holder) {
@@ -200,7 +200,7 @@
     var fresh = splitEntry(key, entry, existingAll, opts), taken = {}, final = [];
     function find(f) {
       var i, e;
-      if (f.legacy.holder) return null;
+      if (f.legacy.holder) { for (i = 0; i < holders.length; i++) { e = holders[i]; if (!taken[e.tag]) return e; } return null; }
       for (i = 0; i < active.length; i++) { e = active[i]; if (!taken[e.tag] && f.name != null && e.name === f.name) return e; }
       if (f.name == null) for (i = 0; i < active.length; i++) { e = active[i]; if (!taken[e.tag] && e.name == null) return e; }
       return null;
@@ -232,7 +232,7 @@
     });
     var hadReal = final.some(function (r) { return !r.legacy.holder; });
     mine.filter(function (r) { return r.status === 'retired' || r.status === 'rejected'; }).forEach(function (r) { final.push(r); });
-    if (!hadReal) holders.forEach(function (h) { final.push(h); });
+    if (!hadReal) holders.forEach(function (h) { if (!taken[h.tag]) final.push(h); });
     var changed = final.filter(function (r) {
       var before = mine.filter(function (m) { return m.tag === r.tag; })[0];
       return !before || canon(before) !== canon(r);

@@ -547,7 +547,7 @@ select.fld{appearance:none;-webkit-appearance:none;background-image:linear-gradi
     var recs = records.filter(function (r) { return r.legacy && r.legacy.key === key && !r.variantOf && r.status !== 'retired' && r.status !== 'rejected'; });
     if (!recs.length) return null;
     var shape = recs[0].legacy.shape, extra = recs[0].legacy.entryExtra || {};
-    var holder = recs.filter(function (r) { return r.legacy.holder; })[0];
+    var holder = recs.every(function (r) { return r.legacy.holder; }) ? recs[0] : null; // a stale empty holder must not hide real items saved after it
     var e = { key: key };
     Object.keys(extra).forEach(function (k) { e[k] = clone(extra[k]); });
     if (holder) {
@@ -590,7 +590,7 @@ select.fld{appearance:none;-webkit-appearance:none;background-image:linear-gradi
     var fresh = splitEntry(key, entry, existingAll, opts), taken = {}, final = [];
     function find(f) {
       var i, e;
-      if (f.legacy.holder) return null;
+      if (f.legacy.holder) { for (i = 0; i < holders.length; i++) { e = holders[i]; if (!taken[e.tag]) return e; } return null; }
       for (i = 0; i < active.length; i++) { e = active[i]; if (!taken[e.tag] && f.name != null && e.name === f.name) return e; }
       if (f.name == null) for (i = 0; i < active.length; i++) { e = active[i]; if (!taken[e.tag] && e.name == null) return e; }
       return null;
@@ -622,7 +622,7 @@ select.fld{appearance:none;-webkit-appearance:none;background-image:linear-gradi
     });
     var hadReal = final.some(function (r) { return !r.legacy.holder; });
     mine.filter(function (r) { return r.status === 'retired' || r.status === 'rejected'; }).forEach(function (r) { final.push(r); });
-    if (!hadReal) holders.forEach(function (h) { final.push(h); });
+    if (!hadReal) holders.forEach(function (h) { if (!taken[h.tag]) final.push(h); });
     var changed = final.filter(function (r) {
       var before = mine.filter(function (m) { return m.tag === r.tag; })[0];
       return !before || canon(before) !== canon(r);
@@ -2126,7 +2126,7 @@ function catStatus(c){var live=0,rev=0,late=0,soon=0;c.inputs.forEach(function(i
  if(live)return {k:'live',t:(n-live)+' not started'};
  return {k:'off',t:'Not started'};}
 function fail(e){S.error='That did not save. Try again.';try{console.error(e);}catch(x){}render();}
-function save(key,entry){if(!S.cid)return Promise.resolve();return S.store.set('clients/'+S.cid+'/entries',key,entry).catch(fail);}
+function save(key,entry){if(!S.cid)return Promise.resolve();return S.store.set('clients/'+S.cid+'/entries',key,entry).then(function(){return true;},function(e){fail(e);return false;});}
 function logIt(key,action,prior,next,by,extra){var id='l'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
  return S.store.set('clients/'+S.cid+'/log',id,Object.assign({key:key,action:action,prior:prior==null?null:prior,next:next==null?null:next,by:by||APPROVER,at:new Date().toISOString()},extra||{})).catch(fail);}
 
@@ -2152,7 +2152,7 @@ function watchClient(){unsubs.forEach(function(f){try{f();}catch(e){}});unsubs=[
 function propose(inp){var e=S.entries[inp.key]||{key:inp.key,live:null,pending:null};var v=norm(draftOf(inp,e),inp);if(!valid(v,inp))return;
  e=clone(e);e.key=inp.key;e.live=e.live||null;e.pending={value:v,source:'Typed in Robinson',by:APPROVER,at:new Date().toISOString()};
  var kp=(S.ckKept||{})[dk(inp.key)];if(kp&&kp.length){e.pending.checkKept=kp;delete S.ckKept[dk(inp.key)];}
- delete S.drafts[dk(inp.key)];S.read={};if(S.held[inp.key])S.store.del('clients/'+S.cid+'/held',inp.key).catch(fail);save(inp.key,e).then(function(){return logIt(inp.key,'proposed',e.live?e.live.value:null,v);});}
+ var d0=S.drafts[dk(inp.key)];delete S.drafts[dk(inp.key)];S.read={};if(S.held[inp.key])S.store.del('clients/'+S.cid+'/held',inp.key).catch(fail);save(inp.key,e).then(function(ok){if(ok===false){S.drafts[dk(inp.key)]=d0;render();return;}return logIt(inp.key,'proposed',e.live?e.live.value:null,v);});}
 function approve(inp){var e=S.entries[inp.key];if(!e||!e.pending||!S.read[inp.key])return;
  var st=ivState(inp,e),iv=ivFrom(st),why=(st.reason||'').trim(),v=Freshness.validateApproval(fEnt(inp,null),iv,why,todayDay());
  if(!v.ok){st.err=IVERR[v.error]||'Check the review interval.';render();return;}

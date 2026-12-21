@@ -23,7 +23,9 @@ test('proto.html is the prototype file plus one script tag, so a re-sync cannot 
   execFileSync('node', [path.join(__dirname, '../scripts/sync_proto.js')], { stdio: 'pipe' });
   const after = fs.readFileSync(out, 'utf8');
   assert.equal(after, before, 'committed proto.html matches a fresh sync');
-  assert.equal(after.replace('<script src="/proto-db.js"></script>\n', ''), ref);
+  let undone = after.replace('<script src="/proto-db.js"></script>\n', '');
+  for (const q of require('../scripts/proto_patches')) undone = undone.replace(q.to, () => q.from);
+  assert.equal(undone, ref, 'the only differences from the prototype are the script tag and the listed patches');
 });
 
 test('sign-in returns to the page asked for, and only to a path on this site', async () => {

@@ -40,3 +40,10 @@ Decision: stop hand-building the v4 screens and host the prototype itself (`ui_r
 - `PUT /api/store/clients/:id` is what the prototype's "New client" button calls. A new client needs `client.create`; the creator becomes its `owner` member and a `client-created` log entry is written. An existing client can be updated only by its members (name, website, accent, v2Closed; the creation date is fixed). An admin cannot take over an existing client. Clients cannot be deleted here.
 - `/api/me` now returns `roles` and `can.createClient`.
 - The prototype generates ids like `cmxxcy928`, so data imported into a client created this way must target that generated id.
+
+## Prototype patches (scripts/proto_patches.js)
+`public/proto.html` is the prototype file plus one script tag plus these patches; `sync_proto.js` stops if one no longer matches exactly once, and `test/proto.test.js` checks nothing else differs. The prototype source is untouched. The records-module patches are mirrored in `logic/records.js`.
+- A stale empty holder (left when Edit empties a pending entry) no longer hides items saved after it, and a repeat Edit reuses it.
+- A failed save reports failure to `propose`, which puts the typed draft back and does not log a proposal that never happened.
+- `proto-db.js` sends the record writes of one save as one `PUT records/_batch`: every record is checked, and none is written unless all pass.
+Prototype owner: the same edits belong in the prototype's records module (`entryFor`, `reconcileEntry`) and in `save` and `propose`.

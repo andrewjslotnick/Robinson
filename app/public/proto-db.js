@@ -43,12 +43,27 @@
     if (r.s === 409 && r.j && r.j.blocked) return ask(r.j.checks).then(function (reason) { if (!reason) throw new Error('Not saved: the integrity check was not acknowledged.'); return write(p, id, d, reason); });
     if (r.s === 403) toast([(r.j && r.j.error) || 'You do not have access to do that.']);
     throw new Error((r.j && r.j.error) || ('save failed ' + r.s)); }); }
+  // The prototype writes a list entry as one doc.set per record, all in the same tick. Sent separately, a held item leaves the rest saved.
+  // Record writes made in one tick go out as one all-or-nothing request: one check, one dialog, one reason, and either all are saved or none.
+  var pend = {};
+  function writeBatch(p, id, d) { return new Promise(function (resolve, reject) {
+    var b = pend[p]; if (!b) { b = pend[p] = { items: [] }; setTimeout(function () { var run = b; delete pend[p]; flush(p, run); }, 0); }
+    b.items.push({ id: id, data: d, resolve: resolve, reject: reject }); }); }
+  function flush(p, run) {
+    var items = run.items, one = items.length === 1;
+    if (one) { var it = items[0]; write(p, it.id, it.data).then(it.resolve, it.reject); return; }
+    function send(ack) { return req(url(p) + '/_batch', 'PUT', { items: items.map(function (x) { return { id: x.id, data: x.data }; }), acknowledge: ack }).then(function (r) {
+      if (r.s === 200) { if (r.j && r.j.checked) toast(r.j.checked.map(said)); items.forEach(function (x) { put(p, x.id, x.data); }); return; }
+      if (r.s === 409 && r.j && r.j.blocked) return ask(r.j.checks).then(function (reason) { if (!reason) throw new Error('Not saved: the integrity check was not acknowledged. Nothing in this entry was saved.'); return send(reason); });
+      if (r.s === 403) toast([(r.j && r.j.error) || 'You do not have access to do that.']);
+      throw new Error((r.j && r.j.error) || ('save failed ' + r.s)); }); }
+    send().then(function () { items.forEach(function (x) { x.resolve(); }); }, function (e) { items.forEach(function (x) { x.reject(e); }); }); }
   var db = { collection: function (p) { return {
     onSnapshot: function (cb, err) { var rec = { cb: cb }; (subs[p] = subs[p] || []).push(rec);
       if (cache[p]) setTimeout(function () { cb(snap(p)); }, 0);
       else req(url(p)).then(function (r) { if (r.s !== 200) throw new Error((r.j && r.j.error) || 'load failed'); cache[p] = r.j; emit(p); }).catch(function (e) { if (err) err(e); });
       return function () { subs[p] = (subs[p] || []).filter(function (f) { return f !== rec; }); }; },
-    doc: function (id) { return { set: function (d) { return write(p, id, JSON.parse(JSON.stringify(d))); },
+    doc: function (id) { return { set: function (d) { d = JSON.parse(JSON.stringify(d)); return /\/records$/.test(p) ? writeBatch(p, id, d) : write(p, id, d); },
       delete: function () { return req(url(p) + '/' + encodeURIComponent(id), 'DELETE').then(function (r) { if (r.s !== 200) throw new Error('delete failed'); cache[p] = (cache[p] || []).filter(function (x) { return x.id !== id; }); emit(p); }); } }; } }; } };
   // Other people's changes: refresh every watched collection when the tab regains focus.
   document.addEventListener('visibilitychange', function () { if (document.hidden) return; Object.keys(subs).forEach(function (p) { if (!(subs[p] || []).length) return;
