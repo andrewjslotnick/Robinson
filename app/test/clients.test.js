@@ -38,7 +38,8 @@ test('an admin creates a client, becomes its owner, and nobody else sees it', as
   assert.ok(!(await listed(await cookie('staff@x.com'))).includes('brindle-health'));
   const blocked = await fetch(base + '/api/clients/brindle-health/store/records', { headers: { cookie: await cookie('staff@x.com') } });
   assert.equal(blocked.status, 403);
-  const log = await workspace('brindle-health').all('log'); assert.ok(log.some(l => l.action === 'client-created' && l.by === 'boss@x.com'));
+  const made = await workspace('brindle-health').get('meta', 'created'); assert.equal(made.by, 'boss@x.com');
+  assert.equal((await workspace('brindle-health').all('log')).length, 0); // the prototype's Activity feed shows only its own kinds
 });
 
 test('an admin with no client yet can sign in and create one', async () => {

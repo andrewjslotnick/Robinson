@@ -26,7 +26,7 @@ async function put(me, id, data) {
     if (!(await auth.can(me, 'client.create'))) return { status: 403, body: { error: 'Only an administrator can create clients.', needs: 'client.create' } };
     await ws.put('meta', 'client', next);
     await auth.grant(me, id, 'owner');
-    await ws.put('log', 'l-' + Date.now() + '-c', { action: 'client-created', at: new Date().toISOString(), by: me, name: next.name });
+    await ws.put('meta', 'created', { at: new Date().toISOString(), by: me, name: next.name }); // not the prototype's activity log: it labels any action it does not know as 'rejected'
     return { status: 200, body: { ok: true, created: true } };
   }
   if (!(await auth.canAccess(me, id))) return { status: 403, body: { error: 'no access to this client' } };
