@@ -39,6 +39,7 @@
   function write(p, id, d, ack) { return req(url(p) + '/' + encodeURIComponent(id), 'PUT', { data: d, acknowledge: ack }).then(function (r) {
     if (r.s === 200) { put(p, id, d); if (r.j && r.j.checked) toast(r.j.checked.map(said)); return; }
     if (r.s === 409 && r.j && r.j.blocked) return ask(r.j.checks).then(function (reason) { if (!reason) throw new Error('Not saved: the integrity check was not acknowledged.'); return write(p, id, d, reason); });
+    if (r.s === 403) toast([(r.j && r.j.error) || 'You do not have access to do that.']);
     throw new Error((r.j && r.j.error) || ('save failed ' + r.s)); }); }
   var db = { collection: function (p) { return {
     onSnapshot: function (cb, err) { var rec = { cb: cb }; (subs[p] = subs[p] || []).push(rec);

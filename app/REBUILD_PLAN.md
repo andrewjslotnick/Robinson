@@ -32,3 +32,11 @@ Decision: stop hand-building the v4 screens and host the prototype itself (`ui_r
 - Signed-out visits to `/proto` go to `/signin?next=...`; the magic link returns to `next` (same-site paths only).
 - Known limits: writes to the `clients` collection (adding a client) are not routed; the seeded export differs from the prototype's own data (Product Marketing Category and Who it was built for show Not started here); record ids written by the old `/v4` flow use `#tag` while the prototype writes bare tags.
 - `/` (old UI) and `/v4` (hand-built) are unchanged until `/proto` is accepted.
+
+## Roles and client creation
+
+- Global roles live in `user_roles`, separate from per-client `memberships`. `auth.ROLES` maps a role to permissions (`admin` -> `client.create`); code checks permissions with `auth.can(email, 'client.create')`, never role names. A new role is one line in `ROLES`; assigning it is `auth.grantRole(email, role)`; removing it is `auth.revokeRole`.
+- `ROBINSON_ADMINS="email,email"` grants `admin` at first use after a deploy. It only adds. Removal needs `revokeRole` (no UI for role management yet).
+- `PUT /api/store/clients/:id` is what the prototype's "New client" button calls. A new client needs `client.create`; the creator becomes its `owner` member and a `client-created` log entry is written. An existing client can be updated only by its members (name, website, accent, v2Closed; the creation date is fixed). An admin cannot take over an existing client. Clients cannot be deleted here.
+- `/api/me` now returns `roles` and `can.createClient`.
+- The prototype generates ids like `cmxxcy928`, so data imported into a client created this way must target that generated id.

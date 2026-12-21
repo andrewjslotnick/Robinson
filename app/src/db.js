@@ -9,6 +9,7 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS model_calls (id INTEGER PRIMARY KEY AUTOINCREMENT, client_id TEXT NOT NULL, at TEXT NOT NULL, trigger TEXT, model TEXT, prompt_version TEXT, input TEXT, output TEXT, error TEXT, ms INTEGER)`,
   `CREATE TABLE IF NOT EXISTS users (email TEXT PRIMARY KEY, createdAt TEXT)`,
   `CREATE TABLE IF NOT EXISTS memberships (email TEXT, clientId TEXT, role TEXT DEFAULT 'member', PRIMARY KEY (email, clientId))`,
+  `CREATE TABLE IF NOT EXISTS user_roles (email TEXT NOT NULL, role TEXT NOT NULL, PRIMARY KEY (email, role))`,
   `CREATE TABLE IF NOT EXISTS links (hash TEXT PRIMARY KEY, email TEXT, expires INTEGER, used INTEGER DEFAULT 0)`,
   `CREATE TABLE IF NOT EXISTS sessions (hash TEXT PRIMARY KEY, email TEXT, expires INTEGER)`
 ];

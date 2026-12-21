@@ -6,7 +6,8 @@ const integrity = require('./integrity');
 const { anthropic } = require('./llm');
 const auth = require('./auth');
 const flows = require('./flows');
-const store = require('./store');
+const store = require('./store')
+const clients = require('./clients');
 const bootstrap = require('./bootstrap');
 // Mailer: Resend when RESEND_API_KEY is set (sender in ROBINSON_MAIL_FROM), console when ROBINSON_MAILER=console, otherwise nothing is sent.
 const mailer = { send: async (to, link) => {
@@ -43,7 +44,11 @@ const handler = async (req, res) => {
     if (p[0] === 'api') {
       const me = await auth.userFor(auth.cookie(req));
       if (!me) return send(res, 401, { error: 'sign in required' });
-      if (p[1] === 'me') return send(res, 200, { email: me, clients: await auth.clientsOf(me) });
+      if (p[1] === 'me') return send(res, 200, { email: me, clients: await auth.clientsOf(me), roles: await auth.rolesOf(me), can: { createClient: await auth.can(me, 'client.create') } });
+      if (p[1] === 'store' && p[2] === 'clients' && p[3]) { // the prototype's client profile: create (admin only) and update (members)
+        if (req.method === 'PUT') { const r = await clients.put(me, decodeURIComponent(p[3]), (await body(req)).data); return send(res, r.status, r.body); }
+        return send(res, 405, { error: 'method not allowed' });
+      }
       if (p[1] === 'store' && p[2] === 'clients' && req.method === 'GET') { // the prototype's top-level 'clients' collection: only the signed-in user's clients
         const ids = await auth.clientsOf(me), out = [];
         for (const id of ids) out.push({ id, data: (await workspace(id).get('meta', 'client')) || { name: id.replace(/[-_]/g, ' ').replace(/\b\w/g, c => c.toUpperCase()), createdAt: '2026-01-01T00:00:00.000Z' } });

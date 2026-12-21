@@ -9,6 +9,18 @@ const norm = e => String(e || '').trim().toLowerCase();
 const one = async (sql, args) => (await (await db()).execute({ sql, args })).rows[0];
 const run = async (sql, args) => (await db()).execute({ sql, args });
 
+// Global roles, separate from per-client membership. A role is a named bundle of permissions; code asks about permissions, never about role names,
+// so a new role is one line here and assigning it to someone is one call to grantRole.
+const ROLES = { admin: ['client.create'] };
+async function grantRole(email, role) { email = norm(email);
+  if (!ROLES[role]) throw new Error('unknown role ' + role);
+  await run('INSERT OR IGNORE INTO users VALUES(?,?)', [email, new Date().toISOString()]); // a role holder can sign in even with no client yet
+  await run('INSERT OR IGNORE INTO user_roles VALUES(?,?)', [email, role]); }
+async function revokeRole(email, role) { await run('DELETE FROM user_roles WHERE email=? AND role=?', [norm(email), role]); }
+async function rolesOf(email) { return email ? (await run('SELECT role FROM user_roles WHERE email=? ORDER BY role', [norm(email)])).rows.map(r => r.role) : []; }
+async function can(email, permission) { return (await rolesOf(email)).some(r => (ROLES[r] || []).includes(permission)); }
+async function hasMembers(clientId) { return !!(await one('SELECT 1 AS x FROM memberships WHERE clientId=? LIMIT 1', [clientId])); }
+
 async function grant(email, clientId, role) { email = norm(email);
   await run('INSERT OR IGNORE INTO users VALUES(?,?)', [email, new Date().toISOString()]);
   await run('INSERT OR REPLACE INTO memberships VALUES(?,?,?)', [email, clientId, role || 'member']); }
@@ -28,4 +40,4 @@ async function logout(session) { if (session) await run('DELETE FROM sessions WH
 async function canAccess(email, clientId) { return !!email && !!(await one('SELECT 1 AS x FROM memberships WHERE email=? AND clientId=?', [email, clientId])); }
 async function clientsOf(email) { return (await run('SELECT clientId FROM memberships WHERE email=? ORDER BY clientId', [email])).rows.map(r => r.clientId); }
 const cookie = req => (String(req.headers.cookie || '').match(/(?:^|;\s*)rob_session=([^;]+)/) || [])[1];
-module.exports = { grant, requestLink, redeem, userFor, logout, canAccess, clientsOf, cookie, LINK_TTL_MS };
+module.exports = { ROLES, grantRole, revokeRole, rolesOf, can, hasMembers, grant, requestLink, redeem, userFor, logout, canAccess, clientsOf, cookie, LINK_TTL_MS };
