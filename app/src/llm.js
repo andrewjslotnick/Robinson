@@ -5,7 +5,8 @@ const MODEL = process.env.ROBINSON_CHECK_MODEL || 'claude-sonnet-5-5';
 function anthropic({ apiKey = process.env.ANTHROPIC_API_KEY, baseUrl = process.env.ANTHROPIC_BASE_URL || 'https://api.anthropic.com', model = MODEL } = {}) {
   return {
     model,
-    async complete({ system, user, maxTokens = 400 }) {
+    // max_tokens counts thinking tokens on current models, so it must leave room to think and still write the verdict JSON.
+    async complete({ system, user, maxTokens = Number(process.env.ROBINSON_CHECK_MAX_TOKENS) || 4000 }) {
       const r = await fetch(baseUrl.replace(/\/$/, '') + '/v1/messages', {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-api-key': apiKey || '', 'anthropic-version': '2023-06-01' },
@@ -13,7 +14,13 @@ function anthropic({ apiKey = process.env.ANTHROPIC_API_KEY, baseUrl = process.e
       });
       if (!r.ok) throw new Error('model http ' + r.status + ': ' + (await r.text()).slice(0, 300));
       const j = await r.json();
-      return (j.content || []).map(c => c.text || '').join('');
+      const blocks = Array.isArray(j.content) ? j.content : [];
+      const text = blocks.filter(c => c && c.type === 'text').map(c => c.text || '').join(''); // thinking blocks carry no answer text
+      const seen = 'stop_reason=' + j.stop_reason + ', blocks=[' + blocks.map(c => c && c.type).join(',') + '], output_tokens=' + (j.usage && j.usage.output_tokens)
+        + (j.stop_details && j.stop_details.category ? ', refusal=' + j.stop_details.category : '');
+      if (j.stop_reason === 'max_tokens') throw new Error('model ran out of tokens before finishing (' + seen + ')');
+      if (!text.trim()) throw new Error('model returned no text (' + seen + ')'); // fail loudly: the check must never read an empty answer as a result
+      return text;
     }
   };
 }
