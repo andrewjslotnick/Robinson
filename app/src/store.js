@@ -4,6 +4,7 @@
 // sits on PUT records: a new or changed pending proposal (submit_for_approval) and an approved record turning retired (retire).
 // A flagged or unchecked result answers 409 until a person sends a reason, which is logged. Approving never calls the model.
 const integrity = require('./integrity');
+const RobRecords = require('../logic/records');
 const { COLLECTIONS } = require('./db');
 const COLS = COLLECTIONS;
 const ID_RE = /^[A-Za-z0-9._-]{1,80}$/;
@@ -32,6 +33,20 @@ async function gate(ws, who, id, next, ack, opts) {
     { action: 'integrity-checked', at: new Date().toISOString(), by: who, tag: next.tag, key, trigger: c.trigger, check: c.check.status, acknowledged: c.check.status === 'clear' ? null : String(ack).trim() });
   return { ok: true, props, checks };
 }
+// The prototype saves to 'entries' (its old shape) whenever a client has no records yet, and only switches to writing 'records' once one exists.
+// That first save would skip the gate, so an entries write is turned into the record writes the prototype's own records layer would make
+// (same reconcileEntry), and each changed record goes through the gate. The entry itself is not stored: records are the stored truth.
+async function entryToRecords(ws, who, key, entry, ack, opts) {
+  const existing = await ws.all('records'), res = RobRecords.reconcileEntry(key, entry, existing, {}, new Date().toISOString());
+  const ready = [], blocked = [], checked = [];
+  for (const r of res.changed) {
+    const id = String(r.tag).replace(/^#/, ''), g = await gate(ws, who, id, r, ack, opts);
+    if (!g.ok) blocked.push(...g.checks); else { ready.push([id, r]); (g.checks || []).forEach(c => checked.push(c)); }
+  }
+  if (blocked.length) return { status: 409, body: { blocked: true, checks: blocked } }; // nothing is written unless every record passes
+  for (const [id, r] of ready) await ws.put('records', id, r);
+  return { status: 200, body: checked.length ? { ok: true, checked: checked.map(c => ({ trigger: c.trigger, tag: c.tag, status: c.check.status, compared: c.check.shortlist.length, model: c.check.model ? c.check.model.verdict : null })) } : { ok: true } };
+}
 // Returns {status, body}. method: GET | PUT | DELETE.
 async function handle(ws, who, method, col, rid, body, opts) {
   if (!COLS.includes(col)) return { status: 404, body: { error: 'unknown collection' } };
@@ -39,6 +54,7 @@ async function handle(ws, who, method, col, rid, body, opts) {
   if (!rid || !ID_RE.test(rid)) return { status: 400, body: { error: 'bad id' } };
   if (method === 'PUT') {
     const data = body && body.data; if (!data || typeof data !== 'object' || Array.isArray(data)) return { status: 400, body: { error: 'data object required' } };
+    if (col === 'entries') return entryToRecords(ws, who, rid, data, body.acknowledge, opts);
     let g0 = {};
     if (col === 'records') {
       if (!nz(data.tag)) return { status: 400, body: { error: 'record needs a tag' } };

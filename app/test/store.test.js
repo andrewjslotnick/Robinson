@@ -70,3 +70,27 @@ test('a clean write says what was checked, so a pass is not silent', async () =>
   const plain = await call(a, 'PUT', 'cal/c1', { data: { n: 1 } });
   assert.equal(plain.j.checked, undefined, 'writes that are not proposals report nothing');
 });
+
+// The prototype writes 'entries' (its old shape) while a client has no records. Those saves must be checked like record writes.
+const entry = (key, value) => ({ key, live: null, pending: { value, source: 'Typed in Robinson', by: 'Andrew', at: '2026-12-21T14:00:00Z' } });
+test('a first save to entries becomes a checked record, and the entry itself is not stored', async () => {
+  const a = await cookie('a@x.com'), before = (await call(a, 'GET', 'log')).j.length;
+  const r = await call(a, 'PUT', 'entries/purpose.mission', { data: entry('purpose.mission', 'Hospitals lose revenue to denials they could have prevented.') });
+  assert.equal(r.s, 200); assert.equal(r.j.checked[0].status, 'clear'); assert.equal(r.j.checked[0].trigger, 'submit_for_approval');
+  const recs = (await call(a, 'GET', 'records')).j.map(x => x.data).filter(x => x.legacy.key === 'purpose.mission');
+  assert.equal(recs.length, 1); assert.equal(recs[0].status, 'pending'); assert.match(recs[0].wording, /Hospitals lose revenue/);
+  assert.equal((await call(a, 'GET', 'entries')).j.length, 0);
+  assert.ok((await call(a, 'GET', 'log')).j.length > before); });
+test('a flagged first save to entries is held, writes nothing, and goes through with a reason', async () => {
+  const a = await cookie('a@x.com'), e = entry('purpose.vision', 'CONTRADICTION: a vision.'), n = (await call(a, 'GET', 'records')).j.length;
+  const r = await call(a, 'PUT', 'entries/purpose.vision', { data: e }); assert.equal(r.s, 409); assert.equal(r.j.blocked, true);
+  assert.equal((await call(a, 'GET', 'records')).j.length, n);
+  assert.equal((await call(a, 'PUT', 'entries/purpose.vision', { data: e, acknowledge: 'Reviewed by hand' })).s, 200);
+  assert.equal((await call(a, 'GET', 'records')).j.length, n + 1); });
+test('a list entry saved through entries yields one gated record per item, and a model outage holds it', async () => {
+  const a = await cookie('a@x.com'), v = [{ name: 'Precision', desc: 'A claim is right or it is wrong.' }, { name: 'Accountability', desc: 'A named person approves.' }];
+  down = true; const held = await call(a, 'PUT', 'entries/purpose.values', { data: entry('purpose.values', v) }); down = false;
+  assert.equal(held.s, 409); assert.ok(held.j.checks.every(c => c.check.status === 'unchecked'));
+  assert.equal((await call(a, 'GET', 'records')).j.filter(x => x.data.legacy.key === 'purpose.values').length, 0);
+  assert.equal((await call(a, 'PUT', 'entries/purpose.values', { data: entry('purpose.values', v) })).s, 200);
+  assert.equal((await call(a, 'GET', 'records')).j.filter(x => x.data.legacy.key === 'purpose.values').length, 2); });

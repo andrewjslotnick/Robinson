@@ -37,7 +37,9 @@
     lines.forEach(function (l, i) { t.appendChild(el('div', '', l)); }); document.body.appendChild(t); setTimeout(function () { t.remove(); }, 7000); }
   function said(c) { return c.tag + ' ' + (c.trigger === 'retire' ? 'retire' : 'submit') + ': ' + (c.status === 'clear' ? 'checked, no conflict found' : 'saved with your reason') + ' (compared with ' + c.compared + ' stored entries' + (c.model ? '; model said ' + c.model : '') + ').'; }
   function write(p, id, d, ack) { return req(url(p) + '/' + encodeURIComponent(id), 'PUT', { data: d, acknowledge: ack }).then(function (r) {
-    if (r.s === 200) { put(p, id, d); if (r.j && r.j.checked) toast(r.j.checked.map(said)); return; }
+    if (r.s === 200) { if (r.j && r.j.checked) toast(r.j.checked.map(said));
+      if (/\/entries$/.test(p)) { var rp = p.replace(/entries$/, 'records'); return req(url(rp)).then(function (x) { if (x.s === 200) { cache[rp] = x.j; emit(rp); } }); } // the server turned this entry into records: reload them
+      put(p, id, d); return; }
     if (r.s === 409 && r.j && r.j.blocked) return ask(r.j.checks).then(function (reason) { if (!reason) throw new Error('Not saved: the integrity check was not acknowledged.'); return write(p, id, d, reason); });
     if (r.s === 403) toast([(r.j && r.j.error) || 'You do not have access to do that.']);
     throw new Error((r.j && r.j.error) || ('save failed ' + r.s)); }); }
