@@ -23,6 +23,15 @@ function modelUserMessage(entry, list) {
   return JSON.stringify({ proposed: { id: entry.id, input: entry.input, source_date: entry.sourceDate, text: entry.text }, shortlist: list }, null, 1);
 }
 
+const BUILT_FOR = /(^|\.)builtfor$/;
+function builtForRule(entry, records) {
+  if (!BUILT_FOR.test(String(entry.input || ''))) return null;
+  const icp = records.filter(r => r.legacy && r.legacy.key === 'audience.icp' && r.status === 'approved' && r.name);
+  const names = new Map(icp.map(r => [String(r.name).trim().toLowerCase(), r.tag]));
+  const picked = String(entry.text || '').split(/\n|;/).map(x => x.trim()).filter(Boolean);
+  const unknown = picked.filter(x => !names.has(x.toLowerCase()));
+  return { tags: new Set(picked.map(x => names.get(x.toLowerCase())).filter(Boolean)), unknown, allRestate: picked.length > 0 && !unknown.length };
+}
 /* entry: {id?, input, text, sourceDate (YYYY-MM-DD, required), period?}. opts: {trigger, llm, names, skipModel}
    Returns {trigger, code:[findings], model:verdict|null, modelError, flagged, reasons[], shortlist:[tags]} */
 async function check(ws, entry, opts = {}) {
@@ -42,8 +51,15 @@ async function check(ws, entry, opts = {}) {
       out.model = parseVerdict(raw, entry.id);
     } catch (e) { out.modelError = String(e.message || e); }
   }
-  code.forEach(f => out.reasons.push('code:' + f.kind + ' ' + (f.tag || '')));
-  if (out.model && out.model.verdict !== 'none') out.reasons.push('model:' + out.model.verdict + ' ' + out.model.against.join(','));
+  // An offering's 'built for' is a pick from the approved ideal customers, so it is meant to restate one. Restating is allowed; naming
+  // something that is not an approved ideal customer is not (that would change the audience from the offering's side).
+  const ref = builtForRule(entry, records);
+  const waived = f => ref && ref.allRestate && f.kind === 'same' && ref.tags.has(f.tag);
+  code.filter(f => !waived(f)).forEach(f => out.reasons.push('code:' + f.kind + ' ' + (f.tag || '')));
+  const waivedModel = ref && ref.allRestate && out.model && out.model.verdict === 'same_fact' && out.model.against.length && out.model.against.every(t => ref.tags.has(t));
+  if (waivedModel) out.waived = 'built for restates an approved ideal customer (' + out.model.against.join(', ') + ')';
+  else if (out.model && out.model.verdict !== 'none') out.reasons.push('model:' + out.model.verdict + ' ' + out.model.against.join(','));
+  if (ref && ref.unknown.length) out.reasons.push('built-for names something that is not an approved ideal customer: ' + ref.unknown.join('; '));
   if (out.modelError) out.reasons.push('model unavailable: ' + out.modelError); // fail closed: cannot be reported as clear
   out.flagged = out.reasons.length > 0;
   out.status = out.modelError ? 'unchecked' : out.flagged ? 'flagged' : 'clear';
