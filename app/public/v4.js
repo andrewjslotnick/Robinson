@@ -46,7 +46,7 @@ function verdict(r){if(!r)return null;var t=r.status==='clear'?'Checked: no conf
     r.modelError&&h('div',{class:'note'},r.modelError),
     h('div',{class:'note'},r.status==='clear'?(r.model?'Compared with '+(r.shortlist||[]).length+' stored entries by the code check and the model check. Model verdict: '+r.model.verdict+'.':'The model check did not run.'):'The model advises only. You decide.'));}
 function ackBox(label,go){var a=h('input',{class:'fld one',placeholder:'Why proceed anyway? At least 3 characters. Logged.'});
-  return h('div',{class:'review-box'},h('div',{class:'lab'},'Acknowledge to continue'),a,h('div',{class:'row'},h('button',{class:'pill pri',type:'button',onclick:function(){if(a.value.trim().length<3){S.msg='Type a reason of at least 3 characters.';render();return;}go(a.value.trim());}},label)));}
+  return h('div',{class:'review-box'},h('div',{class:'lab'},'Acknowledge to continue'),a,h('div',{class:'note'},'Nothing has been saved or changed yet.'),h('div',{class:'row'},h('button',{class:'pill pri',type:'button',onclick:function(){if(a.value.trim().length<3){S.msg='Type a reason of at least 3 characters.';render();return;}go(a.value.trim());}},label),h('button',{class:'pill',type:'button',onclick:function(){S.res=null;S.msg='';render();}},'Cancel')));}
 
 /* ---------- lifecycle actions: all go through the integrity-check API ---------- */
 function recAct(tag,verb,body,label){S.busy=true;S.msg='';return api(cp('/records/'+encodeURIComponent(tag)+'/'+verb),body||{}).then(function(j){S.busy=false;
