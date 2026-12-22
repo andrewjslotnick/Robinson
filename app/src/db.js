@@ -3,7 +3,7 @@
 // One workspace per client: a handle is bound to one client id and every query it runs carries that id.
 const fs = require('fs'), path = require('path');
 const { createClient } = require('@libsql/client');
-const COLLECTIONS = ['sources', 'offerings', 'records', 'entries', 'log', 'cal', 'backups', 'held', 'xreq', 'meta'];
+const COLLECTIONS = ['sources', 'offerings', 'records', 'entries', 'log', 'cal', 'backups', 'held', 'xreq', 'meta', 'pieces'];
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS items (client_id TEXT NOT NULL, col TEXT NOT NULL, id TEXT NOT NULL, data TEXT NOT NULL, version INTEGER NOT NULL DEFAULT 1, updatedAt TEXT NOT NULL, seq INTEGER, PRIMARY KEY (client_id, col, id))`,
   `CREATE TABLE IF NOT EXISTS model_calls (id INTEGER PRIMARY KEY AUTOINCREMENT, client_id TEXT NOT NULL, at TEXT NOT NULL, trigger TEXT, model TEXT, prompt_version TEXT, input TEXT, output TEXT, error TEXT, ms INTEGER)`,
