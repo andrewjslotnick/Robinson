@@ -8,7 +8,7 @@ const RobRecords = require('../logic/records'), RC = require('../logic/check');
 const { logged } = require('./llm');
 const { runRules } = require('./answer_rules');
 
-const PROMPT_VERSION = 'ask_v1';
+const PROMPT_VERSION = 'ask_v2';
 const SYSTEM = fs.readFileSync(path.join(__dirname, '../prompts/ask_robinson_prompt.md'), 'utf8').split(/^---$/m)[1].trim();
 const MAX_CONTEXT = Number(process.env.ROBINSON_ASK_MAX_CONTEXT) || 90000;
 const MAX_TOKENS = Number(process.env.ROBINSON_ASK_MAX_TOKENS) || 6000;
@@ -39,11 +39,12 @@ function valueText(v, kind, records) {
 
 // What the model may use: approved entries in full; every other input by name and status only.
 function buildHarness(records, catalog) {
-  const entries = RobRecords.entriesFrom(records), approved = [], notApproved = [], byKey = {}, items = {}, labelToKey = new Map();
+  const entries = RobRecords.entriesFrom(records), approved = [], notApproved = [], waiting = [], byKey = {}, items = {}, labelToKey = new Map();
   let size = 0, partial = false, omitted = 0;
   for (const c of catalog) for (const i of c.inputs) {
     const e = entries[i.key], label = c.name + ' / ' + i.name;
     byKey[i.key] = { label, approved: !!(e && e.live) }; labelToKey.set(label.toLowerCase(), i.key);
+    if (e && e.live && e.pending) waiting.push('- ' + label + ' [key=' + i.key + ']');
     if (e && e.live) {
       const body = valueText(e.live.value, i.kind, records), head = '## ' + label + ' [key=' + i.key + ', ' + i.kind + (i.fields.length ? ', description lines: ' + i.fields.join('; ') : '') + ', approved]';
       if (size + head.length + body.length > MAX_CONTEXT) { partial = true; omitted++; continue; }
@@ -51,7 +52,7 @@ function buildHarness(records, catalog) {
     } else notApproved.push('- ' + label + ' [key=' + i.key + ', ' + (e && e.pending ? 'open for review' : 'not started') + ']');
   }
   const approvedText = approved.join('\n\n');
-  return { approved, notApproved, byKey, items, labelToKey, approvedText, partial, omitted, count: approved.length };
+  return { approved, notApproved, waiting, byKey, items, labelToKey, approvedText, partial, omitted, count: approved.length };
 }
 
 function extractJson(raw) {
@@ -86,12 +87,13 @@ async function ask(ws, who, b, opts) {
   const system = SYSTEM.replace('{{CLIENT}}', nz(meta.name) || 'a client');
   const user = ['APPROVED HARNESS', '', H.approvedText || '(nothing is approved yet)', '',
     'NOT APPROVED (names and statuses only, the text is not available)', '', H.notApproved.join('\n') || '(none)', '',
+    'CHANGES WAITING FOR REVIEW (approved entries with a proposed change in review; the proposed text is not available)', '', H.waiting.join('\n') || '(none)', '',
     judge.length ? 'RULES TO JUDGE\n' + judge.map(r => r.id + ': ' + r.text).join('\n') + '\n' : '', hist ? 'CONVERSATION SO FAR\n' + hist + '\n' : '', 'PERSON: ' + question].join('\n');
   let raw;
   try { raw = await logged(ws, opts.llm, 'ask', PROMPT_VERSION, { system, user, maxTokens: MAX_TOKENS, meta: { by: who, mode: 'harness' } }); }
   catch (e) { return bad('The model call failed. Nothing was answered. Try again.', 502); }
 
-  const j = extractJson(raw), base = { mode: 'harness', promptVersion: PROMPT_VERSION, harness: { approved: H.count, notApproved: H.notApproved.length, partial: H.partial, omitted: H.omitted } };
+  const j = extractJson(raw), base = { mode: 'harness', promptVersion: PROMPT_VERSION, harness: { approved: H.count, notApproved: H.notApproved.length, waiting: H.waiting.length, partial: H.partial, omitted: H.omitted } };
   if (!j || typeof j.answer !== 'string') // the model did not follow the format: show what it said, but nothing about it can be verified
     return { status: 200, body: { answer: nz(raw).slice(0, 4000), proposal: null, meta: Object.assign(base, { unparsed: true, answered: false, basis: 'unverified', sources: [], unverified: [], rules: { rows: [], judged: [], summary: { passed: 0, failed: 0, notes: 0 } } }) } };
 

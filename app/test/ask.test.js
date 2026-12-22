@@ -14,7 +14,7 @@ const entries = {
   'proof.numbers': E('proof.numbers', [{ name: 'Initial denial rate fell from 11.4% to 8.2% across the pilot sites', description: 'Measures first-pass denials. Period: 2026.' }]),
   'voice.words': E('voice.words', [{ name: 'Denied claims', description: 'Type: Preferred term\nWrite instead: Denied claims\nReplaces: Revenue leakage, claim friction' }]),
   'voice.mechanics': E('voice.mechanics', [{ name: 'Numbers', description: 'Rule: Use numerals for every percentage and for numbers above nine' }, { name: 'Headlines', description: 'Rule: State it plainly' }]),
-  'voice.tone': E('voice.tone', [{ name: 'LinkedIn posts', description: 'Formal to casual: Even\nSerious to funny: Serious' }]),
+  'voice.tone': E('voice.tone', [{ name: 'LinkedIn posts', description: 'Formal to casual: Even\nSerious to funny: Serious' }], [{ name: 'LinkedIn posts', description: 'Formal to casual: PENDING-CHANGE-WORDING' }]),
   'voice.hashtags': E('voice.hashtags', [{ name: '#BrindleHealth', description: 'Type: Brand' }, { name: '#NoThanks', description: 'Type: Banned' }]),
   'off.never': E('off.never', [{ name: 'AI speak', description: 'Avoid "unlock", "leverage" and "seamless" in copy.' }]),
   'off.results': E('off.results', [{ name: 'Results disclaimer', description: 'Wording: Results vary with your data and systems.' }])
@@ -46,6 +46,11 @@ test('the model is shown approved text, and only the name and status of what is 
   assert.ok(!u.includes('PENDING-SECRET-WORDING'), 'pending wording must never be sent');
   assert.match(u, /Brand Purpose \/ Vision \[key=purpose\.vision, open for review\]/);
   assert.match(seen[0].system, /Client A/); assert.match(seen[0].system, /harness-only mode/); });
+test('an approved input with a change in review is named, and its proposed text stays out', async () => {
+  seen = []; reply = model(); const r = await ask('Is any change waiting?'); const u = seen[0].user;
+  assert.equal(r.s, 200); assert.ok(!u.includes('PENDING-CHANGE-WORDING'), 'proposed text must never be sent');
+  assert.match(u, /CHANGES WAITING FOR REVIEW[^\n]*\n\n- Voice \/ Tone \[key=voice\.tone\]/); assert.match(u, /Serious to funny: Serious/);
+  assert.equal(r.j.meta.harness.waiting, 1); assert.match(seen[0].system, /CHANGES WAITING FOR REVIEW/); });
 test('cited entries are checked against what is really approved', async () => {
   reply = model({ answer: 'We stand for it (Brand Purpose / Mission) and for more (Brand Purpose / Vision) and (Made Up / Section).', sources: ['purpose.mission', 'purpose.vision', 'nope.key'] });
   const m = (await ask('x')).j.meta;
@@ -89,7 +94,7 @@ test('a reply that is not the expected JSON is shown but nothing about it is ver
 test('a model failure answers 502, invents nothing, and is in the model-call log', async () => {
   reply = new Error('model down'); const r = await ask('x'); assert.equal(r.s, 502); assert.ok(!r.j.answer);
   const calls = await workspace('ca').modelCalls(), last = calls[calls.length - 1];
-  assert.equal(last.trigger, 'ask'); assert.match(last.error, /model down/); assert.equal(last.prompt_version, 'ask_v1'); });
+  assert.equal(last.trigger, 'ask'); assert.match(last.error, /model down/); assert.equal(last.prompt_version, 'ask_v2'); });
 test('every call is logged with its full input and output', async () => {
   reply = model(); await ask('Log me'); const calls = await workspace('ca').modelCalls(), last = calls[calls.length - 1];
   assert.equal(last.trigger, 'ask'); assert.match(last.input, /PERSON: Log me/); assert.match(last.output, /"answered":true/); });

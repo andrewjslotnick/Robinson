@@ -2331,7 +2331,7 @@ function askSend(text){var A=S.ask;text=String(text||'').trim();if(!text||A.busy
 function askApply(m){var p=m.prop;if(!p||p.state!=='new')return;var e0=S.entries[p.key];if(e0&&e0.pending){p.state='blocked';render();return;}
  var cp=e0?clone(e0):{key:p.key,live:null,pending:null},cur=cp.live,now=new Date().toISOString();
  cp.pending={value:p.value,source:'Ask Robinson, '+fmtD(now),by:'Robinson',at:now,evidence:[]};if(cur)cp.pending.kind='change';
- p.state='sent';render();save(p.key,cp).then(function(){return logIt(p.key,'proposed',cur?cur.value:null,p.value,'Robinson');}).catch(fail);}
+ if(p.busy)return;p.busy=true;save(p.key,cp).then(function(ok){p.busy=false;if(ok===false){render();return;}p.state='sent';render();return logIt(p.key,'proposed',cur?cur.value:null,p.value,'Robinson');}).catch(function(e){p.busy=false;fail(e);});}
 function askMeta(x){var kids=[],r=x.rules||{rows:[],judged:[]},rows=r.rows||[],bad=rows.filter(function(q){return q.status==='fail';}),ok=rows.filter(function(q){return q.status==='pass';}),notes=rows.filter(function(q){return q.status==='note';});
  if(x.unparsed){kids.push(h('div',{class:'note'},'The answer did not come back in the expected format, so its sources and rules could not be checked.'));return h('div',{class:'ckbox'},kids);}
  kids.push(h('div',{class:'note'},x.sources&&x.sources.length?'Answered from: '+x.sources.map(function(s){return s.label;}).join('; ')+'.':(x.basis==='not_in_harness'?'The approved harness does not cover this.':'No approved entry was cited.')));
