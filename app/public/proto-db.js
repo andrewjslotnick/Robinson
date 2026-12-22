@@ -69,9 +69,9 @@
   document.addEventListener('visibilitychange', function () { if (document.hidden) return; Object.keys(subs).forEach(function (p) { if (!(subs[p] || []).length) return;
     req(url(p)).then(function (r) { if (r.s === 200 && JSON.stringify(r.j) !== JSON.stringify(cache[p])) { cache[p] = r.j; emit(p); } }).catch(function () {}); }); });
   // Ask Robinson. The server builds the context from approved records, so only the question, the last messages and the input names go up.
-  window.robinsonAsk = function (cid, question, hist, CAT) {
+  window.robinsonAsk = function (cid, question, hist, CAT, mode) {
     var catalog = (CAT || []).map(function (c) { return { name: c.name, inputs: (c.inputs || []).map(function (i) { return { key: i.key, name: i.name, kind: i.kind, fields: (i.fields || []).map(function (f) { return f.k; }) }; }) }; });
-    return req('/api/clients/' + encodeURIComponent(cid) + '/ask', 'POST', { question: question, history: hist || [], catalog: catalog, mode: 'harness' }).then(function (r) {
+    return req('/api/clients/' + encodeURIComponent(cid) + '/ask', 'POST', { question: question, history: hist || [], catalog: catalog, mode: mode === 'outside' ? 'outside' : 'harness' }).then(function (r) {
       if (r.s !== 200) throw new Error((r.j && r.j.error) || ('ask failed ' + r.s));
       return { text: JSON.stringify(r.j) }; }); };
   window.claude = { use: function (n) { return Promise.resolve(n === 'db' ? db : null); } }; // sample, assets, downloads and the model arrive with later stages

@@ -104,6 +104,30 @@ test('only the last eight messages go up, and only well-formed ones', async () =
 test('bad requests are refused: outside mode, no question, bad catalog, over-long question', async () => {
   assert.equal((await ask('x', { mode: 'harness_and_outside' })).s, 400); assert.equal((await ask('')).s, 400);
   assert.equal((await ask('x', { catalog: [{ name: 'A', inputs: [{ key: '../x', name: 'B' }] }] })).s, 400); assert.equal((await ask('x'.repeat(2001))).s, 400); });
+test('outside mode shows the model a prompt that separates outside thinking, and keeps pending text out', async () => {
+  seen = []; reply = model({ outside: [{ kind: 'practice', text: 'Lead with the customer problem before the product.' }] });
+  const r = await ask('Give me campaign ideas.', { mode: 'outside' }); assert.equal(r.s, 200);
+  assert.match(seen[0].system, /outside thinking/i); assert.match(seen[0].system, /Client A/); assert.ok(!seen[0].user.includes('PENDING-SECRET-WORDING'));
+  assert.equal(r.j.meta.mode, 'outside'); assert.equal(r.j.meta.promptVersion, 'ask_o1'); assert.equal(r.j.meta.basis, 'harness_and_outside');
+  assert.deepEqual(r.j.meta.outside, [{ kind: 'practice', text: 'Lead with the customer problem before the product.' }]);
+  const calls = await workspace('ca').modelCalls(), last = calls[calls.length - 1]; assert.equal(last.prompt_version, 'ask_o1'); });
+test('outside items are cleaned: at most six, a kind, no empty text, clipped; harness mode ignores them', async () => {
+  const many = Array.from({ length: 9 }, (_, i) => ({ kind: i === 0 ? 'practice' : 'weird', text: 'Idea ' + i + ' ' + 'x'.repeat(i === 1 ? 900 : 5) })).concat([{ kind: 'general', text: '  ' }, { kind: 'general' }, null]);
+  reply = model({ outside: many }); const o = (await ask('x', { mode: 'outside' })).j.meta.outside;
+  assert.equal(o.length, 6); assert.equal(o[0].kind, 'practice'); assert.equal(o[1].kind, 'general'); assert.equal(o[1].text.length, 600);
+  const h = (await ask('x')).j.meta; assert.deepEqual(h.outside, []); assert.equal(h.basis, 'harness'); assert.equal(h.mode, 'harness'); });
+test('the rule check covers outside thinking too: an unapproved figure and a banned word in it fail', async () => {
+  reply = model({ outside: [{ kind: 'general', text: 'Most B2B emails get a 21% open rate, so stop revenue leakage and unlock more.' }] });
+  const rows = Object.fromEntries((await ask('x', { mode: 'outside' })).j.meta.rules.rows.map(r => [r.id, r]));
+  assert.equal(rows.figures.status, 'fail'); assert.match(rows.figures.detail, /21%/);
+  assert.equal(rows.words.status, 'fail'); assert.match(rows.words.detail, /revenue leakage/i); assert.equal(rows.never.status, 'fail');
+  reply = model({ outside: [{ kind: 'general', text: 'Most B2B emails get a 21% open rate.' }] });
+  assert.equal(Object.fromEntries((await ask('x')).j.meta.rules.rows.map(r => [r.id, r])).figures.status, 'pass', 'harness mode ignores outside text'); });
+test('outside mode with nothing cited is outside only, and a silent harness still says so', async () => {
+  reply = model({ sources: [], answer: 'The harness has no approved price.', outside: [{ kind: 'general', text: 'Pricing pages usually name who each plan is for.' }] });
+  let m = (await ask('x', { mode: 'outside' })).j.meta; assert.equal(m.basis, 'outside_only'); assert.equal(m.outside.length, 1);
+  reply = model({ answered: false, sources: [], answer: 'The harness does not say. Competitors should hold it.', outside: [{ kind: 'practice', text: 'Name three alternatives a buyer compares.' }] });
+  m = (await ask('x', { mode: 'outside' })).j.meta; assert.equal(m.basis, 'not_in_harness'); assert.equal(m.answered, false); assert.equal(m.outside.length, 1); });
 test('a proposal from the model is passed on for the person to send to review; nothing is saved', async () => {
   reply = model({ proposal: { key: 'purpose.mission', value: 'A new mission.', reason: 'You asked.' } }); const before = (await workspace('ca').all('records')).length;
   const r = await ask('change the mission'); assert.equal(r.j.proposal.key, 'purpose.mission'); assert.equal((await workspace('ca').all('records')).length, before); });

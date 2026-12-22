@@ -9,7 +9,9 @@ const { logged } = require('./llm');
 const { runRules } = require('./answer_rules');
 
 const PROMPT_VERSION = 'ask_v2';
-const SYSTEM = fs.readFileSync(path.join(__dirname, '../prompts/ask_robinson_prompt.md'), 'utf8').split(/^---$/m)[1].trim();
+const promptBody = f => fs.readFileSync(path.join(__dirname, '../prompts/' + f), 'utf8').split(/^---$/m)[1].trim();
+const SYSTEM = promptBody('ask_robinson_prompt.md'), SYSTEM_OUTSIDE = promptBody('ask_robinson_outside_prompt.md'), OUTSIDE_VERSION = 'ask_o1';
+const MODES = ['harness', 'outside'];
 const MAX_CONTEXT = Number(process.env.ROBINSON_ASK_MAX_CONTEXT) || 90000;
 const MAX_TOKENS = Number(process.env.ROBINSON_ASK_MAX_TOKENS) || 6000;
 const KEY_RE = /^[A-Za-z0-9._-]{1,80}$/;
@@ -78,26 +80,31 @@ function history(h) {
 async function ask(ws, who, b, opts) {
   const question = nz(b && b.question);
   if (!question || question.length > 2000) return bad('A question of up to 2000 characters is required.');
-  if ((b.mode || 'harness') !== 'harness') return bad('Only harness-only mode is available. Outside thinking is not built yet.');
+  const mode = b.mode == null ? 'harness' : b.mode;
+  if (!MODES.includes(mode)) return bad('Mode must be harness or outside.');
+  const outsideMode = mode === 'outside', version = outsideMode ? OUTSIDE_VERSION : PROMPT_VERSION;
   const catalog = cleanCatalog(b.catalog); if (!catalog) return bad('A valid input catalog is required.');
   const records = await ws.records(), offerings = await ws.rows('offerings'), meta = (await ws.get('meta', 'client')) || {};
   const H = buildHarness(records, catalog);
   const rules = runRules({ answer: '', items: H.items, offerings, approvedText: H.approvedText }), judge = rules.judge;
   const hist = history(b.history).map(m => (m.role === 'u' ? 'Person: ' : 'Robinson: ') + m.text).join('\n');
-  const system = SYSTEM.replace('{{CLIENT}}', nz(meta.name) || 'a client');
+  const system = (outsideMode ? SYSTEM_OUTSIDE : SYSTEM).replace(/\{\{CLIENT\}\}/g, nz(meta.name) || 'a client');
   const user = ['APPROVED HARNESS', '', H.approvedText || '(nothing is approved yet)', '',
     'NOT APPROVED (names and statuses only, the text is not available)', '', H.notApproved.join('\n') || '(none)', '',
     'CHANGES WAITING FOR REVIEW (approved entries with a proposed change in review; the proposed text is not available)', '', H.waiting.join('\n') || '(none)', '',
     judge.length ? 'RULES TO JUDGE\n' + judge.map(r => r.id + ': ' + r.text).join('\n') + '\n' : '', hist ? 'CONVERSATION SO FAR\n' + hist + '\n' : '', 'PERSON: ' + question].join('\n');
   let raw;
-  try { raw = await logged(ws, opts.llm, 'ask', PROMPT_VERSION, { system, user, maxTokens: MAX_TOKENS, meta: { by: who, mode: 'harness' } }); }
+  try { raw = await logged(ws, opts.llm, 'ask', version, { system, user, maxTokens: MAX_TOKENS, meta: { by: who, mode } }); }
   catch (e) { return bad('The model call failed. Nothing was answered. Try again.', 502); }
 
-  const j = extractJson(raw), base = { mode: 'harness', promptVersion: PROMPT_VERSION, harness: { approved: H.count, notApproved: H.notApproved.length, waiting: H.waiting.length, partial: H.partial, omitted: H.omitted } };
+  const j = extractJson(raw), base = { mode, promptVersion: version, harness: { approved: H.count, notApproved: H.notApproved.length, waiting: H.waiting.length, partial: H.partial, omitted: H.omitted } };
   if (!j || typeof j.answer !== 'string') // the model did not follow the format: show what it said, but nothing about it can be verified
-    return { status: 200, body: { answer: nz(raw).slice(0, 4000), proposal: null, meta: Object.assign(base, { unparsed: true, answered: false, basis: 'unverified', sources: [], unverified: [], rules: { rows: [], judged: [], summary: { passed: 0, failed: 0, notes: 0 } } }) } };
+    return { status: 200, body: { answer: nz(raw).slice(0, 4000), proposal: null, meta: Object.assign(base, { unparsed: true, answered: false, basis: 'unverified', sources: [], unverified: [], outside: [], rules: { rows: [], judged: [], summary: { passed: 0, failed: 0, notes: 0 } } }) } };
 
   const answer = j.answer.slice(0, 6000), srcKeys = new Set(), unverified = [];
+  // Outside thinking: only in outside mode, a short labeled list. It is checked by the same rules as the answer.
+  const outside = !outsideMode || !Array.isArray(j.outside) ? [] : j.outside.filter(x => x && typeof x.text === 'string' && nz(x.text))
+    .slice(0, 6).map(x => ({ kind: x.kind === 'practice' ? 'practice' : 'general', text: nz(x.text).slice(0, 600) }));
   (Array.isArray(j.sources) ? j.sources : []).slice(0, 40).forEach(k => { const key = nz(k); if (H.byKey[key] && H.byKey[key].approved) srcKeys.add(key); else if (key) unverified.push(key + (H.byKey[key] ? ' (not approved)' : ' (not in this harness)')); });
   for (const label of citedLabels(answer)) {
     const key = H.labelToKey.get(label.toLowerCase());
@@ -105,12 +112,12 @@ async function ask(ws, who, b, opts) {
   }
   const sources = [...srcKeys].map(key => ({ key, label: H.byKey[key].label }));
   const answered = j.answered !== false, inferred = /\(inferred from/i.test(answer);
-  const basis = !answered ? 'not_in_harness' : inferred ? 'harness_and_inference' : sources.length ? 'harness' : 'no_source';
-  const run = runRules({ answer, items: H.items, offerings, approvedText: H.approvedText });
+  const basis = !answered ? 'not_in_harness' : outside.length ? (sources.length ? 'harness_and_outside' : 'outside_only') : inferred ? 'harness_and_inference' : sources.length ? 'harness' : 'no_source';
+  const run = runRules({ answer: [answer].concat(outside.map(x => x.text)).join('\n'), items: H.items, offerings, approvedText: H.approvedText });
   const ids = new Map(judge.map(r => [r.id, r.text]));
   const judged = (Array.isArray(j.judged) ? j.judged : []).filter(x => x && ids.has(x.id) && ['met', 'unsure', 'not_met'].includes(x.status))
     .slice(0, 12).map(x => ({ id: x.id, rule: ids.get(x.id), status: x.status, note: nz(x.note).slice(0, 200) }));
   const p = j.proposal && typeof j.proposal === 'object' && typeof j.proposal.key === 'string' ? { key: j.proposal.key, value: j.proposal.value, reason: nz(j.proposal.reason).slice(0, 300) } : null;
-  return { status: 200, body: { answer, proposal: p, meta: Object.assign(base, { answered, basis, sources, unverified, rules: { rows: run.rows, judged, summary: run.summary } }) } };
+  return { status: 200, body: { answer, proposal: p, meta: Object.assign(base, { answered, basis, sources, unverified, outside, rules: { rows: run.rows, judged, summary: run.summary } }) } };
 }
 module.exports = { ask, buildHarness, cleanCatalog, citedLabels, PROMPT_VERSION };

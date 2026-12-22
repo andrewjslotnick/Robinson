@@ -2322,7 +2322,7 @@ function askSend(text){var A=S.ask;text=String(text||'').trim();if(!text||A.busy
   '- Propose only what the person asked for.',
   'Return JSON only, in this shape: {"answer":"...","proposal":null} or {"answer":"...","proposal":{"key":"...","value":...,"reason":"one line"}}.',
   '','HARNESS','',askCtx(),'',hist?'CONVERSATION SO FAR\n'+hist+'\n':'','PERSON: '+text].join('\n');
- (window.robinsonAsk?window.robinsonAsk(S.cid,text,A.msgs.slice(-9,-1),CAT):S.sample(prompt,{modelTier:'default'})).then(function(res){var raw=String(res&&res.text||''),js=parseJson(raw),m={role:'a',text:''};
+ (window.robinsonAsk?window.robinsonAsk(S.cid,text,A.msgs.slice(-9,-1),CAT,A.mode):S.sample(prompt,{modelTier:'default'})).then(function(res){var raw=String(res&&res.text||''),js=parseJson(raw),m={role:'a',text:''};
   if(js&&typeof js.answer==='string'){m.text=askClean(js.answer);m.meta=js.meta||null;var p=js.proposal;
    if(p&&BYKEY[p.key]){var inp=BYKEY[p.key],nv=norm(p.value,inp),e=S.entries[p.key];
     if(!valid(nv,inp))m.text+='\n\nI could not turn that into a valid entry, so nothing is queued.';
@@ -2337,6 +2337,9 @@ function askApply(m){var p=m.prop;if(!p||p.state!=='new')return;var e0=S.entries
 function askMeta(x){var kids=[],r=x.rules||{rows:[],judged:[]},rows=r.rows||[],bad=rows.filter(function(q){return q.status==='fail';}),ok=rows.filter(function(q){return q.status==='pass';}),notes=rows.filter(function(q){return q.status==='note';});
  if(x.unparsed){kids.push(h('div',{class:'note'},'The answer did not come back in the expected format, so its sources and rules could not be checked.'));return h('div',{class:'ckbox'},kids);}
  kids.push(h('div',{class:'note'},x.sources&&x.sources.length?'Answered from: '+x.sources.map(function(s){return s.label;}).join('; ')+'.':(x.basis==='not_in_harness'?'The approved harness does not cover this.':'No approved entry was cited.')));
+ if(x.outside&&x.outside.length){kids.push(h('div',{class:'note',style:'font-weight:700'},'Outside thinking, not from your harness (general knowledge, no web search, nothing here is current):'));
+  x.outside.forEach(function(o){kids.push(h('div',{class:'note'},'- '+(o.kind==='practice'?'Common practice: ':'')+o.text));});}
+ if(x.basis==='outside_only')kids.push(h('div',{class:'note'},'No approved entry backs this answer. It is outside thinking only.'));
  if(x.basis==='harness_and_inference')kids.push(h('div',{class:'note'},'Part of this answer is inferred from entries, not written in them.'));
  if(x.unverified&&x.unverified.length)kids.push(h('div',{class:'note',style:'color:var(--primary)'},'Cited but not in your approved entries: '+x.unverified.join('; ')+'.'));
  if(x.harness&&x.harness.partial)kids.push(h('div',{class:'note'},'Partial harness: '+x.harness.omitted+' approved input(s) were left out because of size.'));
@@ -2362,7 +2365,7 @@ function askPanel(){var A=S.ask;if(!A.open)return null;
   h('div',{class:'askf'},
    h('textarea',{class:'fld','data-f':'ask.draft',rows:2,placeholder:'Ask a question or request a change','aria-label':'Message to Robinson',value:A.draft,oninput:function(ev){A.draft=ev.target.value;},onkeydown:function(ev){if(ev.key==='Enter'&&!ev.shiftKey){ev.preventDefault();A.draft=ev.target.value;askSend(A.draft);}}}),
    h('div',{class:'row'},pillBtn('Send',{pri:true,dis:A.busy,on:function(){askSend(A.draft);}})),
-   h('div',{class:'asks'},h('span',null,'Answers from'),pillBtn('Harness only',{pri:true,on:function(){}}),pillBtn('Harness and outside',{dis:true}))));}
+   h('div',{class:'asks'},h('span',null,'Answers from'),pillBtn('Harness only',{pri:S.ask.mode!=='outside',on:function(){S.ask.mode='harness';render();}}),pillBtn('Harness and outside',{pri:S.ask.mode==='outside',on:function(){S.ask.mode='outside';render();}}))));}
 function topbar(){
  var c=client();
  return h('div',{class:'top'},
