@@ -1,5 +1,7 @@
 # Robinson: start a fresh build in Claude Code
 
+> Status: the build described below is under way in `app/` and live at https://robinson-sigma.vercel.app. Current state, setup, deploy steps and known gaps are in `app/README.md`; design notes are in `app/REBUILD_PLAN.md`. The rest of this file is the original handoff and is kept as written.
+
 ## Decision
 Build Robinson as a new project in Claude Code, seeded with the Grain House data. Use the v4 page as the specification and port its logic modules. Do not try to run v4 itself. It is one 446 KB file written for Claude's artifact environment (its storage, AI calls and file uploads exist only there).
 
