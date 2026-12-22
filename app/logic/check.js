@@ -129,7 +129,9 @@
         if (ctx.variantOf && (s.tag === ctx.variantOf || s.rec.variantOf === ctx.variantOf)) return;
         if (Math.abs(s.fw.length - fw.length) > Math.max(3, fw.length * 0.4)) return;
         var sim = seqSim(fw, s.fw), dn = nums(fw), sn = nums(s.fw), sameNums = dn.join('|') === sn.join('|');
-        if (sim >= ASK && sameNums) cands.push({ kind: 'same', level: sim >= STRONG ? 'strong' : 'ask', d: d, s: s, sim: sim, typos: typosAgainst(d.w, s.w) });
+        // A stretch made only of bookkeeping lines (Period, Named source, Link, Date checked) that matches a stored one word for word is not a copy of the claim:
+        // two figures from one report share them. The same line with a different number still reaches the next branch.
+        if (sim >= ASK && sameNums) { if (!sentences(d.text).every(function (x) { return /^(?:period|named source|link|date checked)\s*:/i.test(x.text); })) cands.push({ kind: 'same', level: sim >= STRONG ? 'strong' : 'ask', d: d, s: s, sim: sim, typos: typosAgainst(d.w, s.w) }); }
         else if (dn.length && sn.length && !sameNums && seqSim(mfw, mask(s.fw)) >= NUM_ASK) cands.push({ kind: 'number', level: 'ask', d: d, s: s, sim: seqSim(mfw, mask(s.fw)), typos: typos, mine: dn, theirs: sn });
       });
     });
