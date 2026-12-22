@@ -74,5 +74,15 @@
     return req('/api/clients/' + encodeURIComponent(cid) + '/ask', 'POST', { question: question, history: hist || [], catalog: catalog, mode: mode === 'outside' ? 'outside' : 'harness' }).then(function (r) {
       if (r.s !== 200) throw new Error((r.j && r.j.error) || ('ask failed ' + r.s));
       return { text: JSON.stringify(r.j) }; }); };
-  window.claude = { use: function (n) { return Promise.resolve(n === 'db' ? db : null); } }; // sample, assets, downloads and the model arrive with later stages
+  // Downloads: the prototype's Export screen saves files through this. The browser saves the blob; nothing is sent anywhere.
+  var downloads = { save: function (o) { return new Promise(function (res, rej) { try {
+    var u = URL.createObjectURL(o.data), a = document.createElement('a'); a.href = u; a.download = o.filename; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(u); }, 4000); res(); } catch (e) { rej(e); } }); } };
+  // The brand context pack: one file of every approved entry for AI tools, built by the server and stamped with when it was made.
+  window.robinsonPack = function (cid) { return fetch('/api/clients/' + encodeURIComponent(cid) + '/export/context-pack').then(function (r) {
+    if (r.status === 401) { location.replace('/signin?next=' + encodeURIComponent(location.pathname + location.hash)); throw new Error('signed out'); }
+    if (!r.ok) throw new Error('The context pack could not be made (' + r.status + ').');
+    var name = ((r.headers.get('content-disposition') || '').match(/filename="([^"]+)"/) || [])[1] || 'context-pack.json';
+    return r.blob().then(function (b) { return { name: name, blob: b }; }); }); };
+  window.claude = { use: function (n) { return Promise.resolve(n === 'db' ? db : n === 'downloads' ? downloads : null); } }; // sample and assets arrive with later stages
 })();

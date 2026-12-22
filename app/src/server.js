@@ -6,7 +6,7 @@ const integrity = require('./integrity');
 const { anthropic } = require('./llm');
 const auth = require('./auth');
 const flows = require('./flows');
-const store = require('./store'), ask = require('./ask'), pieces = require('./pieces')
+const store = require('./store'), ask = require('./ask'), pieces = require('./pieces'), briefs = require('./briefs'), exportsMod = require('./exports')
 const clients = require('./clients');
 const bootstrap = require('./bootstrap');
 // Mailer: Resend when RESEND_API_KEY is set (sender in ROBINSON_MAIL_FROM), console when ROBINSON_MAILER=console, otherwise nothing is sent.
@@ -23,7 +23,8 @@ const PUBLIC = path.join(__dirname, '../public');
 const safeNext = n => (typeof n === 'string' && /^\/[A-Za-z0-9_\-./#]*$/.test(n) && !n.startsWith('//')) ? n : null; // sign-in may return only to a path on this site
 const MIME = { '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.html': 'text/html; charset=utf-8' };
 
-function send(res, code, body, type = 'application/json') { res.writeHead(code, { 'content-type': type }); res.end(type === 'application/json' ? JSON.stringify(body) : body); }
+function send(res, code, body, type = 'application/json', headers) { res.writeHead(code, Object.assign({ 'content-type': type }, headers)); res.end(type === 'application/json' ? JSON.stringify(body) : body); }
+const reply = (res, r) => r.html ? send(res, r.status, r.html, 'text/html; charset=utf-8') : send(res, r.status, r.body, 'application/json', r.download ? { 'content-disposition': 'attachment; filename="' + r.download + '"' } : undefined);
 async function body(req) { let s = ''; for await (const c of req) s += c; return s ? JSON.parse(s) : {}; }
 
 const handler = async (req, res) => {
@@ -66,6 +67,8 @@ const handler = async (req, res) => {
         return send(res, r.status, r.body);
       }
       if (req.method === 'POST' && p[3] === 'ask' && !p[4]) { const r = await ask.ask(ws, await auth.userFor(auth.cookie(req)), await body(req), { llm: server.llm || anthropic() }); return send(res, r.status, r.body); }
+      if (req.method === 'GET' && p[3] === 'export' && p[4] === 'context-pack') return reply(res, await exportsMod.contextPack(ws, await auth.userFor(auth.cookie(req))));
+      if (p[3] === 'briefs') { const m = req.method; return reply(res, await briefs.handle(ws, await auth.userFor(auth.cookie(req)), m, p.slice(4), m === 'POST' || m === 'PUT' ? await body(req) : {}, u.searchParams, baseUrl())); }
       if (p[3] === 'pieces') { const m = req.method; const r = await pieces.handle(ws, await auth.userFor(auth.cookie(req)), m, p.slice(4), m === 'POST' || m === 'PUT' ? await body(req) : {}); return send(res, r.status, r.body); }
       if (req.method === 'GET' && p[3] === 'offerings') return send(res, 200, await ws.rows('offerings'));
       if (req.method === 'GET' && p[3] === 'log') return send(res, 200, await ws.all('log'));
@@ -85,7 +88,7 @@ const handler = async (req, res) => {
       }
     }
     if (req.method === 'GET') {
-      const f = path.join(PUBLIC, u.pathname === '/v4' ? 'v4.html' : u.pathname === '/proto' ? 'proto.html' : u.pathname === '/signin' ? 'signin.html' : (p.join('/') || 'index.html'));
+      const f = path.join(PUBLIC, u.pathname === '/v4' ? 'v4.html' : u.pathname === '/proto' ? 'proto.html' : u.pathname === '/briefs' ? 'briefs.html' : u.pathname === '/signin' ? 'signin.html' : (p.join('/') || 'index.html'));
       if (f.startsWith(PUBLIC + path.sep) && fs.existsSync(f) && fs.statSync(f).isFile()) return send(res, 200, fs.readFileSync(f), MIME[path.extname(f)] || 'text/html; charset=utf-8');
     }
     send(res, 404, { error: 'not found' });

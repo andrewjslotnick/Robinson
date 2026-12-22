@@ -27,7 +27,7 @@ Not in Stage 1: review dates and freshness (Stage 2), entries with keys outside 
 Decision: stop hand-building the v4 screens and host the prototype itself (`ui_reference/robinson_v4_index.html`).
 
 - `/proto` serves `public/proto.html`, which `scripts/sync_proto.js` builds from the prototype file plus one script tag. Run it after the prototype changes; a test fails if the committed copy drifts.
-- `public/proto-db.js` replaces the artifact's `window.claude.use('db')` with the authenticated per-client API (`/api/store/clients`, `/api/clients/:id/store/:col[/:rid]`). Other capabilities (`sample`, `assets`, `downloads`) return null, so Ask Robinson, source extraction, uploads and Export stay inactive until their server routes exist.
+- `public/proto-db.js` replaces the artifact's `window.claude.use('db')` with the authenticated per-client API (`/api/store/clients`, `/api/clients/:id/store/:col[/:rid]`). `downloads` saves a file in the browser (the Export screen); `sample` and `assets` still return null, so source extraction and uploads stay inactive until their server routes exist. `window.robinsonPack` fetches the context pack.
 - Writes to `records` run the integrity check in `src/store.js`: a new pending wording, a pending change on an approved record, or an approved-to-retired move. Flagged or unchecked results return 409 and the page shows a dialog; the save goes ahead only with a typed reason (3+ characters), which is logged. Approving never calls the model.
 - Signed-out visits to `/proto` go to `/signin?next=...`; the magic link returns to `next` (same-site paths only).
 - Known limits: the Grain House seed differs from the prototype's own data (Product Marketing Category and Who it was built for show Not started there); record ids written by the old `/v4` flow use `#tag` while the prototype writes bare tags. Client creation is routed (admin only, see Roles). Uploads, source extraction, Export and the Social Media AI are not live.
@@ -45,6 +45,7 @@ Decision: stop hand-building the v4 screens and host the prototype itself (`ui_r
 `public/proto.html` is the prototype file plus one script tag plus these patches; `sync_proto.js` stops if one no longer matches exactly once, and `test/proto.test.js` checks nothing else differs. The prototype source is untouched. The records-module patches are mirrored in `logic/records.js`.
 - A stale empty holder (left when Edit empties a pending entry) no longer hides items saved after it, and a repeat Edit reuses it.
 - A failed save reports failure to `propose`, which puts the typed draft back and does not log a proposal that never happened.
+- Export: a Context pack for AI tools button beside Download all, and a note saying what it is. Sidebar: a Briefs item that opens `/briefs?c=<client>`.
 - `proto-db.js` sends the record writes of one save as one `PUT records/_batch`: every record is checked, and none is written unless all pass.
 Prototype owner: the same edits belong in the prototype's records module (`entryFor`, `reconcileEntry`) and in `save` and `propose`.
 
@@ -67,7 +68,8 @@ Start in Ask Robinson, then move into the module: (1) Ask in Harness and outside
 
 Build state: step 1 of the build is the server side (`src/pieces.js`, 11 tests in `test/pieces.test.js`, the approval-gate test checked by removing the gate), committed, not deployed. Next: the Save as draft button on an Ask Robinson answer, then the pieces list and review screen as prototype patches, then export in the UI.
 
-## The Brief (design, Dec 22; nothing built yet)
+## The Brief (designed Dec 22, built Dec 22; see README > Briefs and exports)
+Build state: the brief record and its API, the shared document, the per-asset agent spec, the brand context pack, the Briefs screen (`/briefs`) and the working Export screen in `/proto` are built, have 6 server tests and were driven through in a local browser (create, cite, send for review, request changes, approve, both exports, no internal text in the shared document). Not yet reviewed by the user. The design below is what was agreed; where the build differs it is noted in the README.
 Why: the value of Robinson is the governed structure that comes out of the harness, so the first output must not be a module's side effect. The brief is the vehicle between the harness and the production modules.
 Agreed with the user:
 - A brief is where human judgment and governance happen: people decide and set the rules, AI manages the backend (conflicts, drift, governance checks) and may propose, flag and check but not change a decision. It binds production to strategy, meaning the brief names which strategic entries it uses, by reference.

@@ -1,0 +1,169 @@
+/* Briefs screen. All text is set with textContent. The server holds the rules (what may be cited, the gates, what each export leaves out);
+   this page only shows them and sends changes. */
+(function () {
+  'use strict';
+  var TYPES = { brand_awareness: 'Brand awareness', demand_generation: 'Demand generation', product_launch: 'Product launch' };
+  var VIS = { public: 'Public', customer: 'Customer-facing', internal: 'Internal only' };
+  var KINDS = { social_post: ['Social posts', 'Posts under 200 words, each ends with the call to action'], slide_deck: ['Slide deck', 'Up to 12 slides'], battlecard: ['Battlecard', '1 page, front and back'],
+    rep_training_note: ['Rep training note', '1 page, for the sales team only'], one_pager: ['One pager', '1 page'], video: ['Video', 'Up to 3 minutes, ends with the call to action'],
+    landing_page: ['Landing page', '1 page with one call to action'], email: ['Email', 'Under 150 words, one call to action'], other: ['Other', ''] };
+  var STATE = { draft: 'Draft', in_review: 'In review', approved: 'Approved', out_of_date: 'Out of date' };
+  var app = document.getElementById('app'), q = new URLSearchParams(location.search);
+  var S = { cid: q.get('c') || '', clients: [], name: '', approved: [], briefs: [], cur: null, f: null, dirty: false, tab: 'brief', asset: '', spec: null, menu: false, msg: '', busy: false };
+
+  function h(tag, attrs) { var e = document.createElement(tag), kids = Array.prototype.slice.call(arguments, 2);
+    Object.keys(attrs || {}).forEach(function (k) { var v = attrs[k]; if (v == null || v === false) return; if (k === 'class') e.className = v; else if (k.slice(0, 2) === 'on') e[k] = v; else if (k === 'value') e.value = v; else e.setAttribute(k, v === true ? '' : v); });
+    (function add(list) { list.forEach(function (c) { if (c == null || c === false) return; if (Array.isArray(c)) add(c); else e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); }); })(kids); return e; }
+  function api(method, path, body) { return fetch('/api/clients/' + encodeURIComponent(S.cid) + path, { method: method, headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined })
+    .then(function (r) { if (r.status === 401) { location.replace('/signin?next=' + encodeURIComponent(location.pathname + location.search + location.hash)); throw new Error('signed out'); }
+      return r.text().then(function (t) { var j = null; try { j = JSON.parse(t); } catch (e) {} return { s: r.status, j: j, t: t, r: r }; }); }); }
+  var say = function (m) { S.msg = m; render(); };
+  var blank = function () { return { title: '', type: 'product_launch', objective: '', keyMessages: [], proof: [], cta: { action: '', pointsTo: null }, doNot: '', audience: { who: [], event: '' }, anchor: null, assets: [], linked: [], internalInputs: [] }; };
+  var copyOf = function (b) { var f = JSON.parse(JSON.stringify(b)); ['id', 'status', 'storedStatus', 'changed', 'cited', 'version', 'history', 'review', 'builtOn', 'createdAt', 'createdBy', 'updatedAt', 'approvedAt', 'approvedBy'].forEach(function (k) { delete f[k]; }); return f; };
+  var entry = function (t) { return S.approved.filter(function (e) { return e.tag === t; })[0] || (S.cur && S.cur.cited && S.cur.cited[t] && Object.assign({ tag: t }, S.cur.cited[t])) || { tag: t, name: t, wording: '' }; };
+  var edit = function (fn) { fn(); S.dirty = true; };
+
+  // ---- load
+  function boot() {
+    fetch('/api/me').then(function (r) { if (r.status === 401) { location.replace('/signin?next=' + encodeURIComponent(location.pathname + location.search + location.hash)); throw new Error('signed out'); } return r.json(); }).then(function (me) {
+      S.clients = me.clients || []; if (!S.cid || S.clients.indexOf(S.cid) < 0) S.cid = S.clients[0] || '';
+      if (!S.cid) { app.textContent = 'No client yet.'; return; }
+      return loadClient().then(route); }).catch(function (e) { if (e.message !== 'signed out') app.textContent = 'Could not load: ' + e.message; });
+  }
+  function loadClient() {
+    return Promise.all([api('GET', '/records'), api('GET', '/briefs'), fetch('/api/store/clients').then(function (r) { return r.json(); })]).then(function (x) {
+      S.approved = (x[0].j || []).filter(function (r) { return r.status === 'approved' && (r.name || r.wording); }).map(function (r) { return { tag: r.tag, name: String(r.name || '').trim(), wording: String(r.wording || '').replace(/^Wording: /, '').trim(), input: r.legacy && r.legacy.key || '' }; });
+      S.briefs = x[1].j || []; var c = (x[2] || []).filter(function (c) { return c.id === S.cid; })[0]; S.name = c && c.data && c.data.name || S.cid; });
+  }
+  function route() {
+    var id = decodeURIComponent((location.hash || '').slice(1)); S.menu = false; S.msg = ''; S.tab = 'brief'; S.spec = null;
+    if (!id) { S.cur = null; S.f = null; S.dirty = false; return render(); }
+    if (id === 'new') { S.cur = null; S.f = blank(); S.dirty = false; return render(); }
+    api('GET', '/briefs/' + encodeURIComponent(id)).then(function (r) { if (r.s !== 200) { S.msg = (r.j && r.j.error) || 'No such brief.'; S.cur = null; S.f = null; return render(); }
+      S.cur = r.j; S.f = copyOf(r.j); S.dirty = false; S.asset = (r.j.assets[0] || {}).id || ''; render(); });
+  }
+  window.addEventListener('hashchange', route);
+
+  // ---- pickers
+  function dlg(title, body, foot) { var w = h('div', { class: 'scrim', role: 'dialog', 'aria-modal': 'true', onclick: function (e) { if (e.target === w) w.remove(); } }, h('div', { class: 'dlg' }, h('h2', null, title), body, foot)); document.body.appendChild(w); return w; }
+  function pickEntries(current, done) {
+    var sel = new Set(current), list = h('div', { class: 'pick' }), f = h('input', { class: 'fld', placeholder: 'Search approved entries', 'aria-label': 'Search approved entries' }), w;
+    function draw() { var t = f.value.toLowerCase(); list.textContent = '';
+      S.approved.filter(function (e) { return !t || (e.name + ' ' + e.wording + ' ' + e.tag + ' ' + e.input).toLowerCase().indexOf(t) > -1; }).slice(0, 80).forEach(function (e) {
+        var c = h('input', { type: 'checkbox', onchange: function () { if (c.checked) sel.add(e.tag); else sel.delete(e.tag); } }); c.checked = sel.has(e.tag);
+        list.appendChild(h('label', null, c, h('span', null, h('b', null, e.name || e.wording), h('span', { class: 'chip' }, e.tag), h('div', { class: 'cap' }, (e.name ? e.wording : '').slice(0, 160) || e.input)))); });
+      if (!list.children.length) list.appendChild(h('p', { class: 'cap' }, 'No approved entry matches.')); }
+    f.oninput = draw; draw();
+    w = dlg('Cite approved entries', h('div', null, h('p', { class: 'cap' }, 'Only approved entries can be cited. Pending, rejected and retired entries are not listed.'), f, list),
+      h('div', { class: 'row' }, h('button', { class: 'pill pri', type: 'button', onclick: function () { w.remove(); done(Array.from(sel)); } }, 'Use these'), h('button', { class: 'pill', type: 'button', onclick: function () { w.remove(); } }, 'Cancel'))); f.focus();
+  }
+  function ask(title, label, ok, done) { var t = h('textarea', { class: 'fld', 'aria-label': label, placeholder: label }), w = dlg(title, t, h('div', { class: 'row', style: 'margin-top:12px' },
+    h('button', { class: 'pill pri', type: 'button', onclick: function () { if (t.value.trim().length < 3) { t.focus(); return; } w.remove(); done(t.value.trim()); } }, ok), h('button', { class: 'pill', type: 'button', onclick: function () { w.remove(); } }, 'Cancel'))); t.focus(); }
+
+  // ---- actions
+  var slug = function (t) { return String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'asset'; };
+  function tidyIds(f) { // new assets get a readable id from their title; every reference follows it
+    var used = new Set(f.assets.filter(function (a) { return !/^a\d+$/.test(a.id); }).map(function (a) { return a.id; })), map = {};
+    f.assets.forEach(function (a) { if (!/^a\d+$/.test(a.id)) return; var n = slug(a.title), id = n, i = 2; while (used.has(id)) id = n + '-' + i++; used.add(id); map[a.id] = id; a.id = id; });
+    f.internalInputs.forEach(function (x) { x.approvedFor = (x.approvedFor || []).map(function (y) { return map[y] || y; }); });
+    if (f.cta.pointsTo && f.cta.pointsTo.kind === 'asset' && map[f.cta.pointsTo.value]) f.cta.pointsTo.value = map[f.cta.pointsTo.value]; }
+  function save() { var f = S.f; tidyIds(f); return (S.cur ? api('PUT', '/briefs/' + encodeURIComponent(S.cur.id), f) : api('POST', '/briefs', f)).then(function (r) {
+    if (r.s !== 200) { say((r.j && r.j.error) || 'Not saved.'); return null; }
+    S.cur = r.j; S.f = copyOf(r.j); S.dirty = false; S.msg = 'Saved.'; if (location.hash !== '#' + r.j.id) { history.replaceState(null, '', location.pathname + location.search + '#' + r.j.id); } S.spec = null;
+    return loadClient().then(function () { render(); return r.j; }); }); }
+  function act(path, body, ok) { return api('POST', '/briefs/' + encodeURIComponent(S.cur.id) + path, body).then(function (r) {
+    if (r.s !== 200) { say((r.j && r.j.error) || 'Not done.'); return; } S.cur = r.j; S.f = copyOf(r.j); S.dirty = false; S.msg = ok; S.spec = null; loadClient().then(render); }); }
+  var withSave = function (fn) { return function () { if (S.busy) return; S.busy = true; (S.dirty || !S.cur ? save() : Promise.resolve(S.cur)).then(function (b) { S.busy = false; if (b) fn(); }).catch(function () { S.busy = false; }); }; };
+  function download(name, blob) { var u = URL.createObjectURL(blob), a = h('a', { href: u, download: name }); document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 4000); }
+  function exportSpec() { if (!S.asset) { say('Add an asset first.'); return; } api('GET', '/briefs/' + encodeURIComponent(S.cur.id) + '/export/spec?download=1&asset=' + encodeURIComponent(S.asset)).then(function (r) {
+    if (r.s !== 200) { say((r.j && r.j.error) || 'Not exported.'); return; } var n = ((r.r.headers.get('content-disposition') || '').match(/filename="([^"]+)"/) || [])[1] || 'spec.json'; download(n, new Blob([r.t], { type: 'application/json' })); say('Saved ' + n + '.'); }); }
+  function loadSpec() { if (!S.cur || !S.asset) { S.spec = null; return; } var id = S.cur.id, a = S.asset;
+    api('GET', '/briefs/' + encodeURIComponent(id) + '/export/spec?asset=' + encodeURIComponent(a)).then(function (r) { if (S.cur && S.cur.id === id && S.asset === a) { S.spec = r.s === 200 ? JSON.stringify(r.j, null, 2) : ((r.j && r.j.error) || 'No spec.'); render(); } }); }
+
+  // ---- parts
+  var fld = function (v, on, ph, extra) { return h('input', Object.assign({ class: 'fld', value: v || '', placeholder: ph || '', 'aria-label': ph || '', oninput: function (e) { edit(function () { on(e.target.value); }); } }, extra)); };
+  var area = function (v, on, ph) { return h('textarea', { class: 'fld', value: v || '', placeholder: ph || '', 'aria-label': ph || '', oninput: function (e) { edit(function () { on(e.target.value); }); } }); };
+  function entryList(tags, setTags, label) {
+    return h('div', { class: 'sec' }, h('p', { class: 'lab' }, label), tags.map(function (t) { var e = entry(t);
+      return h('div', { class: 'ent' }, h('div', null, h('b', null, e.name || e.wording), h('span', { class: 'chip' }, t), e.name && e.wording ? h('div', { class: 'm' }, e.wording.slice(0, 200)) : null),
+        h('button', { class: 'x', type: 'button', 'aria-label': 'Remove ' + t, onclick: function () { edit(function () { setTags(tags.filter(function (x) { return x !== t; })); }); render(); } }, '×')); }),
+      h('button', { class: 'pill sm', type: 'button', onclick: function () { pickEntries(tags, function (n) { edit(function () { setTags(n); }); render(); }); } }, tags.length ? 'Change entries' : 'Cite approved entries')); }
+  function sel(opts, v, on, label) { var s = h('select', { class: 'fld', 'aria-label': label, onchange: function (e) { edit(function () { on(e.target.value); }); render(); } }, Object.keys(opts).map(function (k) { return h('option', { value: k }, Array.isArray(opts[k]) ? opts[k][0] : opts[k]); })); s.value = v; return s; }
+
+  function strategy(f) {
+    var pt = f.cta.pointsTo || { kind: 'link', value: '' };
+    var target = pt.kind === 'asset' ? sel(f.assets.reduce(function (o, a) { o[a.id] = a.title; return o; }, { '': 'Choose an asset' }), pt.value, function (v) { f.cta.pointsTo = v ? { kind: 'asset', value: v } : null; }, 'Asset')
+      : pt.kind === 'entry' ? sel(S.approved.slice(0, 300).reduce(function (o, e) { o[e.tag] = (e.name || e.wording).slice(0, 70) + ' ' + e.tag; return o; }, { '': 'Choose an approved entry' }), pt.value, function (v) { f.cta.pointsTo = v ? { kind: 'entry', value: v } : null; }, 'Approved entry')
+      : fld(pt.value, function (v) { f.cta.pointsTo = v ? { kind: 'link', value: v } : null; }, 'https://');
+    return h('div', { class: 'card' }, h('h2', null, 'Strategy'),
+      h('div', { class: 'sec' }, h('p', { class: 'lab' }, 'Business objective'), h('div', { class: 'row', style: 'margin-bottom:8px' }, sel(TYPES, f.type, function (v) { f.type = v; }, 'Objective type')),
+        area(f.objective, function (v) { f.objective = v; }, 'What this should achieve for the business')),
+      entryList(f.keyMessages, function (t) { f.keyMessages = t; }, 'Key messages'), entryList(f.proof, function (t) { f.proof = t; }, 'Proof'),
+      h('div', { class: 'sec' }, h('p', { class: 'lab' }, 'Call to action'), fld(f.cta.action, function (v) { f.cta.action = v; }, 'The action, in the words you want used'),
+        h('div', { class: 'row', style: 'margin-top:8px' }, sel({ link: 'Points to a link', entry: 'Points to an approved entry', asset: 'Points to an asset' }, pt.kind, function (v) { f.cta.pointsTo = { kind: v, value: '' }; }, 'Points to'), target)),
+      h('div', { class: 'sec' }, h('p', { class: 'lab' }, 'Do not say · optional'), area(f.doNot, function (v) { f.doNot = v; }, 'Anything this brief must avoid, beyond the client wording rules')));
+  }
+  function audience(f) { return h('div', { class: 'card' }, h('h2', null, 'Audience'), entryList(f.audience.who, function (t) { f.audience.who = t; }, 'Who it is for'),
+    h('div', { class: 'sec' }, h('p', { class: 'lab' }, 'Compelling event · optional'), fld(f.audience.event, function (v) { f.audience.event = v; }, 'A date or moment that makes this timely'))); }
+  function execution(f) {
+    var rows = f.assets.map(function (a, i) { return h('div', { class: 'as' }, sel(KINDS, a.kind, function (v) { var was = KINDS[a.kind][1]; a.kind = v; if (!a.done || a.done === was) a.done = KINDS[v][1]; }, 'Asset type'),
+      fld(a.title, function (v) { a.title = v; }, 'Title'), sel(VIS, a.visibility, function (v) { a.visibility = v; }, 'Who sees it'), fld(a.done, function (v) { a.done = v; }, 'Done when'),
+      h('button', { class: 'x', type: 'button', 'aria-label': 'Remove asset', onclick: function () { edit(function () { var id = a.id; f.assets.splice(i, 1); f.internalInputs.forEach(function (x) { x.approvedFor = (x.approvedFor || []).filter(function (y) { return y !== id; }); }); }); render(); } }, '×')); });
+    return h('div', { class: 'card' }, h('h2', null, 'Execution'),
+      h('div', { class: 'sec' }, h('p', { class: 'lab' }, 'Anchor asset · optional'), h('div', { class: 'row' }, fld(f.anchor && f.anchor.title, function (v) { f.anchor = v ? { title: v, kind: f.anchor && f.anchor.kind || '' } : null; }, 'The flagship piece the others point to, such as a webinar or a demo'),
+        fld(f.anchor && f.anchor.kind, function (v) { if (f.anchor) f.anchor.kind = v; }, 'Kind, for example video'))),
+      h('div', { class: 'sec' }, h('p', { class: 'lab' }, 'Assets to make'), rows, h('button', { class: 'pill sm', type: 'button', onclick: function () { edit(function () { f.assets.push({ id: 'a' + (Date.now() % 1e6) + f.assets.length, kind: 'social_post', title: '', visibility: 'public', done: KINDS.social_post[1] }); }); render(); } }, 'Add an asset'),
+        h('p', { class: 'cap' }, 'Done conditions start from the asset type and can be edited. ' + S.name + '\'s wording rules and results disclaimer apply to every asset.')),
+      h('div', { class: 'sec' }, h('p', { class: 'lab' }, 'Linked material · optional'), f.linked.map(function (l, i) { return h('div', { class: 'row', style: 'margin-bottom:8px' }, fld(l.title, function (v) { l.title = v; }, 'Existing material'), fld(l.note, function (v) { l.note = v; }, 'What it is for'),
+        h('button', { class: 'x', type: 'button', 'aria-label': 'Remove', onclick: function () { edit(function () { f.linked.splice(i, 1); }); render(); } }, '×')); }),
+        h('button', { class: 'pill sm', type: 'button', onclick: function () { edit(function () { f.linked.push({ title: '', note: '' }); }); render(); } }, 'Add linked material'))); }
+  function internal(f) {
+    var ids = f.assets.filter(function (a) { return a.title; });
+    return h('div', { class: 'card int' }, h('h2', null, '🔒 Internal inputs ', h('span', { style: 'font:400 15px/22px system-ui;color:var(--sub)' }, '· optional')),
+      h('p', { class: 'lab', style: 'color:var(--ink)' }, 'Internal only · Not for customers or public use'),
+      f.internalInputs.map(function (x, i) { var notFor = ids.filter(function (a) { return (x.approvedFor || []).indexOf(a.id) < 0; }).map(function (a) { return a.title; }).concat(['Anything shared outside the company']);
+        return h('div', { class: 'sec' }, area(x.text, function (v) { x.text = v; }, 'What only your own people should know: where you win, where they win, what not to volunteer'),
+          h('div', { class: 'row', style: 'margin-top:8px;align-items:flex-start;gap:24px' }, h('div', null, h('p', { class: 'lab' }, 'Approved for'), ids.length ? ids.map(function (a) { var c = h('input', { type: 'checkbox', onchange: function () { edit(function () { var s = new Set(x.approvedFor || []); if (c.checked) s.add(a.id); else s.delete(a.id); x.approvedFor = Array.from(s); }); render(); } }); c.checked = (x.approvedFor || []).indexOf(a.id) > -1; return h('label', { style: 'display:block' }, c, ' ', a.title); }) : h('p', { class: 'cap' }, 'Save the assets first.')),
+            h('div', null, h('p', { class: 'lab' }, 'Not approved for'), notFor.map(function (t) { return h('div', null, t); }))),
+          h('button', { class: 'pill sm', type: 'button', style: 'margin-top:8px', onclick: function () { edit(function () { f.internalInputs.splice(i, 1); }); render(); } }, 'Remove this input')); }),
+      h('button', { class: 'pill sm', type: 'button', onclick: function () { edit(function () { f.internalInputs.push({ text: '', approvedFor: [] }); }); render(); } }, 'Add an internal input'),
+      h('p', { class: 'cap' }, 'Written by the author and approved with the brief, for the assets above only. Not on the shared document, and not in the spec for any other asset. Everyone signed in to this client can see it here.')); }
+  function agents() {
+    if (!S.cur) return h('div', { class: 'card' }, h('p', { class: 'cap' }, 'Save the brief to see its spec for agents.'));
+    var as = S.cur.assets; if (!S.spec && S.asset) loadSpec();
+    return h('div', { class: 'card' }, h('div', { class: 'bar' }, h('h2', null, 'Spec for agents'), h('button', { class: 'pill', type: 'button', disabled: !S.spec, onclick: function () { navigator.clipboard && navigator.clipboard.writeText(S.spec).then(function () { say('Spec copied.'); }); } }, 'Copy spec')),
+      as.length ? h('div', { class: 'chips' }, as.map(function (a) { return h('button', { class: 'ch' + (a.id === S.asset ? ' on' : ''), type: 'button', onclick: function () { S.asset = a.id; S.spec = null; render(); } }, h('b', null, a.title), h('span', null, VIS[a.visibility])); })) : h('p', { class: 'cap' }, 'Add an asset to the brief first.'),
+      h('p', { class: 'cap', style: 'margin:0 0 12px' }, 'Generated from this brief, one spec per asset. Not edited by hand. Agents may start only once the brief is approved. Internal inputs appear only in the spec of an asset they are approved for.'),
+      S.spec ? h('pre', { class: 'spec' }, S.spec) : null); }
+
+  // ---- screens
+  function render() {
+    app.textContent = ''; var wrap = h('div', { class: 'wrap' }); app.appendChild(wrap);
+    var chooser = S.clients.length > 1 ? h('select', { class: 'fld', style: 'width:auto', 'aria-label': 'Client', onchange: function (e) { S.cid = e.target.value; location.hash = ''; loadClient().then(route); } }, S.clients.map(function (c) { return h('option', { value: c }, c); })) : null; if (chooser) chooser.value = S.cid;
+    if (!S.f) { // list
+      wrap.appendChild(h('div', { class: 'bar' }, h('div', null, h('p', { class: 'lab' }, S.name), h('h1', null, 'Briefs')), h('div', { class: 'acts' }, chooser, h('a', { class: 'pill', href: '/proto#home' }, 'Back to Robinson'), h('a', { class: 'pill pri', href: '#new' }, 'New brief'))));
+      if (S.msg) wrap.appendChild(h('div', { class: 'banner bad' }, S.msg));
+      wrap.appendChild(h('div', { class: 'card list' }, S.briefs.length ? S.briefs.map(function (b) { return h('a', { class: 'item', href: '#' + b.id }, h('div', null, h('div', { class: 't' }, b.title), h('div', { class: 'cap', style: 'margin:0' }, TYPES[b.type] + ' · ' + b.assets.length + ' asset' + (b.assets.length === 1 ? '' : 's') + (b.version ? ' · Version ' + b.version : ''))),
+        h('span', { class: 'st' }, h('span', { class: 'dot ' + b.status }), STATE[b.status])); }) : h('p', { class: 'cap' }, 'No briefs yet. A brief turns approved brand facts into a plan that people and AI tools can produce from.')));
+      return; }
+    var b = S.cur, f = S.f, st = b ? b.status : 'draft', saved = !!b;
+    var menu = S.menu ? h('div', { class: 'menu', role: 'menu' }, h('button', { type: 'button', onclick: function () { S.menu = false; window.open('/api/clients/' + encodeURIComponent(S.cid) + '/briefs/' + encodeURIComponent(b.id) + '/export/document?print=1', '_blank'); render(); } }, h('b', null, 'PDF for people'), h('span', null, 'The shared document. Internal sections are left out. Use Save as PDF in the print window.')),
+      h('button', { type: 'button', onclick: function () { S.menu = false; exportSpec(); render(); } }, h('b', null, 'Spec for agents'), h('span', null, 'The For agents tab, as a file, for the asset selected there.'))) : null;
+    var buttons = [saved ? h('button', { class: 'pill', type: 'button', 'aria-haspopup': 'menu', 'aria-expanded': S.menu ? 'true' : 'false', onclick: function () { S.menu = !S.menu; render(); } }, 'Export ▾') : null];
+    if (st === 'draft') buttons.push(h('button', { class: 'pill', type: 'button', disabled: S.busy, onclick: function () { save(); } }, 'Save'), h('button', { class: 'pill pri', type: 'button', disabled: S.busy, onclick: withSave(function () { act('/submit', {}, 'Sent for review.'); }) }, 'Send for review'));
+    else if (st === 'in_review') buttons.push(h('button', { class: 'pill', type: 'button', disabled: S.busy, onclick: function () { save(); } }, 'Save'), h('button', { class: 'pill', type: 'button', onclick: function () { ask('Request changes', 'What should change?', 'Send back', function (n) { act('/review', { decision: 'changes', note: n }, 'Sent back with your note.'); }); } }, 'Request changes'), h('button', { class: 'pill pri', type: 'button', disabled: S.busy, onclick: function () { if (S.dirty) { say('Save your changes first. Approval covers what was saved.'); return; } act('/review', { decision: 'approve' }, 'Approved.'); } }, 'Approve brief'));
+    else buttons.push(h('button', { class: 'pill' + (st === 'out_of_date' ? ' pri' : ''), type: 'button', disabled: S.busy, onclick: function () { save().then(function () { say('Reopened as a draft. Send it for review to approve it again.'); }); } }, 'Reopen as draft'));
+    wrap.appendChild(h('div', { class: 'bar' }, h('div', { style: 'flex:1;min-width:240px' }, h('p', { class: 'lab' }, S.name + ' · Brief'), h('input', { class: 'title', value: f.title, placeholder: 'Name this brief', 'aria-label': 'Brief title', oninput: function (e) { edit(function () { f.title = e.target.value; }); } })),
+      h('div', { class: 'acts' }, h('a', { class: 'pill', href: '#' }, 'All briefs'), buttons, menu)));
+    wrap.appendChild(h('div', { class: 'row', style: 'margin-top:4px' }, h('span', { class: 'st' }, h('span', { class: 'dot ' + st }), STATE[st]), b && b.version ? h('span', { class: 'cap', style: 'margin:0' }, 'Version ' + b.version) : null, S.dirty ? h('span', { class: 'cap', style: 'margin:0' }, '· Unsaved changes') : null,
+      st !== 'draft' && S.dirty ? h('span', { class: 'cap', style: 'margin:0' }, '· Saving returns the brief to draft') : null));
+    if (st === 'out_of_date') wrap.appendChild(h('div', { class: 'banner bad' }, 'Entries this brief was built on have changed since it was approved: ' + b.changed.map(function (c) { return c.tag + ' (' + c.why + ')'; }).join(', ') + '. Reopen it, update it and approve it again before anyone starts new work.'));
+    if (b && st === 'draft' && b.review && b.review.decision === 'changes') wrap.appendChild(h('div', { class: 'banner warn' }, 'Changes requested by ' + b.review.by + ': ' + b.review.note));
+    if (S.msg) wrap.appendChild(h('div', { class: 'banner', role: 'status' }, S.msg));
+    wrap.appendChild(h('div', { class: 'tabs', role: 'tablist' }, h('button', { class: 'tab' + (S.tab === 'brief' ? ' on' : ''), type: 'button', role: 'tab', onclick: function () { S.tab = 'brief'; render(); } }, 'Brief'), h('button', { class: 'tab' + (S.tab === 'agents' ? ' on' : ''), type: 'button', role: 'tab', onclick: function () { S.tab = 'agents'; render(); } }, 'For agents')));
+    if (S.tab === 'agents') { wrap.appendChild(agents()); return; }
+    wrap.appendChild(strategy(f)); wrap.appendChild(audience(f)); wrap.appendChild(execution(f)); wrap.appendChild(internal(f));
+    if (b && b.history && b.history.length) wrap.appendChild(h('div', { class: 'hist' }, b.history.slice(-6).reverse().map(function (x) { return h('div', null, new Date(x.at).toLocaleString() + ' · ' + x.by + ' · ' + x.action + (x.note ? ' (' + x.note + ')' : '')); })));
+  }
+  boot();
+})();

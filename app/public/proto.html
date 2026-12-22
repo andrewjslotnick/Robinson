@@ -2377,7 +2377,7 @@ function topbar(){
 }
 function sidebar(){
  var items=[h('h1',null,'Robinson'),
-  navItem('Home','home',ICN.home,'home'),navItem('Calendar','cal',ICN.cal,'cal'),navItem('Activity','act',ICN.act,'activity'),navItem('Starter set','harness',ICN.harness,'start'),navItem('Records','harness',ICN.harness,'records'),h('div',{class:'grp'},'Modules')];
+  navItem('Home','home',ICN.home,'home'),navItem('Calendar','cal',ICN.cal,'cal'),navItem('Activity','act',ICN.act,'activity'),navItem('Starter set','harness',ICN.harness,'start'),navItem('Records','harness',ICN.harness,'records'),h('button',{class:'nav',type:'button',onclick:function(){location.href='/briefs?c='+encodeURIComponent(S.cid||'');}},ico(ICN.harness,22,2.6),'Briefs'),h('div',{class:'grp'},'Modules')];
  MODS.forEach(function(m){items.push(navItem(m[0],m[1],ICN[m[1]],m[1]==='harness'?'harness':m[1]==='social'?'sm':'stub:'+m[0]));});
  return [S.sb?h('div',{class:'scrim',onclick:function(){S.sb=false;render();}}):null,h('nav',{class:'side'+(S.sb?' open':''),'aria-label':'Main'},items.concat([h('button',{class:'nav so',type:'button',disabled:true,title:'Available when accounts are added'},ico(ICN.out,22,2.6),'Sign out')]))];
 }
@@ -3110,7 +3110,7 @@ function exportView(){
  var XS=xfs(),f=XS.filter(function(x){return x.id===S.xsel;})[0]||XS.filter(function(x){return x.id==='voice';})[0],L=xLive(f),O=xOut(f),a=xAsOf(),tot=0,live=0;
  XS.forEach(function(x){tot+=xInputs(x).length;live+=xLive(x).length;});
  var out=[h('div',{class:'head'},h('div',null,h('h1',{class:'title'},'Export'),h('div',{class:'subtitle'},c.name+(a?'. Approved as of '+fmtD(a)+'.':'. Nothing is approved yet.'))),
-  h('div',{class:'acts'},pillBtn('Brand Harness',{on:function(){go('harness');}}),h('button',{class:'pill pri',type:'button',disabled:!live||!S.dl,onclick:xAll},ico(XDL,16,3.4),'Download all')))];
+  h('div',{class:'acts'},pillBtn('Brand Harness',{on:function(){go('harness');}}),pillBtn('Context pack for AI tools',{on:function(){if(!window.robinsonPack){xSay('The context pack is not available in this view.');return;}window.robinsonPack(S.cid).then(function(f){return xSave(f.name,f.blob);}).catch(function(e){xSay(String(e&&e.message||'The context pack did not download.'));});}}),h('button',{class:'pill pri',type:'button',disabled:!live||!S.dl,onclick:xAll},ico(XDL,16,3.4),'Download all')))];
  out.push(h('div',{class:'note','aria-live':'polite',style:'min-height:20px;margin:-10px 0 8px'},S.xmsg||''));
  out.push(h('div',{class:'lab',style:'margin-top:8px;margin-bottom:18px'},XS.length+' files · '+live+' of '+tot+' entries'));
  out.push(h('div',{class:'tiles panelc',role:'tablist','aria-label':'Harness files',id:'tiles',onscroll:function(e){tileScroll=e.target.scrollLeft;}},
@@ -3124,7 +3124,7 @@ function exportView(){
    h('div',null,h('div',{class:'lab',style:'margin-bottom:8px'},'Not in this version'),O.length?h('ul',{class:'xl'},O.map(function(i){var s=statusOf(S.entries[i.key]);return h('li',null,h('span',{class:'dot '+s}),h('span',null,xn(i),h('span',{class:'note'},' · '+statusLabel(s))));})):h('div',{class:'note'},'Every entry in this file is Live.'))),
   h('div',{class:'lab'},'Preview'),
   L.length?h('pre',{class:'xpv',tabindex:'0','aria-label':'Preview of '+xName(f)},xText(f)):h('div',{class:'note'},'Approve an entry in Brand Harness and it appears here.'),
-  h('div',{class:'note'},'Files hold brand facts only. Logos, approvals and sources stay in Robinson.')));
+  h('div',{class:'note'},'Files hold brand facts only. Logos, approvals and sources stay in Robinson. The context pack is one file for AI tools, not people: every approved entry, stamped with when it was made. A copy does not update, so a tool should check Robinson before relying on it.')));
  out.push(h('div',{class:'h2'},'Keep your other systems current'));
  out.push(h('div',{class:'note',style:'margin:-6px 0 12px;max-width:62ch'},'A connection updates a system each time an entry is approved in Robinson. Requests tell us what to connect next.'));
  var custom=S.xreq.filter(function(x){return !XSYS.some(function(s){return s[1].toLowerCase()===x.name.toLowerCase();});});

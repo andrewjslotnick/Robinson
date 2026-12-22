@@ -6,7 +6,7 @@
 const integrity = require('./integrity');
 const RobRecords = require('../logic/records');
 const { COLLECTIONS } = require('./db');
-const COLS = COLLECTIONS;
+const COLS = COLLECTIONS.filter(c => c !== 'pieces' && c !== 'briefs'); // these two have their own API with approval gates; the generic store must not write them
 const ID_RE = /^[A-Za-z0-9._-]{1,80}$/;
 const nz = s => (s == null ? '' : String(s)).trim();
 
