@@ -128,6 +128,16 @@ test('outside mode with nothing cited is outside only, and a silent harness stil
   let m = (await ask('x', { mode: 'outside' })).j.meta; assert.equal(m.basis, 'outside_only'); assert.equal(m.outside.length, 1);
   reply = model({ answered: false, sources: [], answer: 'The harness does not say. Competitors should hold it.', outside: [{ kind: 'practice', text: 'Name three alternatives a buyer compares.' }] });
   m = (await ask('x', { mode: 'outside' })).j.meta; assert.equal(m.basis, 'not_in_harness'); assert.equal(m.answered, false); assert.equal(m.outside.length, 1); });
+test('a rule the model says does not apply is dropped, not shown as a failure; a real failure stays', async () => {
+  const one = (status, note) => { reply = model({ judged: [{ id: 'r1', status, note }] }); return ask('x', { mode: 'outside' }).then(r => r.j.meta.rules.judged); };
+  assert.deepEqual(await one('not_met', 'Not a deck, so it does not apply.'), []);
+  assert.deepEqual(await one('unsure', 'Not applicable here.'), []);
+  assert.deepEqual((await one('not_met', 'Opens with a hedge.')).map(x => x.status), ['not_met']);
+  assert.deepEqual((await one('met', 'The rule does not apply to length but the tone is plain.')).map(x => x.status), ['met']); });
+test('outside mode tells the model to decline questions that are not about the client\'s brand work', async () => {
+  seen = []; reply = model({ answered: false, sources: [], answer: 'That is outside what Robinson is for.', outside: [] });
+  const r = await ask('What is the capital of France?', { mode: 'outside' });
+  assert.match(seen[0].system, /outside what Robinson is for/); assert.match(seen[0].system, /Do not answer it from general knowledge/); assert.equal(r.j.meta.outside.length, 0); assert.equal(r.j.meta.answered, false); });
 test('a proposal from the model is passed on for the person to send to review; nothing is saved', async () => {
   reply = model({ proposal: { key: 'purpose.mission', value: 'A new mission.', reason: 'You asked.' } }); const before = (await workspace('ca').all('records')).length;
   const r = await ask('change the mission'); assert.equal(r.j.proposal.key, 'purpose.mission'); assert.equal((await workspace('ca').all('records')).length, before); });

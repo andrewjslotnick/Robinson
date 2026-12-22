@@ -115,7 +115,9 @@ async function ask(ws, who, b, opts) {
   const basis = !answered ? 'not_in_harness' : outside.length ? (sources.length ? 'harness_and_outside' : 'outside_only') : inferred ? 'harness_and_inference' : sources.length ? 'harness' : 'no_source';
   const run = runRules({ answer: [answer].concat(outside.map(x => x.text)).join('\n'), items: H.items, offerings, approvedText: H.approvedText });
   const ids = new Map(judge.map(r => [r.id, r.text]));
-  const judged = (Array.isArray(j.judged) ? j.judged : []).filter(x => x && ids.has(x.id) && ['met', 'unsure', 'not_met'].includes(x.status))
+  // A rule the model says does not apply is not a failure and is dropped (seen live: a deck rule marked not_met on a pricing page, "Not a deck, so it does not apply").
+  const NOT_APPLICABLE = /\b(does not apply|doesn'?t apply|not applicable|n\/a|not relevant|no deck|not a deck)\b/i;
+  const judged = (Array.isArray(j.judged) ? j.judged : []).filter(x => x && ids.has(x.id) && ['met', 'unsure', 'not_met'].includes(x.status) && !(x.status !== 'met' && NOT_APPLICABLE.test(nz(x.note))))
     .slice(0, 12).map(x => ({ id: x.id, rule: ids.get(x.id), status: x.status, note: nz(x.note).slice(0, 200) }));
   const p = j.proposal && typeof j.proposal === 'object' && typeof j.proposal.key === 'string' ? { key: j.proposal.key, value: j.proposal.value, reason: nz(j.proposal.reason).slice(0, 300) } : null;
   return { status: 200, body: { answer, proposal: p, meta: Object.assign(base, { answered, basis, sources, unverified, outside, rules: { rows: run.rows, judged, summary: run.summary } }) } };
