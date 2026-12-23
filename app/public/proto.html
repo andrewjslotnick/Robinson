@@ -3714,7 +3714,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&(S.menu||S.
 (function boot(){
  S.sm=smLoad();S.cfc='';
  var th=ls('rob_theme');S.theme=th==='dark'||th==='light'?th:(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
- var hs=(location.hash||'').slice(1);if(hs==='queue'||hs==='log')hs='activity';if(['home','harness','activity','sources','cal','export','records','start','sm'].indexOf(hs)>-1)S.route=hs;
+ var hs=(location.hash||'').slice(1);if(hs==='queue'||hs==='log')hs='activity';if(hs.indexOf('stub:')===0){var sn=decodeURIComponent(hs.slice(5));if(MODS.some(function(m){return m[0]===sn&&m[1]!=='harness'&&m[1]!=='social';})){S.route='stub';S.stub=sn;}}else if(['home','harness','activity','sources','cal','export','records','start','sm'].indexOf(hs)>-1)S.route=hs;
  render();
  var timer=setTimeout(function(){if(S.loading){S.loading=false;S.warn='Saved data did not load. Changes may not save.';render();}},10000);
  var dbp=new Promise(function(res){try{if(window.claude&&window.claude.use){Promise.resolve(window.claude.use('db')).then(res,function(){res(null);});setTimeout(function(){res(null);},8000);}else res(null);}catch(e){res(null);}});
