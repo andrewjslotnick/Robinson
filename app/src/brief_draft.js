@@ -8,9 +8,10 @@ const { approvedMap, brandRules, offeringNames } = require('./exports');
 const { logged } = require('./llm');
 const { extractJson } = require('./ask');
 const briefs = require('./briefs');
+const BF = require('../public/brief_fields');
 
-const VERSION = 'brief_draft_v1';
-const SYSTEM = fs.readFileSync(path.join(__dirname, '../prompts/brief_draft_prompt.md'), 'utf8').split(/^---$/m)[1].trim();
+const VERSION = 'brief_draft_v2';
+const SYSTEM = fs.readFileSync(path.join(__dirname, '../prompts/brief_draft_prompt.md'), 'utf8').split(/^---$/m)[1].trim().replace('{{FIELDS}}', BF.guide());
 const MAX_CONTEXT = Number(process.env.ROBINSON_BRIEF_MAX_CONTEXT) || 90000, MAX_TOKENS = Number(process.env.ROBINSON_BRIEF_MAX_TOKENS) || 6000;
 const nz = s => (s == null ? '' : String(s)).trim();
 const bad = (error, status = 400) => ({ status, body: { error } });
@@ -24,9 +25,10 @@ async function draft(ws, who, b, opts) {
   const answer = nz(b.answer).slice(0, 6000), hist = history(b.history);
   const map = await approvedMap(ws); if (!map.size) return bad('Nothing is approved yet, so there is nothing to build a brief on.', 409);
 
+  const offers = {}; for (const o of await ws.rows('offerings')) if (o && o.id && nz(o.name)) offers['p.' + o.id] = nz(o.name);
   let size = 0, omitted = 0; const ents = [];
   for (const e of map.values()) {
-    const line = e.tag + ' | ' + (e.input || '') + ' | ' + (e.name ? e.name + ': ' : '') + e.wording.replace(/\s*\n\s*/g, ' / ').slice(0, 700);
+    const line = e.tag + ' | ' + (e.input ? BF.label(e.input, offers) : '') + ' | ' + (e.name ? e.name + ': ' : '') + e.wording.replace(/\s*\n\s*/g, ' / ').slice(0, 700);
     if (size + line.length > MAX_CONTEXT) { omitted++; continue; } size += line.length + 1; ents.push(line);
   }
   const meta = (await ws.get('meta', 'client')) || {}, off = await offeringNames(ws);
@@ -41,12 +43,18 @@ async function draft(ws, who, b, opts) {
   if (!j || typeof j !== 'object') return bad('The model did not return a brief in the expected format. No brief was saved. Try again.', 502);
 
   const dropped = [], assumptions = lines(j.assumptions, 8, 300), open = lines(j.open, 8, 300);
-  const keep = (list, field) => [...new Set((Array.isArray(list) ? list : []).map(nz).filter(Boolean))].filter(t => { if (map.has(t)) return true; dropped.push({ field, tag: t }); return false; });
+  const keep = (list, field, key) => [...new Set((Array.isArray(list) ? list : []).map(nz).filter(Boolean))].filter(t => {
+    const e = map.get(t); if (!e) { dropped.push({ field, tag: t, why: 'not_approved' }); return false; }
+    if (!BF.fits(key, e.input)) { dropped.push({ field, tag: t, why: 'wrong_section', part: BF.label(e.input, offers) }); return false; }
+    return true; });
   const type = briefs.TYPES[j.type] ? j.type : (assumptions.push('The type of brief was not clear, so it is set to Product launch. Change it if that is wrong.'), 'product_launch');
   const c = j.cta && typeof j.cta === 'object' ? j.cta : {}, pk = c.pointsTo && typeof c.pointsTo === 'object' ? c.pointsTo : null;
   let pointsTo = null;
   if (pk && nz(pk.value)) {
-    if (pk.kind === 'entry') { if (map.has(nz(pk.value))) pointsTo = { kind: 'entry', value: nz(pk.value) }; else dropped.push({ field: 'call to action target', tag: nz(pk.value) }); }
+    if (pk.kind === 'entry') { const t = nz(pk.value), e = map.get(t);
+      if (!e) dropped.push({ field: 'call to action target', tag: t, why: 'not_approved' });
+      else if (!BF.fits('cta', e.input)) dropped.push({ field: 'call to action target', tag: t, why: 'wrong_section', part: BF.label(e.input, offers) });
+      else pointsTo = { kind: 'entry', value: t }; }
     else if (pk.kind === 'link') pointsTo = { kind: 'link', value: nz(pk.value) };
   }
   const a = j.audience && typeof j.audience === 'object' ? j.audience : {}, event = nz(a.event).slice(0, 400);
@@ -56,8 +64,8 @@ async function draft(ws, who, b, opts) {
   const assets = (Array.isArray(j.assets) ? j.assets : []).filter(x => x && typeof x === 'object' && nz(x.title)).slice(0, 8)
     .map(x => ({ kind: briefs.KINDS[x.kind] ? x.kind : 'other', title: nz(x.title), visibility: briefs.VIS[x.visibility] ? x.visibility : 'public', done: nz(x.done) }));
   const request1 = request.slice(0, 200), title = nz(j.title).slice(0, 140) || 'Brief: ' + request1.slice(0, 80);
-  const value = { title, type, objective: nz(j.objective), keyMessages: keep(j.keyMessages, 'key messages'), proof: keep(j.proof, 'proof'), cta: { action: nz(c.action), pointsTo },
-    doNot: nz(j.doNot), audience: { who: keep(a.who, 'audience'), event }, anchor, assets, linked: [], internalInputs: [] };
+  const value = { title, type, objective: nz(j.objective), keyMessages: keep(j.keyMessages, 'key messages', 'keyMessages'), proof: keep(j.proof, 'proof', 'proof'), cta: { action: nz(c.action), pointsTo },
+    doNot: nz(j.doNot), audience: { who: keep(a.who, 'audience', 'audience'), event }, anchor, assets, linked: [], internalInputs: [] };
 
   // The model may not use a word the client bans. It is reported, not rewritten: a person decides what to do about it.
   const rules = await brandRules(ws), where = { title: value.title, objective: value.objective, 'call to action': value.cta.action, 'when it is timely': event };

@@ -9,7 +9,7 @@
     landing_page: ['Landing page', '1 page with one call to action'], email: ['Email', 'Under 150 words, one call to action'], other: ['Other', ''] };
   var STATE = { draft: 'Draft', in_review: 'In review', approved: 'Approved', out_of_date: 'Out of date' };
   var app = document.getElementById('app'), q = new URLSearchParams(location.search);
-  var S = { cid: q.get('c') || '', clients: [], name: '', approved: [], briefs: [], cur: null, f: null, dirty: false, tab: 'brief', asset: '', spec: null, menu: false, msg: '', busy: false };
+  var BF = window.BriefFields, S = { cid: q.get('c') || '', clients: [], name: '', approved: [], offers: {}, briefs: [], cur: null, f: null, dirty: false, tab: 'brief', asset: '', spec: null, menu: false, msg: '', busy: false };
 
   function h(tag, attrs) { var e = document.createElement(tag), kids = Array.prototype.slice.call(arguments, 2);
     Object.keys(attrs || {}).forEach(function (k) { var v = attrs[k]; if (v == null || v === false) return; if (k === 'class') e.className = v; else if (k.slice(0, 2) === 'on') e[k] = v; else if (k === 'value') e.value = v; else e.setAttribute(k, v === true ? '' : v); });
@@ -31,7 +31,8 @@
       return loadClient().then(route); }).catch(function (e) { if (e.message !== 'signed out') app.textContent = 'Could not load: ' + e.message; });
   }
   function loadClient() {
-    return Promise.all([api('GET', '/records'), api('GET', '/briefs'), fetch('/api/store/clients').then(function (r) { return r.json(); })]).then(function (x) {
+    return Promise.all([api('GET', '/records'), api('GET', '/briefs'), fetch('/api/store/clients').then(function (r) { return r.json(); }), api('GET', '/offerings')]).then(function (x) {
+      S.offers = {}; (x[3].j || []).forEach(function (o) { if (o && o.id && o.name) S.offers['p.' + o.id] = String(o.name); });
       S.approved = (x[0].j || []).filter(function (r) { return r.status === 'approved' && (r.name || r.wording); }).map(function (r) { return { tag: r.tag, name: String(r.name || '').trim(), wording: String(r.wording || '').replace(/^Wording: /, '').trim(), input: r.legacy && r.legacy.key || '' }; });
       S.briefs = x[1].j || []; var c = (x[2] || []).filter(function (c) { return c.id === S.cid; })[0]; S.name = c && c.data && c.data.name || S.cid; });
   }
@@ -46,16 +47,25 @@
 
   // ---- pickers
   function dlg(title, body, foot) { var w = h('div', { class: 'scrim', role: 'dialog', 'aria-modal': 'true', onclick: function (e) { if (e.target === w) w.remove(); } }, h('div', { class: 'dlg' }, h('h2', null, title), body, foot)); document.body.appendChild(w); return w; }
-  function pickEntries(current, done) {
-    var sel = new Set(current), list = h('div', { class: 'pick' }), f = h('input', { class: 'fld', placeholder: 'Search approved entries', 'aria-label': 'Search approved entries' }), w;
-    function draw() { var t = f.value.toLowerCase(); list.textContent = '';
-      S.approved.filter(function (e) { return !t || (e.name + ' ' + e.wording + ' ' + e.tag + ' ' + e.input).toLowerCase().indexOf(t) > -1; }).slice(0, 80).forEach(function (e) {
-        var c = h('input', { type: 'checkbox', onchange: function () { if (c.checked) sel.add(e.tag); else sel.delete(e.tag); } }); c.checked = sel.has(e.tag);
-        list.appendChild(h('label', null, c, h('span', null, h('b', null, e.name || e.wording), h('span', { class: 'chip' }, e.tag), h('div', { class: 'cap' }, (e.name ? e.wording : '').slice(0, 160) || e.input)))); });
-      if (!list.children.length) list.appendChild(h('p', { class: 'cap' }, 'No approved entry matches.')); }
-    f.oninput = draw; draw();
-    w = dlg('Cite approved entries', h('div', null, h('p', { class: 'cap' }, 'Only approved entries can be cited. Pending, rejected and retired entries are not listed.'), f, list),
-      h('div', { class: 'row' }, h('button', { class: 'pill pri', type: 'button', onclick: function () { w.remove(); done(Array.from(sel)); } }, 'Use these'), h('button', { class: 'pill', type: 'button', onclick: function () { w.remove(); } }, 'Cancel'))); f.focus();
+  var labelOf = function (e) { return BF.label(e.input, S.offers); };
+  // field is a key of BriefFields.FIELDS. The list holds only the harness inputs that belong to that field, grouped by input; the rest are one click away.
+  function pickEntries(current, done, field) {
+    var F = BF.FIELDS[field], sel = new Set(current), all = false, list = h('div', { class: 'pick' }), f = h('input', { class: 'fld', placeholder: 'Search these entries', 'aria-label': 'Search these entries' }), more = h('button', { class: 'pill sm', type: 'button' }), w;
+    var clip = function (t, n) { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1).trim() + '…' : t; };
+    function row(e) { var c = h('input', { type: 'checkbox', onchange: function () { if (c.checked) sel.add(e.tag); else sel.delete(e.tag); } }); c.checked = sel.has(e.tag);
+      return h('label', null, c, h('span', null, h('b', null, clip(e.name || e.wording, 140)), e.name ? h('div', { class: 'cap' }, clip(e.wording, 160)) : null)); }
+    function groups(rows, title) { var by = {}, keys = []; rows.forEach(function (e) { var k = labelOf(e); if (!by[k]) { by[k] = []; keys.push(k); } by[k].push(e); });
+      if (title && keys.length) list.appendChild(h('p', { class: 'lab', style: 'margin-top:18px' }, title));
+      keys.forEach(function (k) { list.appendChild(h('p', { class: 'lab', style: 'margin:12px 0 4px' }, k + ' (' + by[k].length + ')')); by[k].forEach(function (e) { list.appendChild(row(e)); }); }); }
+    function draw() { var t = f.value.toLowerCase(), match = function (e) { return !t || (e.name + ' ' + e.wording + ' ' + labelOf(e)).toLowerCase().indexOf(t) > -1; }; list.textContent = '';
+      var inField = S.approved.filter(function (e) { return BF.fits(field, e.input) && match(e); }).sort(function (a, b) { return BF.order(field, a.input) - BF.order(field, b.input); });
+      var others = S.approved.filter(function (e) { return !BF.fits(field, e.input) && match(e) && (all || sel.has(e.tag)); }).slice(0, 200);
+      groups(inField); groups(others, all ? 'Other approved entries' : 'Already cited, from other parts of the harness');
+      if (!inField.length && !others.length) list.appendChild(h('p', { class: 'cap' }, t ? 'No entry here matches.' : 'Nothing is approved here yet. Approve entries under ' + F.from.slice(0, 4).map(function (k) { return BF.LABEL[k]; }).join(', ') + ' in the harness, or show every approved entry.'));
+      more.textContent = all ? 'Show only entries that fit' : 'Show every approved entry'; }
+    f.oninput = draw; more.onclick = function () { all = !all; draw(); }; draw();
+    w = dlg(F.title, h('div', null, h('p', { class: 'cap' }, F.question + ' Only approved entries are listed.'), f, list),
+      h('div', { class: 'row' }, h('button', { class: 'pill pri', type: 'button', onclick: function () { w.remove(); done(Array.from(sel)); } }, 'Use these'), h('button', { class: 'pill', type: 'button', onclick: function () { w.remove(); } }, 'Cancel'), more)); f.focus();
   }
   function ask(title, label, ok, done) { var t = h('textarea', { class: 'fld', 'aria-label': label, placeholder: label }), w = dlg(title, t, h('div', { class: 'row', style: 'margin-top:12px' },
     h('button', { class: 'pill pri', type: 'button', onclick: function () { if (t.value.trim().length < 3) { t.focus(); return; } w.remove(); done(t.value.trim()); } }, ok), h('button', { class: 'pill', type: 'button', onclick: function () { w.remove(); } }, 'Cancel'))); t.focus(); }
@@ -83,27 +93,27 @@
   // ---- parts
   var fld = function (v, on, ph, extra) { return h('input', Object.assign({ class: 'fld', value: v || '', placeholder: ph || '', 'aria-label': ph || '', oninput: function (e) { edit(function () { on(e.target.value); }); } }, extra)); };
   var area = function (v, on, ph) { return h('textarea', { class: 'fld', value: v || '', placeholder: ph || '', 'aria-label': ph || '', oninput: function (e) { edit(function () { on(e.target.value); }); } }); };
-  function entryList(tags, setTags, label) {
-    return h('div', { class: 'sec' }, h('p', { class: 'lab' }, label), tags.map(function (t) { var e = entry(t);
-      return h('div', { class: 'ent' }, h('div', null, h('b', null, e.name || e.wording), h('span', { class: 'chip' }, t), e.name && e.wording ? h('div', { class: 'm' }, e.wording.slice(0, 200)) : null),
+  function entryList(tags, setTags, label, field) {
+    return h('div', { class: 'sec' }, h('p', { class: 'lab' }, label), field ? h('p', { class: 'cap', style: 'margin:0 0 8px' }, BF.FIELDS[field].question) : null, tags.map(function (t) { var e = entry(t);
+      return h('div', { class: 'ent' }, h('div', null, h('b', null, e.name || e.wording), h('span', { class: 'chip' }, t), h('div', { class: 'm' }, (e.input ? labelOf(e) + (e.name && e.wording ? '. ' : '') : '') + (e.name && e.wording ? e.wording.slice(0, 200) : '')) ),
         h('button', { class: 'x', type: 'button', 'aria-label': 'Remove ' + t, onclick: function () { edit(function () { setTags(tags.filter(function (x) { return x !== t; })); }); render(); } }, '×')); }),
-      h('button', { class: 'pill sm', type: 'button', onclick: function () { pickEntries(tags, function (n) { edit(function () { setTags(n); }); render(); }); } }, tags.length ? 'Change entries' : 'Cite approved entries')); }
+      h('button', { class: 'pill sm', type: 'button', onclick: function () { pickEntries(tags, function (n) { edit(function () { setTags(n); }); render(); }, field); } }, tags.length ? 'Change ' + label.toLowerCase() : BF.FIELDS[field].choose)); }
   function sel(opts, v, on, label) { var s = h('select', { class: 'fld', 'aria-label': label, onchange: function (e) { edit(function () { on(e.target.value); }); render(); } }, Object.keys(opts).map(function (k) { return h('option', { value: k }, Array.isArray(opts[k]) ? opts[k][0] : opts[k]); })); s.value = v; return s; }
 
   function strategy(f) {
     var pt = f.cta.pointsTo || { kind: 'link', value: '' };
     var target = pt.kind === 'asset' ? sel(f.assets.reduce(function (o, a) { o[a.id] = a.title; return o; }, { '': 'Choose an asset' }), pt.value, function (v) { f.cta.pointsTo = v ? { kind: 'asset', value: v } : null; }, 'Asset')
-      : pt.kind === 'entry' ? sel(S.approved.slice(0, 300).reduce(function (o, e) { o[e.tag] = (e.name || e.wording).slice(0, 70) + ' ' + e.tag; return o; }, { '': 'Choose an approved entry' }), pt.value, function (v) { f.cta.pointsTo = v ? { kind: 'entry', value: v } : null; }, 'Approved entry')
+      : pt.kind === 'entry' ? sel(S.approved.filter(function (e) { return BF.fits('cta', e.input) || e.tag === pt.value; }).reduce(function (o, e) { o[e.tag] = (e.name || e.wording).slice(0, 70) + ' (' + labelOf(e) + ')'; return o; }, { '': S.approved.some(function (e) { return BF.fits('cta', e.input); }) ? 'Choose a call to action or contact' : 'No call to action or contact is approved yet' }), pt.value, function (v) { f.cta.pointsTo = v ? { kind: 'entry', value: v } : null; }, 'Call to action or contact entry')
       : fld(pt.value, function (v) { f.cta.pointsTo = v ? { kind: 'link', value: v } : null; }, 'https://');
     return h('div', { class: 'card' }, h('h2', null, 'Strategy'),
       h('div', { class: 'sec' }, h('p', { class: 'lab' }, 'Business objective'), h('div', { class: 'row', style: 'margin-bottom:8px' }, sel(TYPES, f.type, function (v) { f.type = v; }, 'Objective type')),
         area(f.objective, function (v) { f.objective = v; }, 'What this should achieve for the business')),
-      entryList(f.keyMessages, function (t) { f.keyMessages = t; }, 'Key messages'), entryList(f.proof, function (t) { f.proof = t; }, 'Proof'),
+      entryList(f.keyMessages, function (t) { f.keyMessages = t; }, 'Key messages', 'keyMessages'), entryList(f.proof, function (t) { f.proof = t; }, 'Proof', 'proof'),
       h('div', { class: 'sec' }, h('p', { class: 'lab' }, 'Call to action'), fld(f.cta.action, function (v) { f.cta.action = v; }, 'The action, in the words you want used'),
-        h('div', { class: 'row', style: 'margin-top:8px' }, sel({ link: 'Points to a link', entry: 'Points to an approved entry', asset: 'Points to an asset' }, pt.kind, function (v) { f.cta.pointsTo = { kind: v, value: '' }; }, 'Points to'), target)),
+        h('div', { class: 'row', style: 'margin-top:8px' }, sel({ link: 'Sends them to a link', entry: 'Sends them to an approved call to action or contact', asset: 'Sends them to one of this brief\'s assets' }, pt.kind, function (v) { f.cta.pointsTo = { kind: v, value: '' }; }, 'Points to'), target)),
       h('div', { class: 'sec' }, h('p', { class: 'lab' }, 'Do not say · optional'), area(f.doNot, function (v) { f.doNot = v; }, 'Anything this brief must avoid, beyond the client wording rules')));
   }
-  function audience(f) { return h('div', { class: 'card' }, h('h2', null, 'Audience'), entryList(f.audience.who, function (t) { f.audience.who = t; }, 'Who it is for'),
+  function audience(f) { return h('div', { class: 'card' }, h('h2', null, 'Audience'), entryList(f.audience.who, function (t) { f.audience.who = t; }, 'Who it is for', 'audience'),
     h('div', { class: 'sec' }, h('p', { class: 'lab' }, 'Compelling event · optional'), fld(f.audience.event, function (v) { f.audience.event = v; }, 'A date or moment that makes this timely'))); }
   function execution(f) {
     var rows = f.assets.map(function (a, i) { return h('div', { class: 'as' }, sel(KINDS, a.kind, function (v) { var was = KINDS[a.kind][1]; a.kind = v; if (!a.done || a.done === was) a.done = KINDS[v][1]; }, 'Asset type'),
@@ -142,7 +152,8 @@
     return h('div', { class: 'card' }, h('h2', null, 'Drafted by Robinson'),
       h('p', { class: 'cap', style: 'margin:0 0 12px' }, 'From your request: "' + n.request + '". This is a proposal. The key messages and proof are approved entries; everything else is Robinson\'s suggestion. Read it all before you send it for review.'),
       list('Decide or add before review', n.open, String), list('Robinson assumed', n.assumptions, String),
-      list('Removed because they are not approved entries', n.dropped, function (d) { return d.tag + ' (' + d.field + ')'; }),
+      list('Removed because they are not approved entries', (n.dropped || []).filter(function (d) { return d.why !== 'wrong_section'; }), function (d) { return d.tag + ' (' + d.field + ')'; }),
+      list('Removed because they do not belong in that field', (n.dropped || []).filter(function (d) { return d.why === 'wrong_section'; }), function (d) { return d.tag + ' (' + d.field + '): ' + (d.part || 'another part of the harness'); }),
       list('Uses a word this client bans', n.rules, function (r) { return '"' + r.word + '" in ' + r.where; }),
       n.partial ? h('p', { class: 'cap' }, n.partial) : null); }
 

@@ -12,6 +12,7 @@ const entries = {
   'purpose.vision': E('purpose.vision', null, 'PENDING-SECRET-WORDING about a future nobody approved.'),
   'proof.numbers': E('proof.numbers', [{ name: 'Initial denial rate fell from 11.4% to 8.2% across the pilot sites', description: 'Measures first-pass denials. Period: 2026.' }]),
   'voice.words': E('voice.words', [{ name: 'Denied claims', description: 'Type: Preferred term\nWrite instead: Denied claims\nReplaces: Revenue leakage, claim friction' }]),
+  'narrative.cta': E('narrative.cta', [{ name: 'Book a walkthrough', description: 'Where: https://example.com/demo' }]),
   'off.results': E('off.results', [{ name: 'Results disclaimer', description: 'Wording: Results vary with your data and systems.' }])
 };
 test.before(async () => {
@@ -52,14 +53,32 @@ test('the model sees approved entries and current offerings only, and the reques
   const u = seen[0].user; assert.ok(u.includes('Hospitals lose revenue')); assert.ok(u.includes('Initial denial rate fell')); assert.ok(u.includes(tags['purpose.mission:approved']));
   assert.ok(!u.includes('PENDING-SECRET-WORDING'), 'pending text never leaves the database'); assert.ok(u.includes('New Product')); assert.ok(!u.includes('Old Product'), 'a retired offering is not offered');
   assert.ok(u.includes('Which proof do we have?')); assert.ok(u.includes('Plan a launch of New Product')); assert.match(seen[0].system, /You approve nothing/); assert.match(seen[0].system, /Client A/);
-  const calls = await workspace('ca').modelCalls(); assert.ok(calls.some(c => c.trigger === 'brief_draft' && c.prompt_version === 'brief_draft_v1' && /Plan a launch/.test(c.input)), 'the call is kept with its prompt version');
+  const calls = await workspace('ca').modelCalls(); assert.ok(calls.some(c => c.trigger === 'brief_draft' && c.prompt_version === 'brief_draft_v2' && /Plan a launch/.test(c.input)), 'the call is kept with its prompt version');
 });
-test('a call to action can point to an approved entry, but not to one that is not approved', async () => {
+test('a call to action can point to an approved call to action, but not to an entry that is not approved or does not belong there', async () => {
+  reply = JSON.stringify(Object.assign(good(), { cta: { action: 'Book it', pointsTo: { kind: 'entry', value: tags['narrative.cta:approved'] } } }));
+  assert.deepEqual((await draft()).j.brief.cta.pointsTo, { kind: 'entry', value: tags['narrative.cta:approved'] });
   reply = JSON.stringify(Object.assign(good(), { cta: { action: 'Read the proof', pointsTo: { kind: 'entry', value: tags['proof.numbers:approved'] } } }));
-  assert.deepEqual((await draft()).j.brief.cta.pointsTo, { kind: 'entry', value: tags['proof.numbers:approved'] });
+  let r = await draft(); assert.equal(r.j.brief.cta.pointsTo, null, 'a number is not a place to send someone');
+  assert.ok(r.j.notes.dropped.some(d => d.tag === tags['proof.numbers:approved'] && d.why === 'wrong_section' && d.part === 'Company-wide numbers'));
   reply = JSON.stringify(Object.assign(good(), { cta: { action: 'Read the proof', pointsTo: { kind: 'entry', value: '#nope2' } } }));
-  const r = await draft(); assert.equal(r.j.brief.cta.pointsTo, null); assert.ok(r.j.notes.dropped.some(d => d.tag === '#nope2'));
+  r = await draft(); assert.equal(r.j.brief.cta.pointsTo, null); assert.ok(r.j.notes.dropped.some(d => d.tag === '#nope2' && d.why === 'not_approved'));
   reply = JSON.stringify(Object.assign(good(), { cta: { action: 'Read it', pointsTo: { kind: 'asset', value: 'x' } } })); assert.equal((await draft()).j.brief.cta.pointsTo, null, 'only an entry or a link');
+});
+test('an entry from the wrong part of the harness is removed from a field and the notes say why', async () => {
+  const words = tags['voice.words:approved'], num = tags['proof.numbers:approved'], mission = tags['purpose.mission:approved'];
+  reply = JSON.stringify(Object.assign(good(), { keyMessages: [mission, words], proof: [num, mission], audience: { who: [words], event: '' } }));
+  const r = await draft(), b = r.j.brief, wrong = r.j.notes.dropped.filter(d => d.why === 'wrong_section');
+  assert.deepEqual(b.keyMessages, [mission]); assert.deepEqual(b.proof, [num]); assert.deepEqual(b.audience.who, []);
+  assert.deepEqual(wrong.map(d => d.field + ':' + d.tag).sort(), ['audience:' + words, 'key messages:' + words, 'proof:' + mission].sort());
+  assert.ok(wrong.every(d => d.part), 'each says which part of the harness it came from');
+  assert.ok(!r.j.notes.dropped.some(d => d.why === 'not_approved'), 'they are approved, just not for that field');
+});
+test('the model is told which parts of the harness feed each field, and sees the plain name of where each entry comes from', async () => {
+  seen.length = 0; reply = JSON.stringify(good()); await draft();
+  const q = seen[seen.length - 1]; assert.match(q.system, /keyMessages: .*Positioning/); assert.match(q.system, /proof: Company-wide numbers, Customer references/); assert.match(q.system, /audience: Ideal customer/);
+  assert.match(q.user, new RegExp(tags['proof.numbers:approved'].replace('#', '#') + ' \\| Company-wide numbers \\|'));
+  assert.doesNotMatch(q.user, /\| proof\.numbers \|/, 'the raw key is not shown');
 });
 test('a word the client bans is reported, not rewritten, and an event or anchor from the conversation is marked as an assumption', async () => {
   reply = JSON.stringify(Object.assign(good(), { objective: 'Stop revenue leakage at hospitals.', audience: { who: [], event: 'Budgets are set in January.' }, anchor: { title: 'Webinar', kind: 'webinar' } }));
@@ -99,4 +118,11 @@ test('long answers and many assets are capped', async () => {
   reply = JSON.stringify(Object.assign(good(), { assets: Array.from({ length: 12 }, (_, i) => ({ kind: 'email', title: 'Email ' + i, visibility: 'public', done: 'x' })), assumptions: Array.from({ length: 20 }, (_, i) => 'a' + i) }));
   seen.length = 0; const r = await draft({ answer: 'y'.repeat(9000) }); assert.equal(r.s, 200); assert.equal(r.j.brief.assets.length, 8); assert.equal(r.j.notes.assumptions.length, 8);
   assert.ok(!seen[0].user.includes('y'.repeat(6001)), 'the answer is cut to 6000 characters');
+});
+test('offering entries are read by their part, and carry the offering name when it is known', () => {
+  const BF = require('../public/brief_fields');
+  assert.equal(BF.kind('p.abc123.problem'), 'offer.problem'); assert.equal(BF.kind('p.abc123.messaging'), 'messaging.offer'); assert.equal(BF.kind('narrative.cta'), 'narrative.cta');
+  assert.ok(BF.fits('keyMessages', 'p.abc123.features')); assert.ok(!BF.fits('keyMessages', 'p.abc123.category')); assert.ok(!BF.fits('proof', 'purpose.mission')); assert.ok(BF.fits('audience', 'p.abc123.builtfor')); assert.ok(!BF.fits('cta', 'p.abc123.description'));
+  assert.equal(BF.label('p.abc123.problem', { 'p.abc123': 'Denial Shield' }), 'Denial Shield: The problem it solves'); assert.equal(BF.label('p.abc123.problem', {}), 'The problem it solves');
+  assert.ok(!BF.fits('nope', 'narrative.cta'), 'an unknown field fits nothing');
 });
