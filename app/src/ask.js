@@ -122,4 +122,4 @@ async function ask(ws, who, b, opts) {
   const p = j.proposal && typeof j.proposal === 'object' && typeof j.proposal.key === 'string' ? { key: j.proposal.key, value: j.proposal.value, reason: nz(j.proposal.reason).slice(0, 300) } : null;
   return { status: 200, body: { answer, proposal: p, meta: Object.assign(base, { answered, basis, sources, unverified, outside, rules: { rows: run.rows, judged, summary: run.summary } }) } };
 }
-module.exports = { ask, buildHarness, cleanCatalog, citedLabels, PROMPT_VERSION };
+module.exports = { ask, buildHarness, cleanCatalog, citedLabels, extractJson, PROMPT_VERSION };

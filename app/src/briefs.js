@@ -70,11 +70,11 @@ async function list(ws) { const map = await approvedMap(ws); return { status: 20
 async function load(ws, id) { const b = await ws.get('briefs', id); return b ? Object.assign({ id }, b) : null; }
 async function get(ws, id) { const b = await load(ws, id); return b ? { status: 200, body: view(b, await approvedMap(ws)) } : bad('No such brief.', 404); }
 
-async function create(ws, who, d) {
+async function create(ws, who, d, opts) { // opts.action and opts.note change how the history line reads (a draft made by Robinson says so)
   const map = await approvedMap(ws), c = clean(d, map); if (c.error) return bad(c.error);
   const id = 'b-' + Date.now().toString(36) + '-' + crypto.randomBytes(3).toString('hex'), now = new Date().toISOString();
   const b = Object.assign({ id, status: 'draft', version: 0, createdAt: now, createdBy: who, updatedAt: now, review: null, builtOn: null, history: [] }, c.value);
-  push(b, who, 'created'); await ws.put('briefs', id, b); return { status: 200, body: view(b, map) };
+  push(b, who, opts && opts.action || 'created', opts && opts.note); await ws.put('briefs', id, b); return { status: 200, body: view(b, map) };
 }
 async function edit(ws, who, id, d) {
   const b = await load(ws, id); if (!b) return bad('No such brief.', 404);
@@ -87,7 +87,7 @@ async function submit(ws, who, id) {
   const b = await load(ws, id); if (!b) return bad('No such brief.', 404);
   if (b.status !== 'draft') return bad('Only a draft can be sent for review.', 409);
   const m = missing(b); if (m.length) return bad('Before review the brief needs ' + m.join(', ') + '.', 409, { missing: m });
-  b.status = 'in_review'; b.review = null; b.updatedAt = new Date().toISOString(); push(b, who, 'sent for review'); await ws.put('briefs', id, b);
+  delete b.draftNotes; b.status = 'in_review'; b.review = null; b.updatedAt = new Date().toISOString(); push(b, who, 'sent for review'); await ws.put('briefs', id, b);
   return { status: 200, body: view(b, await approvedMap(ws)) };
 }
 async function review(ws, who, id, d) {
@@ -172,4 +172,4 @@ async function handle(ws, who, method, parts, d, q, origin) { // parts: path aft
   if (method === 'GET' && act === 'export' && parts[2] === 'spec') return specFor(ws, who, id, q);
   return bad('not found', 404);
 }
-module.exports = { handle, TYPES, KINDS, VIS };
+module.exports = { handle, create, missing, TYPES, KINDS, VIS };

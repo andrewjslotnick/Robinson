@@ -75,6 +75,11 @@
     return req('/api/clients/' + encodeURIComponent(cid) + '/ask', 'POST', { question: question, history: hist || [], catalog: catalog, mode: mode === 'outside' ? 'outside' : 'harness' }).then(function (r) {
       if (r.s !== 200) throw new Error((r.j && r.j.error) || ('ask failed ' + r.s));
       return { text: JSON.stringify(r.j) }; }); };
+  // Draft a brief from an Ask Robinson answer. The server saves a draft that cites approved entries only; it is never sent for review from here.
+  window.robinsonBrief = function (cid, request, answer, hist) {
+    return req('/api/clients/' + encodeURIComponent(cid) + '/briefs/draft', 'POST', { request: request, answer: answer || '', history: hist || [] }).then(function (r) {
+      if (r.s !== 200) throw new Error((r.j && r.j.error) || ('The brief was not drafted (' + r.s + ').'));
+      return r.j; }); };
   // Downloads: the prototype's Export screen saves files through this. The browser saves the blob; nothing is sent anywhere.
   var downloads = { save: function (o) { return new Promise(function (res, rej) { try {
     var u = URL.createObjectURL(o.data), a = document.createElement('a'); a.href = u; a.download = o.filename; document.body.appendChild(a); a.click(); a.remove();

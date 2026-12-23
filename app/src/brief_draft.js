@@ -1,0 +1,76 @@
+'use strict';
+// "Draft a brief" from Ask Robinson. The model proposes a brief; the server keeps only what can be checked and saves it as a draft.
+// A person reads it, edits it and decides whether it goes to review. Nothing here sends a brief for review or approves one.
+// What the server enforces, whatever the model said: cited tags must be approved today, the status is draft, there are no internal inputs,
+// and anything the model assumed, left open or got wrong is written into draftNotes so the person sees it next to the draft.
+const fs = require('fs'), path = require('path');
+const { approvedMap, brandRules, offeringNames } = require('./exports');
+const { logged } = require('./llm');
+const { extractJson } = require('./ask');
+const briefs = require('./briefs');
+
+const VERSION = 'brief_draft_v1';
+const SYSTEM = fs.readFileSync(path.join(__dirname, '../prompts/brief_draft_prompt.md'), 'utf8').split(/^---$/m)[1].trim();
+const MAX_CONTEXT = Number(process.env.ROBINSON_BRIEF_MAX_CONTEXT) || 90000, MAX_TOKENS = Number(process.env.ROBINSON_BRIEF_MAX_TOKENS) || 6000;
+const nz = s => (s == null ? '' : String(s)).trim();
+const bad = (error, status = 400) => ({ status, body: { error } });
+const lines = (v, n, len) => (Array.isArray(v) ? v : []).map(x => nz(x).slice(0, len)).filter(Boolean).slice(0, n);
+const history = h => (Array.isArray(h) ? h : []).slice(-8).filter(m => m && typeof m.text === 'string' && (m.role === 'u' || m.role === 'a'))
+  .map(m => (m.role === 'u' ? 'Person: ' : 'Robinson: ') + m.text.slice(0, 1500));
+
+async function draft(ws, who, b, opts) {
+  const request = nz(b && b.request);
+  if (!request || request.length > 2000) return bad('Describe what the brief is for, in up to 2000 characters.');
+  const answer = nz(b.answer).slice(0, 6000), hist = history(b.history);
+  const map = await approvedMap(ws); if (!map.size) return bad('Nothing is approved yet, so there is nothing to build a brief on.', 409);
+
+  let size = 0, omitted = 0; const ents = [];
+  for (const e of map.values()) {
+    const line = e.tag + ' | ' + (e.input || '') + ' | ' + (e.name ? e.name + ': ' : '') + e.wording.replace(/\s*\n\s*/g, ' / ').slice(0, 700);
+    if (size + line.length > MAX_CONTEXT) { omitted++; continue; } size += line.length + 1; ents.push(line);
+  }
+  const meta = (await ws.get('meta', 'client')) || {}, off = await offeringNames(ws);
+  const system = SYSTEM.replace(/\{\{CLIENT\}\}/g, nz(meta.name) || 'a client');
+  const user = ['APPROVED ENTRIES (tag | input | entry)', '', ents.join('\n'), '', 'CURRENT OFFERINGS', '', off.current.join('\n') || '(none listed)', '',
+    hist.length ? 'CONVERSATION SO FAR\n' + hist.join('\n') + '\n' : '', answer ? 'ROBINSON\'S LAST ANSWER (may contain outside ideas, which are not facts)\n' + answer + '\n' : '', 'PERSON\'S REQUEST: ' + request].join('\n');
+
+  let raw;
+  try { raw = await logged(ws, opts.llm, 'brief_draft', VERSION, { system, user, maxTokens: MAX_TOKENS, meta: { by: who } }); }
+  catch (e) { return bad('The model call failed. No brief was saved. Try again.', 502); }
+  const j = extractJson(raw);
+  if (!j || typeof j !== 'object') return bad('The model did not return a brief in the expected format. No brief was saved. Try again.', 502);
+
+  const dropped = [], assumptions = lines(j.assumptions, 8, 300), open = lines(j.open, 8, 300);
+  const keep = (list, field) => [...new Set((Array.isArray(list) ? list : []).map(nz).filter(Boolean))].filter(t => { if (map.has(t)) return true; dropped.push({ field, tag: t }); return false; });
+  const type = briefs.TYPES[j.type] ? j.type : (assumptions.push('The type of brief was not clear, so it is set to Product launch. Change it if that is wrong.'), 'product_launch');
+  const c = j.cta && typeof j.cta === 'object' ? j.cta : {}, pk = c.pointsTo && typeof c.pointsTo === 'object' ? c.pointsTo : null;
+  let pointsTo = null;
+  if (pk && nz(pk.value)) {
+    if (pk.kind === 'entry') { if (map.has(nz(pk.value))) pointsTo = { kind: 'entry', value: nz(pk.value) }; else dropped.push({ field: 'call to action target', tag: nz(pk.value) }); }
+    else if (pk.kind === 'link') pointsTo = { kind: 'link', value: nz(pk.value) };
+  }
+  const a = j.audience && typeof j.audience === 'object' ? j.audience : {}, event = nz(a.event).slice(0, 400);
+  if (event) assumptions.push('The compelling event came from the conversation, not the harness: ' + event);
+  const anchor = j.anchor && typeof j.anchor === 'object' && nz(j.anchor.title) ? { title: nz(j.anchor.title), kind: nz(j.anchor.kind) } : null;
+  if (anchor) assumptions.push('The anchor asset came from the conversation, not the harness: ' + anchor.title);
+  const assets = (Array.isArray(j.assets) ? j.assets : []).filter(x => x && typeof x === 'object' && nz(x.title)).slice(0, 8)
+    .map(x => ({ kind: briefs.KINDS[x.kind] ? x.kind : 'other', title: nz(x.title), visibility: briefs.VIS[x.visibility] ? x.visibility : 'public', done: nz(x.done) }));
+  const request1 = request.slice(0, 200), title = nz(j.title).slice(0, 140) || 'Brief: ' + request1.slice(0, 80);
+  const value = { title, type, objective: nz(j.objective), keyMessages: keep(j.keyMessages, 'key messages'), proof: keep(j.proof, 'proof'), cta: { action: nz(c.action), pointsTo },
+    doNot: nz(j.doNot), audience: { who: keep(a.who, 'audience'), event }, anchor, assets, linked: [], internalInputs: [] };
+
+  // The model may not use a word the client bans. It is reported, not rewritten: a person decides what to do about it.
+  const rules = await brandRules(ws), where = { title: value.title, objective: value.objective, 'call to action': value.cta.action, 'when it is timely': event };
+  assets.forEach(x => { where['asset "' + x.title + '"'] = x.title + ' ' + x.done; });
+  const ruleHits = [];
+  for (const w of rules.never) { const re = new RegExp('(^|[^a-z0-9])' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '($|[^a-z0-9])', 'i');
+    for (const k of Object.keys(where)) if (re.test(where[k])) ruleHits.push({ word: w, where: k }); }
+
+  const made = await briefs.create(ws, who, value, { action: 'drafted by Robinson from Ask Robinson', note: request1 });
+  if (made.status !== 200) return bad('The draft could not be saved: ' + made.body.error, 502);
+  const need = briefs.missing(made.body).map(m => 'Add ' + m + ' before it can go to review.');
+  const notes = { request: request1, promptVersion: VERSION, assumptions, open: open.concat(need.filter(n => !open.includes(n))), dropped, rules: ruleHits, partial: omitted ? omitted + ' approved entries were left out of what the model saw because of size.' : null };
+  const rec = await ws.get('briefs', made.body.id); rec.draftNotes = notes; await ws.put('briefs', made.body.id, rec);
+  return { status: 200, body: { brief: Object.assign({}, made.body, { draftNotes: notes }), notes } };
+}
+module.exports = { draft, VERSION };

@@ -136,6 +136,16 @@
       h('p', { class: 'cap', style: 'margin:0 0 12px' }, 'Generated from this brief, one spec per asset. Not edited by hand. Agents may start only once the brief is approved. Internal inputs appear only in the spec of an asset they are approved for.'),
       S.spec ? h('pre', { class: 'spec' }, S.spec) : null); }
 
+  // What Robinson assumed, dropped and left open when it drafted this brief. Shown while the brief is a draft, gone once it is sent for review.
+  function draftCard(n) {
+    var list = function (title, rows, text) { return rows && rows.length ? h('div', { class: 'sec' }, h('p', { class: 'lab' }, title), rows.map(function (x) { return h('div', { style: 'margin:0 0 4px' }, '• ' + text(x)); })) : null; };
+    return h('div', { class: 'card' }, h('h2', null, 'Drafted by Robinson'),
+      h('p', { class: 'cap', style: 'margin:0 0 12px' }, 'From your request: "' + n.request + '". This is a proposal. The key messages and proof are approved entries; everything else is Robinson\'s suggestion. Read it all before you send it for review.'),
+      list('Decide or add before review', n.open, String), list('Robinson assumed', n.assumptions, String),
+      list('Removed because they are not approved entries', n.dropped, function (d) { return d.tag + ' (' + d.field + ')'; }),
+      list('Uses a word this client bans', n.rules, function (r) { return '"' + r.word + '" in ' + r.where; }),
+      n.partial ? h('p', { class: 'cap' }, n.partial) : null); }
+
   // ---- screens
   function render() {
     app.textContent = ''; var wrap = h('div', { class: 'wrap' }); app.appendChild(wrap);
@@ -160,6 +170,7 @@
     if (st === 'out_of_date') wrap.appendChild(h('div', { class: 'banner bad' }, 'Entries this brief was built on have changed since it was approved: ' + b.changed.map(function (c) { return c.tag + ' (' + c.why + ')'; }).join(', ') + '. Reopen it, update it and approve it again before anyone starts new work.'));
     if (b && st === 'draft' && b.review && b.review.decision === 'changes') wrap.appendChild(h('div', { class: 'banner warn' }, 'Changes requested by ' + b.review.by + ': ' + b.review.note));
     if (S.msg) wrap.appendChild(h('div', { class: 'banner', role: 'status' }, S.msg));
+    if (b && st === 'draft' && b.draftNotes) wrap.appendChild(draftCard(b.draftNotes));
     wrap.appendChild(h('div', { class: 'tabs', role: 'tablist' }, h('button', { class: 'tab' + (S.tab === 'brief' ? ' on' : ''), type: 'button', role: 'tab', onclick: function () { S.tab = 'brief'; render(); } }, 'Brief'), h('button', { class: 'tab' + (S.tab === 'agents' ? ' on' : ''), type: 'button', role: 'tab', onclick: function () { S.tab = 'agents'; render(); } }, 'For agents')));
     if (S.tab === 'agents') { wrap.appendChild(agents()); return; }
     wrap.appendChild(strategy(f)); wrap.appendChild(audience(f)); wrap.appendChild(execution(f)); wrap.appendChild(internal(f));

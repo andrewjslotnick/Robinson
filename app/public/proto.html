@@ -114,17 +114,21 @@ input[type=date].fld::-webkit-date-and-time-value{text-align:left}
 .irow.so .ic,.nav.so .ic{color:inherit}
 .side{display:flex;flex-direction:column}.side>*{flex:none}.side .so{margin-top:auto}
 .menu{position:fixed;top:60px;right:24px;z-index:40;width:280px;padding:8px}
-.askd{position:fixed;top:0;right:0;bottom:0;width:min(460px,100%);z-index:45;background:var(--card);box-shadow:-8px 0 40px #0000002e;display:flex;flex-direction:column}
-.askh{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 18px 10px}
-.askh h2{margin:0;font:700 22px/28px var(--sans)}
-.askm{flex:1;overflow:auto;padding:4px 18px 12px;display:flex;flex-direction:column;gap:14px}
-.askb{border-radius:16px;padding:10px 14px;font:400 15px/22px var(--sans);white-space:pre-wrap;max-width:92%}
+.askd{position:fixed;right:20px;bottom:20px;width:min(380px,calc(100% - 24px));max-height:min(620px,calc(100vh - 40px));z-index:45;background:var(--card);border-radius:22px;box-shadow:0 12px 48px #00000038,0 0 0 1px var(--line,#0000001a);display:flex;flex-direction:column;overflow:hidden}
+.askh{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px 6px}
+.askh h2{margin:0;font:700 17px/22px var(--sans)}
+.askm{flex:0 1 auto;min-height:0;overflow:auto;padding:2px 16px 8px;display:flex;flex-direction:column;gap:10px}
+.askb{border-radius:16px;padding:8px 13px;font:400 14px/21px var(--sans);white-space:pre-wrap;max-width:92%}
 .askb.u{background:var(--ink);color:var(--card);align-self:flex-end}
 .askb.a{background:var(--field);align-self:flex-start}
-.askf{padding:10px 18px 18px;display:flex;flex-direction:column;gap:8px}
-.askc{display:flex;flex-wrap:wrap;gap:8px}
-.asks{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font:400 12px/16px var(--sans);color:var(--ink-sub)}
+.askf{padding:6px 12px 12px;display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px}
+.askf textarea.fld{flex:1 1 200px;min-width:0;border-radius:23px;padding:11px 16px}
+.askf .row{flex:0 0 auto}
+.askc{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.asks{flex:1 0 100%;display:flex;align-items:center;gap:6px;flex-wrap:wrap;font:400 12px/16px var(--sans);color:var(--ink-sub)}
 .asks .pill{height:24px;padding:0 10px;font-size:12px;line-height:16px}
+.askm .ckbox{padding:8px 12px;margin:0;border-radius:12px}
+.askm details summary{cursor:pointer}
 .modalw{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;background:#0000004d;padding:16px}
 .modal{width:100%;max-width:420px;background:var(--card);border-radius:22px;padding:22px;display:flex;flex-direction:column;gap:12px;box-shadow:0 8px 40px #0000002e}
 .modal h2{margin:0;font:700 22px/28px var(--sans)}
@@ -2334,38 +2338,47 @@ function askApply(m){var p=m.prop;if(!p||p.state!=='new')return;var e0=S.entries
  var cp=e0?clone(e0):{key:p.key,live:null,pending:null},cur=cp.live,now=new Date().toISOString();
  cp.pending={value:p.value,source:'Ask Robinson, '+fmtD(now),by:'Robinson',at:now,evidence:[]};if(cur)cp.pending.kind='change';
  if(p.busy)return;p.busy=true;save(p.key,cp).then(function(ok){p.busy=false;if(ok===false){render();return;}p.state='sent';render();return logIt(p.key,'proposed',cur?cur.value:null,p.value,'Robinson');}).catch(function(e){p.busy=false;fail(e);});}
-function askMeta(x){var kids=[],r=x.rules||{rows:[],judged:[]},rows=r.rows||[],bad=rows.filter(function(q){return q.status==='fail';}),ok=rows.filter(function(q){return q.status==='pass';}),notes=rows.filter(function(q){return q.status==='note';});
- if(x.unparsed){kids.push(h('div',{class:'note'},'The answer did not come back in the expected format, so its sources and rules could not be checked.'));return h('div',{class:'ckbox'},kids);}
- kids.push(h('div',{class:'note'},x.sources&&x.sources.length?'Answered from: '+x.sources.map(function(s){return s.label;}).join('; ')+'.':(x.basis==='not_in_harness'?'The approved harness does not cover this.':'No approved entry was cited.')));
- if(x.outside&&x.outside.length){kids.push(h('div',{class:'note',style:'font-weight:700'},'Outside thinking, not from your harness (general knowledge, no web search, nothing here is current):'));
+function askMeta(x){var r=x.rules||{rows:[],judged:[]},rows=r.rows||[],bad=rows.filter(function(q){return q.status==='fail';}),ok=rows.filter(function(q){return q.status==='pass';}),notes=rows.filter(function(q){return q.status==='note';}),kids=[],more=[],n=x.sources?x.sources.length:0;
+ if(x.unparsed)return h('div',{class:'note'},'This answer could not be checked.');
+ kids.push(h('div',{class:'note'},n?'From '+n+' approved '+(n===1?'entry':'entries')+(bad.length?'. '+bad.length+' brand '+(bad.length===1?'rule':'rules')+' not met.':'.'):(x.basis==='not_in_harness'?'Your approved entries do not cover this.':x.basis==='outside_only'?'Outside ideas only. No approved entry backs this.':'No approved entry was cited.')));
+ if(x.outside&&x.outside.length){kids.push(h('div',{class:'note',style:'font-weight:700'},'Outside ideas (general knowledge, not from your brand, not current):'));
   x.outside.forEach(function(o){kids.push(h('div',{class:'note'},'- '+(o.kind==='practice'?'Common practice: ':'')+o.text));});}
- if(x.basis==='outside_only')kids.push(h('div',{class:'note'},'No approved entry backs this answer. It is outside thinking only.'));
- if(x.basis==='harness_and_inference')kids.push(h('div',{class:'note'},'Part of this answer is inferred from entries, not written in them.'));
- if(x.unverified&&x.unverified.length)kids.push(h('div',{class:'note',style:'color:var(--primary)'},'Cited but not in your approved entries: '+x.unverified.join('; ')+'.'));
- if(x.harness&&x.harness.partial)kids.push(h('div',{class:'note'},'Partial harness: '+x.harness.omitted+' approved input(s) were left out because of size.'));
- if(rows.length){kids.push(h('div',{class:'note'},'Checked by code against your approved entries: '+ok.length+' passed'+(bad.length?', '+bad.length+' failed':'')+'.'));
-  bad.forEach(function(q){kids.push(h('div',{class:'note',style:'color:var(--primary)'},q.rule+': '+q.detail));});
-  notes.forEach(function(q){kids.push(h('div',{class:'note'},q.detail));});}
- if((r.judged||[]).length)kids.push(h('div',{class:'note'},'Judged by the model, not verified: '+r.judged.map(function(q){return q.rule.split(':')[0]+' '+q.status.replace('_',' ')+(q.note?' ('+q.note+')':'');}).join('; ')+'.'));
+ bad.forEach(function(q){kids.push(h('div',{class:'note',style:'color:var(--primary)'},q.rule+': '+q.detail));});
+ if(x.unverified&&x.unverified.length)kids.push(h('div',{class:'note',style:'color:var(--primary)'},'Not in your approved entries: '+x.unverified.join('; ')+'.'));
+ if(n)more.push(h('div',{class:'note'},'Entries used: '+x.sources.map(function(s){return s.label;}).join('; ')+'.'));
+ if(x.basis==='harness_and_inference')more.push(h('div',{class:'note'},'Part of this is inferred from entries, not written in them.'));
+ if(x.harness&&x.harness.partial)more.push(h('div',{class:'note'},x.harness.omitted+' approved entries were left out because of size.'));
+ if(rows.length)more.push(h('div',{class:'note'},ok.length+' brand '+(ok.length===1?'rule':'rules')+' passed'+(bad.length?', '+bad.length+' failed':'')+'.'));
+ notes.forEach(function(q){more.push(h('div',{class:'note'},q.detail));});
+ if((r.judged||[]).length)more.push(h('div',{class:'note'},'Judged by the model, not verified: '+r.judged.map(function(q){return q.rule.split(':')[0]+' '+q.status.replace('_',' ')+(q.note?' ('+q.note+')':'');}).join('; ')+'.'));
+ if(more.length)kids.push(h('details',{class:'note'},h('summary',null,'Details'),more));
  return h('div',{class:'ckbox'},kids);}
 function askMsg(m){var kids=[h('div',{class:'askb '+(m.role==='u'?'u':'a')},m.text)];if(m.meta)kids.push(askMeta(m.meta));
  if(m.prop){var inp=BYKEY[m.prop.key],cat=CAT[inp.cat];
   kids.push(h('div',{class:'review-box'},h('b',null,'Proposed change: '+(cat?cat.name+' / ':'')+inp.name),h('div',{class:'note',style:'white-space:pre-wrap'},valText(m.prop.value,inp)),m.prop.reason?h('div',{class:'note'},m.prop.reason):null,
    m.prop.state==='new'?h('div',{class:'row'},pillBtn('Send to review',{pri:true,on:function(){askApply(m);}}),pillBtn('Dismiss',{txt:true,on:function(){m.prop.state='dismissed';render();}})):
    h('div',{class:'note'},m.prop.state==='sent'?'Sent to review. Approve it in '+inp.name+' before it goes live.':m.prop.state==='blocked'?'This input is already open for review. Approve or reject that first.':'Dismissed.')));}
- return h('div',{style:'display:flex;flex-direction:column;gap:8px'},kids);}
+ if(m.role==='a'&&m.meta&&m.meta.answered!==false&&!m.meta.unparsed&&window.robinsonBrief)kids.push(askBriefRow(m));return h('div',{style:'display:flex;flex-direction:column;gap:8px'},kids);}
+function askBrief(m){var A=S.ask,i=A.msgs.indexOf(m),k=i-1;while(k>=0&&A.msgs[k].role!=='u')k--;if(k<0||(m.brief&&m.brief.busy))return;
+ var q=A.msgs[k].text,x=m.meta||{},ans=m.text+(x.outside&&x.outside.length?'\n'+x.outside.map(function(o){return '- '+o.text;}).join('\n'):'');
+ m.brief={busy:true};render();
+ window.robinsonBrief(S.cid,q,ans,A.msgs.slice(Math.max(0,k-8),k)).then(function(r){m.brief={done:r.brief.id};render();location.href='/briefs?c='+encodeURIComponent(S.cid)+'#'+encodeURIComponent(r.brief.id);}).catch(function(e){m.brief={err:String(e&&e.message||'The brief was not drafted.')};render();});}
+function askBriefRow(m){var b=m.brief||{};
+ if(b.busy)return h('div',{class:'note'},'Drafting your brief. This can take a minute.');
+ if(b.done)return h('div',{class:'note'},'Draft saved. Opening it.');
+ return h('div',{class:'row'},pillBtn('Draft a brief from this',{on:function(){askBrief(m);}}),b.err?h('div',{class:'note',style:'color:var(--primary)'},b.err):null);}
 function askPanel(){var A=S.ask;if(!A.open)return null;
- var starters=['Summarize our voice in three lines.','What is missing before an offer page can be drafted?','Which entries are open for review?'];
+ var starters=[['Pitch a campaign for our main product','Pitch me a campaign for our main product to our ideal customer: the big idea, the angle and the assets to make.','outside'],['Tell our story in 30 seconds','Tell our brand story in about 30 seconds of speaking, using only approved entries.','harness'],['Which proof points land hardest?','Which of our proof points would land hardest with our ideal customer, and why?','harness'],['Write three headlines in our voice','Write three headlines for our main offer in our voice, following our wording rules.','harness']];
  return h('div',{class:'askd',role:'dialog','aria-label':'Ask Robinson'},
   h('div',{class:'askh'},h('h2',null,'Ask Robinson'),pillBtn('Close',{txt:true,on:askToggle})),
   h('div',{class:'askm'},
-   !A.msgs.length?h('div',{class:'note'},'Ask about approved entries, or ask for a change. A change goes to review and is not live until someone approves it.'):null,
-   !A.msgs.length?h('div',{class:'askc'},starters.map(function(s){return pillBtn(s,{on:function(){askSend(s);}});})):null,
-   A.msgs.map(askMsg),A.busy?h('div',{class:'note'},'Reading the harness.'):null),
+   !A.msgs.length?h('div',{class:'note'},'Ask about your brand, or have Robinson draft something from it.'):null,
+   !A.msgs.length?h('div',{class:'askc'},starters.map(function(s){return pillBtn(s[0],{on:function(){S.ask.mode=s[2];askSend(s[1]);}});})):null,
+   A.msgs.map(askMsg),A.busy?h('div',{class:'note'},'Thinking...'):null),
   h('div',{class:'askf'},
-   h('textarea',{class:'fld','data-f':'ask.draft',rows:2,placeholder:'Ask a question or request a change','aria-label':'Message to Robinson',value:A.draft,oninput:function(ev){A.draft=ev.target.value;},onkeydown:function(ev){if(ev.key==='Enter'&&!ev.shiftKey){ev.preventDefault();A.draft=ev.target.value;askSend(A.draft);}}}),
+   h('textarea',{class:'fld one','data-f':'ask.draft',rows:1,placeholder:'Ask anything about your brand','aria-label':'Message to Robinson',value:A.draft,oninput:function(ev){A.draft=ev.target.value;},onkeydown:function(ev){if(ev.key==='Enter'&&!ev.shiftKey){ev.preventDefault();A.draft=ev.target.value;askSend(A.draft);}}}),
    h('div',{class:'row'},pillBtn('Send',{pri:true,dis:A.busy,on:function(){askSend(A.draft);}})),
-   h('div',{class:'asks'},h('span',null,'Answers from'),pillBtn('Harness only',{pri:S.ask.mode!=='outside',on:function(){S.ask.mode='harness';render();}}),pillBtn('Harness and outside',{pri:S.ask.mode==='outside',on:function(){S.ask.mode='outside';render();}}))));}
+   h('div',{class:'asks'},h('span',null,'Answer from'),pillBtn('Brand only',{pri:S.ask.mode!=='outside',on:function(){S.ask.mode='harness';render();}}),pillBtn('Brand + outside',{pri:S.ask.mode==='outside',on:function(){S.ask.mode='outside';render();}}))));}
 function topbar(){
  var c=client();
  return h('div',{class:'top'},
