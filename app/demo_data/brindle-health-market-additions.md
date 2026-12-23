@@ -1,7 +1,7 @@
 # Brindle Health · Market (additions)
 
 Demo data. Brindle Health is a fictional client, and everything below is invented for demonstrations of Robinson. It has no figures, customer names or outside sources.
-Format matches the other Brindle files, so it can be added through Add sources on the Home screen. Each entry goes through the conflict check and needs a person to approve it.
+Format matches the other Brindle files. Source reading (Add sources, Run Robinson) is not live in production, so copy these into Brand Harness, Audience by hand. Each entry goes through the conflict check and needs a person to approve it.
 
 ## Ideal customer
 
