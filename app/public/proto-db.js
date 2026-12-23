@@ -6,7 +6,8 @@
   var cache = {}, subs = {}, queue = Promise.resolve();
   // Signed out: go to the sign-in page before the prototype boots, so it never falls back to its in-memory store.
   (function () { var x = new XMLHttpRequest(); x.open('GET', '/api/me', false); try { x.send(); } catch (e) {}
-    if (x.status === 401) { location.replace('/signin?next=' + encodeURIComponent(location.pathname + location.hash)); } })();
+    if (x.status === 401) { location.replace('/signin?next=' + encodeURIComponent(location.pathname + location.hash)); }
+    else if (x.status === 200) { try { window.robinsonMe = JSON.parse(x.responseText); } catch (e) {} } })();
   function url(p) { if (p === 'clients') return '/api/store/clients'; var m = p.split('/'); return '/api/clients/' + m[1] + '/store/' + m.slice(2).join('/'); }
   function req(u, method, body) { return fetch(u, { method: method || 'GET', headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined }).then(function (r) {
     if (r.status === 401) { location.replace('/signin?next=' + encodeURIComponent(location.pathname + location.hash)); throw new Error('signed out'); }

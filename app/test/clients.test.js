@@ -13,7 +13,7 @@ test.before(async () => { server.mailer.send = async (to, link) => sent.push(lin
   await new Promise(r => server.listen(0, '127.0.0.1', r)); base = 'http://127.0.0.1:' + server.address().port; });
 test.after(async () => { server.close(); await close(); });
 async function cookie(email) { sent.length = 0; await fetch(base + '/auth/request', { method: 'POST', body: JSON.stringify({ email }) });
-  return (await fetch(sent[0].replace('http://127.0.0.1:3000', base), { redirect: 'manual' })).headers.get('set-cookie').split(';')[0]; }
+  return (await require('./helpers').redeem(sent[0], base)).cookie; }
 const put = (c, id, data) => fetch(base + '/api/store/clients/' + id, { method: 'PUT', headers: { cookie: c }, body: JSON.stringify({ data }) }).then(async r => ({ s: r.status, j: await r.json() }));
 const me = async c => (await fetch(base + '/api/me', { headers: { cookie: c } })).json();
 const listed = async c => (await (await fetch(base + '/api/store/clients', { headers: { cookie: c } })).json()).map(x => x.id);
@@ -24,12 +24,12 @@ test('a member without the role cannot create a client, and nothing is created',
   assert.equal(r.s, 403); assert.match(r.j.error, /administrator/);
   assert.ok(!(await workspace('newco').get('meta', 'client')), 'no profile written');
   assert.equal(await auth.hasMembers('newco'), false);
-  assert.deepEqual((await me(c)).can, { createClient: false });
+  assert.deepEqual((await me(c)).can, { createClient: false, invite: false });
 });
 
 test('an admin creates a client, becomes its owner, and nobody else sees it', async () => {
   const c = await cookie('boss@x.com');
-  assert.deepEqual((await me(c)).roles, ['admin']); assert.deepEqual((await me(c)).can, { createClient: true });
+  assert.deepEqual((await me(c)).roles, ['admin']); assert.deepEqual((await me(c)).can, { createClient: true, invite: true });
   const r = await put(c, 'brindle-health', { name: ' Brindle Health ', createdAt: '2026-12-21T00:00:00Z', junk: 'x', accent: 'Teal' });
   assert.equal(r.s, 200); assert.equal(r.j.created, true);
   const meta = await workspace('brindle-health').get('meta', 'client');

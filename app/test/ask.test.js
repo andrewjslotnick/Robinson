@@ -34,7 +34,7 @@ test.before(async () => {
   await new Promise(r => setTimeout(r, 400)); });
 test.after(async () => { server.close(); await close(); });
 async function cookie(email) { sent.length = 0; await fetch(base + '/auth/request', { method: 'POST', body: JSON.stringify({ email }) });
-  return (await fetch(sent[0].replace('http://127.0.0.1:3000', base), { redirect: 'manual' })).headers.get('set-cookie').split(';')[0]; }
+  return (await require('./helpers').redeem(sent[0], base)).cookie; }
 const ask = async (q, extra, who = 'a@x.com', client = 'ca') => { const c = await cookie(who);
   const r = await fetch(base + '/api/clients/' + client + '/ask', { method: 'POST', headers: { cookie: c }, body: JSON.stringify(Object.assign({ question: q, catalog, history: [] }, extra)) }); return { s: r.status, j: await r.json() }; };
 const model = o => JSON.stringify(Object.assign({ answered: true, answer: 'Hospitals lose revenue to denials. (Brand Purpose / Mission)', sources: ['purpose.mission'], proposal: null, judged: [] }, o));

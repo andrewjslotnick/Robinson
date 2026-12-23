@@ -38,7 +38,8 @@ Decision: stop hand-building the v4 screens and host the prototype itself (`ui_r
 - Global roles live in `user_roles`, separate from per-client `memberships`. `auth.ROLES` maps a role to permissions (`admin` -> `client.create`); code checks permissions with `auth.can(email, 'client.create')`, never role names. A new role is one line in `ROLES`; assigning it is `auth.grantRole(email, role)`; removing it is `auth.revokeRole`.
 - `ROBINSON_ADMINS="email,email"` grants `admin` at first use after a deploy. It only adds. Removal needs `revokeRole` (no UI for role management yet).
 - `PUT /api/store/clients/:id` is what the prototype's "New client" button calls. A new client needs `client.create`; the creator becomes its `owner` member and a `client-created` log entry is written. An existing client can be updated only by its members (name, website, accent, v2Closed; the creation date is fixed). An admin cannot take over an existing client. Clients cannot be deleted here.
-- `/api/me` now returns `roles` and `can.createClient`.
+- `/api/me` now returns `roles`, `can.createClient` and `can.invite`.
+- Advisor access (Dec 23): `admin` also holds `member.invite`. `/invite` and `/api/clients/:id/members` let an admin invite by email (7 day link), list and remove people. The user chose email links over the mockup's passwords. The emailed link opens a Continue page; the link is used up only by the button (POST), so mail scanners cannot burn it. The account menu in `/proto` gets Invite someone (admins) and a working Sign out; `APPROVER` is the signed-in email.
 - The prototype generates ids like `cmxxcy928`, so data imported into a client created this way must target that generated id.
 
 ## Prototype patches (scripts/proto_patches.js)
@@ -102,6 +103,7 @@ Open: the first output to ship (brand context pack versus brief); whether the fi
 
 ## Deployed versions (production, newest first)
 Each promotion is a READY preview of the commit. Details of each change are in its commit message.
+- `7624ad7` Sidebar: Activity, Starter set and Records are one Log item (production since Dec 23, `dpl_7s4udPuEkUxvGM8qc1Mn2X7KkMtD`; rollback target `dpl_G2EPWZmhx7CH8PCixpi6vUt1PHzo`).
 - `8be5431` Export screen live in `/proto`, brand context pack, Briefs (production since Dec 23, `dpl_G2EPWZmhx7CH8PCixpi6vUt1PHzo`, a promotion of preview `dpl_C8gfNW1gjEZ3Y6jTMhDcn91Rf3aZ`; rollback target is `dpl_3XTHNpFbLTkGMCpu8eEkCTfQMH4o`). Checked on production, read-only: `/briefs` and `/proto` serve the new code, the context pack downloads for both clients (Brindle 43 entries, Grain House 161), the generic store answers 404 for `briefs`. A brief was not created on production, so as not to add test data to a client; the full brief flow was driven in a local browser and by 7 server tests.
 - `36ae2c7` Outside mode declines off-topic questions; judged rules that say they do not apply are dropped (production since Dec 22, `dpl_3XTHNpFbLTkGMCpu8eEkCTfQMH4o`; 8 questions re-run on Brindle).
 - `6368dfa` Ask Robinson harness and outside mode (production since Dec 22, deployment `dpl_CHSUdFWqyui4H9kPTS7NXLBGv9WG`, aliased to robinson-sigma.vercel.app; 8 live questions run, see `README.md`).

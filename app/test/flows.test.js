@@ -12,7 +12,7 @@ test.before(async () => {
   await auth.grant('a@x.com', 'gh'); const sent = []; server.mailer.send = async (t, l) => sent.push(l);
   await new Promise(r => server.listen(0, '127.0.0.1', r)); base = 'http://127.0.0.1:' + server.address().port;
   await fetch(base + '/auth/request', { method: 'POST', body: JSON.stringify({ email: 'a@x.com' }) });
-  cookie = (await fetch(sent[0].replace('http://127.0.0.1:3000', base), { redirect: 'manual' })).headers.get('set-cookie').split(';')[0]; });
+  cookie = (await require('./helpers').redeem(sent[0], base)).cookie; });
 test.after(async () => { server.close(); await close(); });
 const post = async (p, b) => { const r = await fetch(base + '/api/clients/gh' + p, { method: 'POST', headers: { cookie }, body: JSON.stringify(b) }); return { s: r.status, j: await r.json() }; };
 const NEW = { type: 'claim', input: 'narrative.how', wording: 'Every Grain House engagement starts with a two week audit of the client brand assets.', sourceDate: '2026-12-17' };

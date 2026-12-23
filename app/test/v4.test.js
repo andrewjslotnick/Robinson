@@ -11,7 +11,7 @@ test.before(async () => { server.mailer.send = async (to, link) => sent.push(lin
   await new Promise(r => server.listen(0, '127.0.0.1', r)); base = 'http://127.0.0.1:' + server.address().port; });
 test.after(async () => { server.close(); await close(); });
 async function cookie(email) { sent.length = 0; await fetch(base + '/auth/request', { method: 'POST', body: JSON.stringify({ email }) });
-  return (await fetch(sent[0].replace('http://127.0.0.1:3000', base), { redirect: 'manual' })).headers.get('set-cookie').split(';')[0]; }
+  return (await require('./helpers').redeem(sent[0], base)).cookie; }
 
 test('v4 page and assets are served with their own content types', async () => {
   for (const [p, t] of [['/v4', 'text/html'], ['/v4.css', 'text/css'], ['/catalog.js', 'text/javascript'], ['/v4.js', 'text/javascript'], ['/', 'text/html']]) {

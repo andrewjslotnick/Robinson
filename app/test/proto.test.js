@@ -30,11 +30,11 @@ test('proto.html is the prototype file plus one script tag, so a re-sync cannot 
 
 test('sign-in returns to the page asked for, and only to a path on this site', async () => {
   const back = async next => { sent.length = 0; await request('a@x.com', next);
-    return (await fetch(sent[0].replace('http://127.0.0.1:3000', base), { redirect: 'manual' })).headers.get('location'); };
+    return (await require('./helpers').redeem(sent[0], base)).body.next; };
   assert.equal(await back('/proto'), '/proto');
-  assert.equal(await back(undefined), '/');
+  assert.equal(await back(undefined), '/proto');
   for (const bad of ['https://evil.example/x', '//evil.example', 'javascript:alert(1)', '/a b', '/\\evil.example'])
-    assert.equal(await back(bad), '/', 'refused: ' + bad);
+    assert.equal(await back(bad), '/proto', 'refused: ' + bad);
 });
 
 test('the stand-in sets text, never markup, in its dialog', () => {

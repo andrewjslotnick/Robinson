@@ -12,7 +12,7 @@ test.before(async () => { server.mailer.send = async (to, link) => sent.push(lin
   await new Promise(r => server.listen(0, '127.0.0.1', r)); base = 'http://127.0.0.1:' + server.address().port; });
 test.after(async () => { server.close(); await close(); });
 async function cookie(email) { sent.length = 0; await fetch(base + '/auth/request', { method: 'POST', body: JSON.stringify({ email }) });
-  return (await fetch(sent[0].replace('http://127.0.0.1:3000', base), { redirect: 'manual' })).headers.get('set-cookie').split(';')[0]; }
+  return (await require('./helpers').redeem(sent[0], base)).cookie; }
 const rec = (tag, extra) => Object.assign({ tag, type: 'claim', name: null, wording: 'A plain statement about audits.', status: 'pending', rev: 1, legacy: { key: 'narrative.how' }, sourceDate: '2026-12-17' }, extra);
 const call = (c, method, p, b) => fetch(base + '/api/clients/ca/store/' + p, { method, headers: { cookie: c }, body: b ? JSON.stringify(b) : undefined }).then(async r => ({ s: r.status, j: await r.json() }));
 

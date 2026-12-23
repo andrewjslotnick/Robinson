@@ -11,7 +11,7 @@ const run = async (sql, args) => (await db()).execute({ sql, args });
 
 // Global roles, separate from per-client membership. A role is a named bundle of permissions; code asks about permissions, never about role names,
 // so a new role is one line here and assigning it to someone is one call to grantRole.
-const ROLES = { admin: ['client.create'] };
+const ROLES = { admin: ['client.create', 'member.invite'] };
 async function grantRole(email, role) { email = norm(email);
   if (!ROLES[role]) throw new Error('unknown role ' + role);
   await run('INSERT OR IGNORE INTO users VALUES(?,?)', [email, new Date().toISOString()]); // a role holder can sign in even with no client yet
@@ -25,9 +25,9 @@ async function grant(email, clientId, role) { email = norm(email);
   await run('INSERT OR IGNORE INTO users VALUES(?,?)', [email, new Date().toISOString()]);
   await run('INSERT OR REPLACE INTO memberships VALUES(?,?,?)', [email, clientId, role || 'member']); }
 // Only invited users get a link. Returns the raw token (for the mailer) or null; callers must answer identically either way.
-async function requestLink(email, now = Date.now()) { email = norm(email);
+async function requestLink(email, now = Date.now(), ttl = LINK_TTL_MS) { email = norm(email);
   if (!(await one('SELECT 1 AS x FROM users WHERE email=?', [email]))) return null;
-  const t = rnd(); await run('INSERT INTO links VALUES(?,?,?,0)', [sha(t), email, now + LINK_TTL_MS]); return t; }
+  const t = rnd(); await run('INSERT INTO links VALUES(?,?,?,0)', [sha(t), email, now + ttl]); return t; }
 async function redeem(token, now = Date.now()) {
   const r = await one('SELECT * FROM links WHERE hash=?', [sha(String(token))]);
   if (!r || r.used || r.expires < now) return null;
@@ -37,7 +37,9 @@ async function userFor(session, now = Date.now()) { if (!session) return null;
   const r = await one('SELECT email, expires FROM sessions WHERE hash=?', [sha(String(session))]);
   return r && r.expires >= now ? r.email : null; }
 async function logout(session) { if (session) await run('DELETE FROM sessions WHERE hash=?', [sha(String(session))]); }
+async function membersOf(clientId) { return (await run('SELECT email, role FROM memberships WHERE clientId=? ORDER BY email', [clientId])).rows.map(r => ({ email: r.email, role: r.role })); }
+async function revoke(email, clientId) { const r = await run('DELETE FROM memberships WHERE email=? AND clientId=?', [norm(email), clientId]); return r.rowsAffected > 0; }
 async function canAccess(email, clientId) { return !!email && !!(await one('SELECT 1 AS x FROM memberships WHERE email=? AND clientId=?', [email, clientId])); }
 async function clientsOf(email) { return (await run('SELECT clientId FROM memberships WHERE email=? ORDER BY clientId', [email])).rows.map(r => r.clientId); }
 const cookie = req => (String(req.headers.cookie || '').match(/(?:^|;\s*)rob_session=([^;]+)/) || [])[1];
-module.exports = { ROLES, grantRole, revokeRole, rolesOf, can, hasMembers, grant, requestLink, redeem, userFor, logout, canAccess, clientsOf, cookie, LINK_TTL_MS };
+module.exports = { ROLES, grantRole, revokeRole, rolesOf, can, hasMembers, grant, membersOf, revoke, requestLink, redeem, userFor, logout, canAccess, clientsOf, cookie, LINK_TTL_MS };

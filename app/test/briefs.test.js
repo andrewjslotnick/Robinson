@@ -23,7 +23,7 @@ test.before(async () => {
   const recs = await ws.records(); for (const r of recs) { const k = r.legacy && r.legacy.key; if (k) tags[k + ':' + r.status] = r.tag; } });
 test.after(async () => { server.close(); await close(); });
 async function cookie(email) { sent.length = 0; await fetch(base + '/auth/request', { method: 'POST', body: JSON.stringify({ email }) });
-  return (await fetch(sent[0].replace('http://127.0.0.1:3000', base), { redirect: 'manual' })).headers.get('set-cookie').split(';')[0]; }
+  return (await require('./helpers').redeem(sent[0], base)).cookie; }
 const call = async (method, p, b, who = 'a@x.com', client = 'ca') => { const c = await cookie(who);
   const r = await fetch(base + '/api/clients/' + client + p, { method, headers: { cookie: c, 'content-type': 'application/json' }, body: method === 'GET' ? undefined : JSON.stringify(b || {}) });
   const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch (e) {} return { s: r.status, j, t, h: r.headers }; };

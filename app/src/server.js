@@ -10,12 +10,14 @@ const store = require('./store'), ask = require('./ask'), pieces = require('./pi
 const clients = require('./clients');
 const bootstrap = require('./bootstrap');
 // Mailer: Resend when RESEND_API_KEY is set (sender in ROBINSON_MAIL_FROM), console when ROBINSON_MAILER=console, otherwise nothing is sent.
-const mailer = { send: async (to, link) => {
+const mailer = { send: async (to, link, opts) => {
   if (process.env.ROBINSON_MAILER === 'console') console.log('sign-in link for', to, link);
   const key = process.env.RESEND_API_KEY || process.env.Robinson_Key; // Robinson_Key: the name it was first saved under
   if (!key) return;
   const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { authorization: 'Bearer ' + key, 'content-type': 'application/json' },
-    body: JSON.stringify({ from: process.env.ROBINSON_MAIL_FROM, to: [to], subject: 'Your Robinson sign-in link', text: 'Sign in to Robinson: ' + link + '\n\nThe link works once and expires in 15 minutes. If you did not ask for it, ignore this email.' }) });
+    body: JSON.stringify({ from: process.env.ROBINSON_MAIL_FROM, to: [to], subject: opts && opts.invite ? opts.invite.by + ' invited you to Robinson' : 'Your Robinson sign-in link', text: opts && opts.invite
+      ? opts.invite.by + ' gave you access to ' + opts.invite.client + ' on Robinson.\n\nOpen it: ' + link + '\n\nThe link works once and lasts 7 days. After that, ask for a new one at ' + baseUrl() + '/signin.'
+      : 'Sign in to Robinson: ' + link + '\n\nThe link works once and expires in 15 minutes. If you did not ask for it, ignore this email.' }) });
   if (!r.ok) console.error('mail failed', r.status, (await r.text()).slice(0, 200));
 } };
 const baseUrl = () => process.env.ROBINSON_BASE_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? 'https://' + process.env.VERCEL_PROJECT_PRODUCTION_URL : 'http://127.0.0.1:3000');
@@ -36,16 +38,20 @@ const handler = async (req, res) => {
       if (t) await server.mailer.send(String(email).trim().toLowerCase(), baseUrl() + '/auth/callback?token=' + t + (safeNext(b0.next) ? '&next=' + encodeURIComponent(safeNext(b0.next)) : ''));
       return send(res, 200, { ok: true });
     }
+    // Opening the emailed link only shows a Continue button: mail scanners that fetch the link must not use it up. The POST below does.
     if (req.method === 'GET' && u.pathname === '/auth/callback') {
-      const s = await auth.redeem(u.searchParams.get('token'));
+      res.writeHead(302, { location: '/signin?token=' + encodeURIComponent(u.searchParams.get('token') || '') + (safeNext(u.searchParams.get('next')) ? '&next=' + encodeURIComponent(safeNext(u.searchParams.get('next'))) : '') }); return res.end();
+    }
+    if (req.method === 'POST' && u.pathname === '/auth/callback') {
+      const b1 = await body(req), s = await auth.redeem(b1.token);
       if (!s) return send(res, 401, { error: 'link invalid or expired' });
-      res.writeHead(302, { 'set-cookie': `rob_session=${s}; HttpOnly; SameSite=Lax; Path=/; Max-Age=1209600${(process.env.NODE_ENV === 'production' || process.env.VERCEL) ? '; Secure' : ''}`, location: safeNext(u.searchParams.get('next')) || '/' }); return res.end();
+      return send(res, 200, { ok: true, next: safeNext(b1.next) || '/proto' }, 'application/json', { 'set-cookie': `rob_session=${s}; HttpOnly; SameSite=Lax; Path=/; Max-Age=1209600${(process.env.NODE_ENV === 'production' || process.env.VERCEL) ? '; Secure' : ''}` });
     }
     if (req.method === 'POST' && u.pathname === '/auth/logout') { await auth.logout(auth.cookie(req)); return send(res, 200, { ok: true }); }
     if (p[0] === 'api') {
       const me = await auth.userFor(auth.cookie(req));
       if (!me) return send(res, 401, { error: 'sign in required' });
-      if (p[1] === 'me') return send(res, 200, { email: me, clients: await auth.clientsOf(me), roles: await auth.rolesOf(me), can: { createClient: await auth.can(me, 'client.create') } });
+      if (p[1] === 'me') return send(res, 200, { email: me, clients: await auth.clientsOf(me), roles: await auth.rolesOf(me), can: { createClient: await auth.can(me, 'client.create'), invite: await auth.can(me, 'member.invite') } });
       if (p[1] === 'store' && p[2] === 'clients' && p[3]) { // the prototype's client profile: create (admin only) and update (members)
         if (req.method === 'PUT') { const r = await clients.put(me, decodeURIComponent(p[3]), (await body(req)).data); return send(res, r.status, r.body); }
         return send(res, 405, { error: 'method not allowed' });
@@ -59,6 +65,26 @@ const handler = async (req, res) => {
     }
     if (p[0] === 'api' && p[1] === 'clients' && p[2]) {
       const ws = workspace(p[2]);
+      if (p[3] === 'members') { // who can open this client: an admin invites by email and can remove people
+        const who = await auth.userFor(auth.cookie(req));
+        if (!(await auth.can(who, 'member.invite'))) return send(res, 403, { error: 'only an administrator can manage who has access' });
+        if (req.method === 'GET' && !p[4]) return send(res, 200, await auth.membersOf(p[2]));
+        if (req.method === 'POST' && !p[4]) {
+          const email = String((await body(req)).email || '').trim().toLowerCase();
+          if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 200) return send(res, 400, { error: 'enter a valid email address' });
+          await auth.grant(email, p[2], 'member');
+          const t = await auth.requestLink(email, Date.now(), 7 * 864e5), name = ((await ws.get('meta', 'client')) || {}).name || p[2];
+          await server.mailer.send(email, baseUrl() + '/auth/callback?token=' + t + '&next=' + encodeURIComponent('/proto'), { invite: { by: who, client: name } });
+          await ws.put('meta', 'invite-' + Date.now().toString(36), { at: new Date().toISOString(), by: who, email });
+          return send(res, 200, { ok: true, email });
+        }
+        if (req.method === 'DELETE' && p[4]) {
+          const email = decodeURIComponent(p[4]).toLowerCase();
+          if (email === who) return send(res, 409, { error: 'you cannot remove your own access' });
+          return send(res, 200, { ok: true, removed: await auth.revoke(email, p[2]) });
+        }
+        return send(res, 405, { error: 'method not allowed' });
+      }
       if (req.method === 'GET' && p[3] === 'records') return send(res, 200, await ws.records());
       if (p[3] === 'store' && p[4]) {
         const m = req.method === 'PUT' || req.method === 'DELETE' || req.method === 'GET' ? req.method : null;
@@ -88,7 +114,7 @@ const handler = async (req, res) => {
       }
     }
     if (req.method === 'GET') {
-      const f = path.join(PUBLIC, u.pathname === '/v4' ? 'v4.html' : u.pathname === '/proto' ? 'proto.html' : u.pathname === '/briefs' ? 'briefs.html' : u.pathname === '/signin' ? 'signin.html' : (p.join('/') || 'index.html'));
+      const f = path.join(PUBLIC, u.pathname === '/v4' ? 'v4.html' : u.pathname === '/proto' ? 'proto.html' : u.pathname === '/briefs' ? 'briefs.html' : u.pathname === '/invite' ? 'invite.html' : u.pathname === '/signin' ? 'signin.html' : (p.join('/') || 'index.html'));
       if (f.startsWith(PUBLIC + path.sep) && fs.existsSync(f) && fs.statSync(f).isFile()) return send(res, 200, fs.readFileSync(f), MIME[path.extname(f)] || 'text/html; charset=utf-8');
     }
     send(res, 404, { error: 'not found' });

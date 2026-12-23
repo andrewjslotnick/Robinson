@@ -11,16 +11,15 @@ test.before(async () => { server.mailer.send = async (to, link) => sent.push({ t
 test.after(async () => { server.close(); await close(); });
 const post = (p, b, h) => fetch(base + p, { method: 'POST', headers: { 'content-type': 'application/json', ...h }, body: JSON.stringify(b || {}) });
 async function signIn(email) { sent.length = 0; await post('/auth/request', { email });
-  const link = sent[0].link.replace('http://127.0.0.1:3000', base);
-  const r = await fetch(link, { redirect: 'manual' }); return { r, cookie: (r.headers.get('set-cookie') || '').split(';')[0] }; }
+  const r = await require('./helpers').redeem(sent[0].link, base); return { r, cookie: r.cookie }; }
 
 test('api requires sign-in', async () => assert.equal((await fetch(base + '/api/clients/client-a/records')).status, 401));
 test('uninvited email gets same answer and no link', async () => {
   sent.length = 0; const r = await post('/auth/request', { email: 'nobody@x.com' });
   assert.equal(r.status, 200); assert.equal(sent.length, 0); });
 test('magic link signs in once; reuse fails', async () => {
-  const { r, cookie } = await signIn('A@x.com'); assert.equal(r.status, 302); assert.match(cookie, /^rob_session=/);
-  assert.equal((await fetch(sent[0].link.replace('http://127.0.0.1:3000', base))).status, 401); });
+  const { r, cookie } = await signIn('A@x.com'); assert.equal(r.status, 200); assert.match(cookie, /^rob_session=/);
+  assert.equal((await require('./helpers').redeem(sent[0].link, base)).status, 401); });
 test('client A user reads A, is refused B', async () => {
   const { cookie } = await signIn('a@x.com'), h = { cookie };
   const ok = await fetch(base + '/api/clients/client-a/records', { headers: h }); assert.equal(ok.status, 200); assert.equal((await ok.json())[0].wording, 'secret A');
