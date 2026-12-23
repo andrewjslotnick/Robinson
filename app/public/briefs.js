@@ -87,9 +87,11 @@
     if (r.s !== 200) { say((r.j && r.j.error) || 'Not done.'); return; } S.cur = r.j; S.f = copyOf(r.j); S.dirty = false; S.msg = ok; S.spec = null; loadClient().then(render); }); }
   var withSave = function (fn) { return function () { if (S.busy) return; S.busy = true; (S.dirty || !S.cur ? save() : Promise.resolve(S.cur)).then(function (b) { S.busy = false; if (b) fn(); }).catch(function () { S.busy = false; }); }; };
   function download(name, blob) { var u = URL.createObjectURL(blob), a = h('a', { href: u, download: name }); document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 4000); }
-  function exportSpec() { if (!S.asset) { say('Add an asset first.'); return; } api('GET', '/briefs/' + encodeURIComponent(S.cur.id) + '/export/spec?download=1&asset=' + encodeURIComponent(S.asset)).then(function (r) {
+  // The asset the agent spec is for: the one chosen on the For agents tab, else the first. A brief built in this visit has none chosen yet, and a saved asset can be renamed.
+  var pickAsset = function () { var a = S.cur && S.cur.assets || []; return a.some(function (x) { return x.id === S.asset; }) ? S.asset : (a[0] && a[0].id) || ''; };
+  function exportSpec() { S.asset = pickAsset(); if (!S.asset) { say('Add an asset first.'); return; } api('GET', '/briefs/' + encodeURIComponent(S.cur.id) + '/export/spec?download=1&asset=' + encodeURIComponent(S.asset)).then(function (r) {
     if (r.s !== 200) { say((r.j && r.j.error) || 'Not exported.'); return; } var n = ((r.r.headers.get('content-disposition') || '').match(/filename="([^"]+)"/) || [])[1] || 'spec.json'; download(n, new Blob([r.t], { type: 'application/json' })); say('Saved ' + n + '.'); }); }
-  function loadSpec() { if (!S.cur || !S.asset) { S.spec = null; return; } var id = S.cur.id, a = S.asset;
+  function loadSpec() { if (S.cur) S.asset = pickAsset(); if (!S.cur || !S.asset) { S.spec = null; return; } var id = S.cur.id, a = S.asset;
     api('GET', '/briefs/' + encodeURIComponent(id) + '/export/spec?asset=' + encodeURIComponent(a)).then(function (r) { if (S.cur && S.cur.id === id && S.asset === a) { S.spec = r.s === 200 ? JSON.stringify(r.j, null, 2) : ((r.j && r.j.error) || 'No spec.'); render(); } }); }
 
   // ---- parts
@@ -145,7 +147,7 @@
       h('p', { class: 'cap' }, 'Written by the author and approved with the brief, for the assets above only. Not on the shared document, and not in the spec for any other asset. Everyone signed in to this client can see it here.')); }
   function agents() {
     if (!S.cur) return h('div', { class: 'card' }, h('p', { class: 'cap' }, 'Save the brief to see its spec for agents.'));
-    var as = S.cur.assets; if (!S.spec && S.asset) loadSpec();
+    var as = S.cur.assets; S.asset = pickAsset(); if (!S.spec && S.asset) loadSpec();
     return h('div', { class: 'card' }, h('div', { class: 'bar' }, h('h2', null, 'Spec for agents'), h('button', { class: 'pill', type: 'button', disabled: !S.spec, onclick: function () { navigator.clipboard && navigator.clipboard.writeText(S.spec).then(function () { say('Spec copied.'); }); } }, 'Copy spec')),
       as.length ? h('div', { class: 'chips' }, as.map(function (a) { return h('button', { class: 'ch' + (a.id === S.asset ? ' on' : ''), type: 'button', onclick: function () { S.asset = a.id; S.spec = null; render(); } }, h('b', null, a.title), h('span', null, VIS[a.visibility])); })) : h('p', { class: 'cap' }, 'Add an asset to the brief first.'),
       h('p', { class: 'cap', style: 'margin:0 0 12px' }, 'Generated from this brief, one spec per asset. Not edited by hand. Agents may start only once the brief is approved. Internal inputs appear only in the spec of an asset they are approved for.'),
