@@ -22,8 +22,8 @@
       from: ['narrative.positioning', 'purpose.mission', 'purpose.vision', 'narrative.problem', 'narrative.how', 'narrative.diff', 'diff.set', 'messaging.offer', 'offer.problem', 'offer.features', 'offer.description', 'narrative.descriptions'] },
     proof: { title: 'Proof', choose: 'Choose proof', question: 'What backs the message up? Approved numbers and customers that may be named.',
       from: ['proof.numbers', 'proof.refs'] },
-    audience: { title: 'Who it is for', choose: 'Choose who it is for', question: 'Which buyer is this written for, and what do they care about?',
-      from: ['audience.icp', 'audience.roles', 'audience.cares', 'audience.mind', 'audience.process', 'audience.channels', 'audience.decisions', 'audience.questions', 'offer.builtfor'] },
+    audience: { title: 'Who it is for', choose: 'Choose who it is for', question: 'Which ideal customer is this written for?',
+      from: ['audience.icp'] },
     cta: { title: 'Call to action', choose: 'Choose a call to action', question: 'Which approved call to action or contact should the reader be sent to?',
       from: ['narrative.cta', 'narrative.contact'] }
   };

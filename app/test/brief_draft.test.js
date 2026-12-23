@@ -122,7 +122,7 @@ test('long answers and many assets are capped', async () => {
 test('offering entries are read by their part, and carry the offering name when it is known', () => {
   const BF = require('../public/brief_fields');
   assert.equal(BF.kind('p.abc123.problem'), 'offer.problem'); assert.equal(BF.kind('p.abc123.messaging'), 'messaging.offer'); assert.equal(BF.kind('narrative.cta'), 'narrative.cta');
-  assert.ok(BF.fits('keyMessages', 'p.abc123.features')); assert.ok(!BF.fits('keyMessages', 'p.abc123.category')); assert.ok(!BF.fits('proof', 'purpose.mission')); assert.ok(BF.fits('audience', 'p.abc123.builtfor')); assert.ok(!BF.fits('cta', 'p.abc123.description'));
+  assert.ok(BF.fits('keyMessages', 'p.abc123.features')); assert.ok(!BF.fits('keyMessages', 'p.abc123.category')); assert.ok(!BF.fits('proof', 'purpose.mission')); assert.ok(BF.fits('audience', 'audience.icp')); assert.ok(!BF.fits('audience', 'audience.roles')); assert.ok(!BF.fits('audience', 'p.abc123.builtfor')); assert.ok(!BF.fits('cta', 'p.abc123.description'));
   assert.equal(BF.label('p.abc123.problem', { 'p.abc123': 'Denial Shield' }), 'Denial Shield: The problem it solves'); assert.equal(BF.label('p.abc123.problem', {}), 'The problem it solves');
   assert.ok(!BF.fits('nope', 'narrative.cta'), 'an unknown field fits nothing');
 });
