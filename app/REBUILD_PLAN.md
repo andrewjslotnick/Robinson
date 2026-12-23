@@ -45,6 +45,7 @@ Decision: stop hand-building the v4 screens and host the prototype itself (`ui_r
 `public/proto.html` is the prototype file plus one script tag plus these patches; `sync_proto.js` stops if one no longer matches exactly once, and `test/proto.test.js` checks nothing else differs. The prototype source is untouched. The records-module patches are mirrored in `logic/records.js`.
 - A stale empty holder (left when Edit empties a pending entry) no longer hides items saved after it, and a repeat Edit reuses it.
 - A failed save reports failure to `propose`, which puts the typed draft back and does not log a proposal that never happened.
+- Sidebar (Dec 23): Activity, Starter set and Records are one **Log** item that opens Activity; a tab strip (Activity, Records, Starter set) sits above those three screens, and Log stays lit on all of them. Calendar, Briefs and the modules are unchanged. The three screens keep their own header links, so some cross-links now duplicate a tab. Not checked on a phone-width screen.
 - Export: a Context pack for AI tools button beside Download all, and a note saying what it is. Sidebar: a Briefs item that opens `/briefs?c=<client>`.
 - `proto-db.js` sends the record writes of one save as one `PUT records/_batch`: every record is checked, and none is written unless all pass.
 Prototype owner: the same edits belong in the prototype's records module (`entryFor`, `reconcileEntry`) and in `save` and `propose`.

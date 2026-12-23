@@ -2375,15 +2375,16 @@ function topbar(){
   h('button',{class:'rb',type:'button','aria-label':'Choose client',onclick:function(){S.menu=!S.menu;S.acct=false;render();}},cdot(c),c?c.name:'No client',ico(ICN.down,14,4)),
   h('button',{class:'rb',type:'button','aria-label':'Account','aria-haspopup':'menu','aria-expanded':S.acct?'true':'false',onclick:function(){S.acct=!S.acct;S.menu=false;render();}},h('span',{class:'ini'},APPROVER.charAt(0))));
 }
+function logTabs(){var cur=S.route==='form'?'start':S.route;return h('div',{class:'acts',style:'margin:0 0 14px'},[['activity','Activity'],['records','Records'],['start','Starter set']].map(function(t){return pillBtn(t[1],{pri:cur===t[0],on:function(){go(t[0]);}});}));}
 function sidebar(){
  var items=[h('h1',null,'Robinson'),
-  navItem('Home','home',ICN.home,'home'),navItem('Calendar','cal',ICN.cal,'cal'),navItem('Activity','act',ICN.act,'activity'),navItem('Starter set','harness',ICN.harness,'start'),navItem('Records','harness',ICN.harness,'records'),h('button',{class:'nav',type:'button',onclick:function(){location.href='/briefs?c='+encodeURIComponent(S.cid||'');}},ico(ICN.harness,22,2.6),'Briefs'),h('div',{class:'grp'},'Modules')];
+  navItem('Home','home',ICN.home,'home'),navItem('Calendar','cal',ICN.cal,'cal'),navItem('Log','act',ICN.act,'log'),h('button',{class:'nav',type:'button',onclick:function(){location.href='/briefs?c='+encodeURIComponent(S.cid||'');}},ico(ICN.harness,22,2.6),'Briefs'),h('div',{class:'grp'},'Modules')];
  MODS.forEach(function(m){items.push(navItem(m[0],m[1],ICN[m[1]],m[1]==='harness'?'harness':m[1]==='social'?'sm':'stub:'+m[0]));});
  return [S.sb?h('div',{class:'scrim',onclick:function(){S.sb=false;render();}}):null,h('nav',{class:'side'+(S.sb?' open':''),'aria-label':'Main'},items.concat([h('button',{class:'nav so',type:'button',disabled:true,title:'Available when accounts are added'},ico(ICN.out,22,2.6),'Sign out')]))];
 }
 function navItem(label,id,icon,target){
- var on=(target==='home'&&S.route==='home')||(target==='activity'&&S.route==='activity')||(target==='cal'&&S.route==='cal')||(target==='sm'&&S.route==='sm')||(target==='records'&&S.route==='records')||(target==='start'&&(S.route==='start'||S.route==='form'))||(target==='harness'&&['harness','sources','export'].indexOf(S.route)>-1)||(target.indexOf('stub:')===0&&S.route==='stub'&&S.stub===target.slice(5));
- return h('button',{class:'nav'+(on?' on':''),type:'button',onclick:function(){if(target.indexOf('stub:')===0)go('stub',{stub:target.slice(5)});else if(target==='sm')smGo('home');else go(target);}},ico(icon,22,2.6),label);
+ var on=(target==='home'&&S.route==='home')||(target==='log'&&['activity','records','start','form'].indexOf(S.route)>-1)||(target==='activity'&&S.route==='activity')||(target==='cal'&&S.route==='cal')||(target==='sm'&&S.route==='sm')||(target==='records'&&S.route==='records')||(target==='start'&&(S.route==='start'||S.route==='form'))||(target==='harness'&&['harness','sources','export'].indexOf(S.route)>-1)||(target.indexOf('stub:')===0&&S.route==='stub'&&S.stub===target.slice(5));
+ return h('button',{class:'nav'+(on?' on':''),type:'button',onclick:function(){if(target.indexOf('stub:')===0)go('stub',{stub:target.slice(5)});else if(target==='sm')smGo('home');else if(target==='log')go('activity');else go(target);}},ico(icon,22,2.6),label);
 }
 function acctMenu(){
  if(!S.acct)return null;
@@ -3685,7 +3686,7 @@ function render(){smEnsure();
  var view;
  if(S.loading)view=[h('div',{class:'head'},h('div',null,h('h1',{class:'title'},'Robinson'),h('div',{class:'subtitle'},'Loading.')))];
  else if(S.route==='harness')view=harnessView();else if(S.route==='activity')view=activityView();else if(S.route==='cal')view=calView();else if(S.route==='sources')view=sourcesView();else if(S.route==='export'&&S.dl)view=exportView();else if(S.route==='records')view=recordsView();else if(S.route==='start')view=starterView();else if(S.route==='form')view=formView();else if(S.route==='sm')view=smView();else if(S.route==='stub')view=stubView();else view=homeView();
- var m=h('main',null,warnBanner(),dryBanner(),migBar(),view);
+ var lt=!S.loading&&['activity','records','start','form'].indexOf(S.route)>-1?logTabs():null;var m=h('main',null,warnBanner(),dryBanner(),migBar(),lt,view);
  var fr=document.createDocumentFragment();add(fr,[topbar(),sidebar(),m,clientMenu(),acctMenu(),modal(),askPanel()]);app.replaceChildren(fr);
  var t=document.getElementById('tiles');if(t)t.scrollLeft=tileScroll;
  growAll();
