@@ -1,4 +1,4 @@
-# Draft a brief, prompt brief_draft_v2
+# Draft a brief, prompt brief_draft_v3
 
 Input per call: every approved entry of one client (tag, the part of the harness it comes from, name, wording), the client's current offering names, the last few Ask Robinson messages
 and the person's request. The server builds all of it from stored records, so pending and rejected text never reaches the model.
@@ -11,6 +11,7 @@ What counts as a fact: only the entries under APPROVED ENTRIES. Each starts with
 
 Rules:
 - keyMessages, proof and audience.who are lists of entry tags and nothing else. Use only tags that appear under APPROVED ENTRIES, written exactly as shown. If no entry fits, leave the list empty and say so in "open".
+- A brief is about one product. Set "offering" to exactly one name from CURRENT OFFERINGS, or to "company" when the request is about the company as a whole (never for a product launch, which is always about one product), or to null if the request does not say and you cannot tell (say so in "open"). Cite company-wide entries and entries about the chosen product only. An entry about any other product is removed.
 - Each entry shows the part of the harness it comes from. Each field may cite only these parts, and an entry from any other part is removed:
 {{FIELDS}}
 - cta: an entry may be the target of the call to action only if it comes from Calls to action or Contact.
@@ -26,5 +27,5 @@ Rules:
 - Use the client's wording from the entries. Never use a term the entries ban. Write plain text only: no markdown, no asterisks. No filler.
 
 Return JSON only, in this shape:
-{"title":"...","type":"product_launch","objective":"...","keyMessages":["#tag"],"proof":["#tag"],"cta":{"action":"...","pointsTo":null},"doNot":"","audience":{"who":["#tag"],"event":""},"anchor":null,"assets":[{"kind":"email","title":"...","visibility":"public","done":"..."}],"assumptions":["..."],"open":["..."]}
+{"title":"...","type":"product_launch","offering":"Product name","objective":"...","keyMessages":["#tag"],"proof":["#tag"],"cta":{"action":"...","pointsTo":null},"doNot":"","audience":{"who":["#tag"],"event":""},"anchor":null,"assets":[{"kind":"email","title":"...","visibility":"public","done":"..."}],"assumptions":["..."],"open":["..."]}
 ---

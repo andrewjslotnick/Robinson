@@ -7,6 +7,7 @@ const auth = require('../src/auth'), server = require('../src/server'), { worksp
 let base, sent = [], tags = {};
 const E = (key, value, pending) => ({ key, live: value == null ? null : { value, by: 'a@x.com', at: '2026-12-01T00:00:00Z', source: null, evidence: [], confirmations: [], interval: null }, pending: pending == null ? null : { value: pending, by: 'a@x.com', at: '2026-12-02T00:00:00Z', source: null, evidence: [], confirmations: [], interval: null } });
 const entries = {
+  'narrative.positioning': E('narrative.positioning', [{ name: 'Denials are preventable', description: 'Hospitals can stop most denials before they happen.' }]),
   'purpose.mission': E('purpose.mission', 'Hospitals lose revenue to denials they could have prevented.'),
   'purpose.vision': E('purpose.vision', null, 'PENDING-SECRET-WORDING about a future nobody approved.'),
   'proof.numbers': E('proof.numbers', [{ name: 'Initial denial rate fell from 11.4% to 8.2% across the pilot sites', description: 'Measures first-pass denials. Period: 2026.' }]),
@@ -16,7 +17,7 @@ const entries = {
 test.before(async () => {
   server.mailer.send = async (to, link) => sent.push(link);
   await auth.grant('a@x.com', 'ca'); await auth.grant('b@x.com', 'cb');
-  const ws = workspace('ca'); await ws.put('meta', 'client', { name: 'Client A' }); await ws.put('offerings', 'o1', { name: 'Old Product', seq: 1, retired: true });
+  const ws = workspace('ca'); await ws.put('meta', 'client', { name: 'Client A' }); await ws.put('offerings', 'o1', { name: 'Old Product', seq: 1, retired: true }); await ws.put('offerings', 'o2', { name: 'New Product', seq: 2 });
   RobRecords.buildRecords(entries, {}).records.forEach(r => ws.put('records', String(r.tag).replace(/^#/, ''), r));
   workspace('cb'); await new Promise(r => server.listen(0, '127.0.0.1', r)); base = 'http://127.0.0.1:' + server.address().port;
   await new Promise(r => setTimeout(r, 400));
@@ -27,8 +28,8 @@ async function cookie(email) { sent.length = 0; await fetch(base + '/auth/reques
 const call = async (method, p, b, who = 'a@x.com', client = 'ca') => { const c = await cookie(who);
   const r = await fetch(base + '/api/clients/' + client + p, { method, headers: { cookie: c, 'content-type': 'application/json' }, body: method === 'GET' ? undefined : JSON.stringify(b || {}) });
   const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch (e) {} return { s: r.status, j, t, h: r.headers }; };
-const brief = () => ({ title: 'Denial Shield launch', type: 'product_launch', objective: 'Get hospital leaders to evaluate Denial Shield.',
-  keyMessages: [tags['purpose.mission:approved']], proof: [tags['proof.numbers:approved']], cta: { action: 'Book a walkthrough', pointsTo: { kind: 'link', value: 'https://example.com/demo' } },
+const brief = () => ({ title: 'Denial Shield launch', type: 'product_launch', offering: { id: 'p.o2' }, objective: 'Get hospital leaders to evaluate Denial Shield.',
+  keyMessages: [tags['narrative.positioning:approved']], proof: [tags['proof.numbers:approved']], cta: { action: 'Book a walkthrough', pointsTo: { kind: 'link', value: 'https://example.com/demo' } },
   doNot: 'Do not mention pricing.', audience: { who: [], event: 'Budgets are set in January.' }, anchor: { title: 'Product demo video', kind: 'video' },
   assets: [{ id: 'posts', kind: 'social_post', title: 'LinkedIn posts', visibility: 'public' }, { id: 'battlecard', kind: 'battlecard', title: 'Battlecard', visibility: 'internal' }],
   linked: [{ title: 'Pilot report', note: 'Source for the proof figures.' }], internalInputs: [{ text: 'INTERNAL-SECRET where we win and where they win.', approvedFor: ['battlecard'] }] });
@@ -60,7 +61,7 @@ test('draft to review to approved, with gates, out of date detection and edits r
   assert.equal((await call('POST', '/briefs/' + id + '/review', { decision: 'changes' })).s, 400, 'a note is required');
   b = (await call('POST', '/briefs/' + id + '/review', { decision: 'changes', note: 'Tighten the objective.' })).j; assert.equal(b.status, 'draft'); assert.equal(b.review.note, 'Tighten the objective.');
   await call('POST', '/briefs/' + id + '/submit'); b = (await call('POST', '/briefs/' + id + '/review', { decision: 'approve' })).j;
-  assert.equal(b.status, 'approved'); assert.equal(b.version, 1); assert.equal(b.approvedBy, 'a@x.com'); assert.ok(b.builtOn[tags['purpose.mission:approved']]);
+  assert.equal(b.status, 'approved'); assert.equal(b.version, 1); assert.equal(b.approvedBy, 'a@x.com'); assert.ok(b.builtOn[tags['narrative.positioning:approved']]);
   b = (await call('PUT', '/briefs/' + id, Object.assign(brief(), { objective: 'A different objective.' }))).j; assert.equal(b.status, 'draft'); assert.equal(b.approvedAt, undefined); assert.equal(b.version, 1);
   await call('POST', '/briefs/' + id + '/submit'); b = (await call('POST', '/briefs/' + id + '/review', { decision: 'approve' })).j; assert.equal(b.version, 2);
   // the cited entry is retired: the brief reads as out of date, and nothing was stored
@@ -93,4 +94,18 @@ test('the Briefs page and its files are served, and the sidebar link is in the p
   for (const [u, re] of [['/briefs', /id="app"/], ['/briefs.js', /Briefs screen/], ['/briefs.css', /--page/]]) { const r = await fetch(base + u); assert.equal(r.status, 200, u); assert.match(await r.text(), re, u); }
   const proto = await (await fetch(base + '/proto')).text(); assert.ok(proto.includes("location.href='/briefs?c='")); assert.ok(proto.includes('Context pack for AI tools'));
   assert.ok((await (await fetch(base + '/proto-db.js')).text()).includes("n === 'downloads'"));
+});
+
+test('a brief is about one current product, a launch needs one, and a brief cannot go to review without one', async () => {
+  let r = await call('POST', '/briefs', brief()); assert.equal(r.s, 200); assert.deepEqual(r.j.offering, { id: 'p.o2', name: 'New Product' }, 'the name comes from the client, not the request');
+  r = await call('POST', '/briefs', Object.assign(brief(), { offering: { id: 'p.o2', name: 'Whatever I typed' } })); assert.equal(r.j.offering.name, 'New Product');
+  assert.equal((await call('POST', '/briefs', Object.assign(brief(), { offering: { id: 'company' } }))).s, 400, 'a product launch is about one product');
+  const co = await call('POST', '/briefs', Object.assign(brief(), { type: 'brand_awareness', offering: { id: 'company' } })); assert.equal(co.s, 200); assert.deepEqual(co.j.offering, { id: 'company', name: 'Company-wide' });
+  assert.equal((await call('POST', '/briefs', Object.assign(brief(), { offering: { id: 'p.o1' } }))).s, 400, 'a retired product cannot be chosen');
+  assert.equal((await call('POST', '/briefs', Object.assign(brief(), { offering: { id: 'p.zzz' } }))).s, 400, 'nor one that does not exist');
+  const none = await call('POST', '/briefs', Object.assign(brief(), { offering: null })); assert.equal(none.s, 200); assert.equal(none.j.offering, null);
+  let sub = await call('POST', '/briefs/' + none.j.id + '/submit'); assert.equal(sub.s, 409); assert.ok(sub.j.missing.includes('the product being launched'));
+  const none2 = await call('POST', '/briefs', Object.assign(brief(), { type: 'demand_generation', offering: null })); sub = await call('POST', '/briefs/' + none2.j.id + '/submit'); assert.ok(sub.j.missing.includes('a product, or company-wide'));
+  const doc = await fetch(base + '/api/clients/ca/briefs/' + co.j.id + '/export/document', { headers: { cookie: await cookie('a@x.com') } }); assert.match(await doc.text(), /Product<\/p>[\s\S]*Company-wide/);
+  const spec = await call('GET', '/briefs/' + r.j.id + '/export/spec?asset=posts'); assert.equal(spec.j.strategy.product.name, 'New Product');
 });

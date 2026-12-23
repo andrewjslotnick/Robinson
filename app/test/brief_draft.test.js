@@ -8,17 +8,20 @@ let base, sent = [], seen = [], reply = null, tags = {};
 server.llm = { model: 'fake', async complete(req) { seen.push(req); if (reply instanceof Error) throw reply; return typeof reply === 'function' ? reply(req) : reply; } };
 const E = (key, value, pending) => ({ key, live: value == null ? null : { value, by: 'a@x.com', at: '2026-12-01T00:00:00Z', source: null, evidence: [], confirmations: [], interval: null }, pending: pending == null ? null : { value: pending, by: 'a@x.com', at: '2026-12-02T00:00:00Z', source: null, evidence: [] } });
 const entries = {
+  'narrative.positioning': E('narrative.positioning', [{ name: 'Denials are preventable', description: 'Hospitals can stop most denials before they happen.' }]),
   'purpose.mission': E('purpose.mission', 'Hospitals lose revenue to denials they could have prevented.'),
   'purpose.vision': E('purpose.vision', null, 'PENDING-SECRET-WORDING about a future nobody approved.'),
   'proof.numbers': E('proof.numbers', [{ name: 'Initial denial rate fell from 11.4% to 8.2% across the pilot sites', description: 'Measures first-pass denials. Period: 2026.' }]),
   'voice.words': E('voice.words', [{ name: 'Denied claims', description: 'Type: Preferred term\nWrite instead: Denied claims\nReplaces: Revenue leakage, claim friction' }]),
+  'p.o2.messaging': E('p.o2.messaging', [{ name: 'New Product features', description: 'Includes: Denial scoring and appeal letters.' }]),
+  'p.o3.messaging': E('p.o3.messaging', [{ name: 'Other Product features', description: 'Includes: Something else entirely.' }]),
   'narrative.cta': E('narrative.cta', [{ name: 'Book a walkthrough', description: 'Where: https://example.com/demo' }]),
   'off.results': E('off.results', [{ name: 'Results disclaimer', description: 'Wording: Results vary with your data and systems.' }])
 };
 test.before(async () => {
   server.mailer.send = async (to, link) => sent.push(link);
   await auth.grant('a@x.com', 'ca'); await auth.grant('b@x.com', 'cb'); await auth.grant('e@x.com', 'empty');
-  const ws = workspace('ca'); await ws.put('meta', 'client', { name: 'Client A' }); await ws.put('offerings', 'o1', { name: 'Old Product', seq: 1, retired: true }); await ws.put('offerings', 'o2', { name: 'New Product', seq: 2 });
+  const ws = workspace('ca'); await ws.put('meta', 'client', { name: 'Client A' }); await ws.put('offerings', 'o1', { name: 'Old Product', seq: 1, retired: true }); await ws.put('offerings', 'o2', { name: 'New Product', seq: 2 }); await ws.put('offerings', 'o3', { name: 'Other Product', seq: 3 });
   RobRecords.buildRecords(entries, {}).records.forEach(r => ws.put('records', String(r.tag).replace(/^#/, ''), r));
   workspace('cb'); workspace('empty'); await new Promise(r => server.listen(0, '127.0.0.1', r)); base = 'http://127.0.0.1:' + server.address().port;
   await new Promise(r => setTimeout(r, 400));
@@ -29,18 +32,18 @@ const call = async (method, p, b, who = 'a@x.com', client = 'ca') => { const c =
   const r = await fetch(base + '/api/clients/' + client + p, { method, headers: { cookie: c, 'content-type': 'application/json' }, body: method === 'GET' ? undefined : JSON.stringify(b || {}) });
   const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch (e) {} return { s: r.status, j, t }; };
 const draft = (b, who, client) => call('POST', '/briefs/draft', Object.assign({ request: 'Plan a launch of New Product to hospital finance leaders: email, a deck and a battlecard.', answer: 'Lead with the denial rate result. (Proof / Numbers)', history: [] }, b), who, client);
-const good = () => ({ title: 'New Product launch to hospital finance leaders', type: 'product_launch', objective: 'Get finance leaders to evaluate New Product.',
-  keyMessages: [tags['purpose.mission:approved']], proof: [tags['proof.numbers:approved']], cta: { action: 'Book a walkthrough', pointsTo: { kind: 'link', value: 'https://example.com/demo' } }, doNot: '',
+const good = () => ({ title: 'New Product launch to hospital finance leaders', type: 'product_launch', offering: 'New Product', objective: 'Get finance leaders to evaluate New Product.',
+  keyMessages: [tags['narrative.positioning:approved']], proof: [tags['proof.numbers:approved']], cta: { action: 'Book a walkthrough', pointsTo: { kind: 'link', value: 'https://example.com/demo' } }, doNot: '',
   audience: { who: [], event: '' }, anchor: null,
   assets: [{ kind: 'email', title: 'Launch email', visibility: 'public', done: 'Under 150 words' }, { kind: 'slide_deck', title: 'Customer deck', visibility: 'customer', done: 'Up to 12 slides' }, { kind: 'battlecard', title: 'Battlecard', visibility: 'internal', done: '1 page' }],
   assumptions: ['The audience is finance leaders, from the request.'], open: ['Say who the audience is in the harness.'] });
 
 test('a draft keeps approved tags only, is always a draft, and says what it assumed, dropped and left open', async () => {
   const pending = tags['purpose.vision:pending']; assert.ok(pending, 'the test has a pending entry to try to cite');
-  reply = JSON.stringify(Object.assign(good(), { keyMessages: [tags['purpose.mission:approved'], '#nope1', pending], proof: [tags['proof.numbers:approved'], tags['proof.numbers:approved']] }));
+  reply = JSON.stringify(Object.assign(good(), { keyMessages: [tags['narrative.positioning:approved'], '#nope1', pending], proof: [tags['proof.numbers:approved'], tags['proof.numbers:approved']] }));
   const r = await draft(); assert.equal(r.s, 200, r.t);
   const b = r.j.brief; assert.equal(b.status, 'draft'); assert.equal(b.version, 0); assert.equal(b.createdBy, 'a@x.com');
-  assert.deepEqual(b.keyMessages, [tags['purpose.mission:approved']], 'unknown and pending tags are removed'); assert.deepEqual(b.proof, [tags['proof.numbers:approved']], 'a repeated tag is kept once');
+  assert.deepEqual(b.keyMessages, [tags['narrative.positioning:approved']], 'unknown and pending tags are removed'); assert.deepEqual(b.proof, [tags['proof.numbers:approved']], 'a repeated tag is kept once');
   assert.deepEqual(r.j.notes.dropped.map(d => d.tag).sort(), [pending, '#nope1'].sort());
   assert.deepEqual(b.internalInputs, [], 'Robinson writes no internal inputs'); assert.equal(b.assets.length, 3); assert.equal(b.assets[2].visibility, 'internal');
   assert.equal(b.draftNotes.assumptions[0], 'The audience is finance leaders, from the request.'); assert.ok(b.draftNotes.open.includes('Say who the audience is in the harness.'));
@@ -53,7 +56,7 @@ test('the model sees approved entries and current offerings only, and the reques
   const u = seen[0].user; assert.ok(u.includes('Hospitals lose revenue')); assert.ok(u.includes('Initial denial rate fell')); assert.ok(u.includes(tags['purpose.mission:approved']));
   assert.ok(!u.includes('PENDING-SECRET-WORDING'), 'pending text never leaves the database'); assert.ok(u.includes('New Product')); assert.ok(!u.includes('Old Product'), 'a retired offering is not offered');
   assert.ok(u.includes('Which proof do we have?')); assert.ok(u.includes('Plan a launch of New Product')); assert.match(seen[0].system, /You approve nothing/); assert.match(seen[0].system, /Client A/);
-  const calls = await workspace('ca').modelCalls(); assert.ok(calls.some(c => c.trigger === 'brief_draft' && c.prompt_version === 'brief_draft_v2' && /Plan a launch/.test(c.input)), 'the call is kept with its prompt version');
+  const calls = await workspace('ca').modelCalls(); assert.ok(calls.some(c => c.trigger === 'brief_draft' && c.prompt_version === 'brief_draft_v3' && /Plan a launch/.test(c.input)), 'the call is kept with its prompt version');
 });
 test('a call to action can point to an approved call to action, but not to an entry that is not approved or does not belong there', async () => {
   reply = JSON.stringify(Object.assign(good(), { cta: { action: 'Book it', pointsTo: { kind: 'entry', value: tags['narrative.cta:approved'] } } }));
@@ -66,7 +69,7 @@ test('a call to action can point to an approved call to action, but not to an en
   reply = JSON.stringify(Object.assign(good(), { cta: { action: 'Read it', pointsTo: { kind: 'asset', value: 'x' } } })); assert.equal((await draft()).j.brief.cta.pointsTo, null, 'only an entry or a link');
 });
 test('an entry from the wrong part of the harness is removed from a field and the notes say why', async () => {
-  const words = tags['voice.words:approved'], num = tags['proof.numbers:approved'], mission = tags['purpose.mission:approved'];
+  const words = tags['voice.words:approved'], num = tags['proof.numbers:approved'], mission = tags['narrative.positioning:approved'];
   reply = JSON.stringify(Object.assign(good(), { keyMessages: [mission, words], proof: [num, mission], audience: { who: [words], event: '' } }));
   const r = await draft(), b = r.j.brief, wrong = r.j.notes.dropped.filter(d => d.why === 'wrong_section');
   assert.deepEqual(b.keyMessages, [mission]); assert.deepEqual(b.proof, [num]); assert.deepEqual(b.audience.who, []);
@@ -122,7 +125,25 @@ test('long answers and many assets are capped', async () => {
 test('offering entries are read by their part, and carry the offering name when it is known', () => {
   const BF = require('../public/brief_fields');
   assert.equal(BF.kind('p.abc123.problem'), 'offer.problem'); assert.equal(BF.kind('p.abc123.messaging'), 'messaging.offer'); assert.equal(BF.kind('narrative.cta'), 'narrative.cta');
-  assert.ok(BF.fits('keyMessages', 'p.abc123.features')); assert.ok(!BF.fits('keyMessages', 'p.abc123.category')); assert.ok(!BF.fits('proof', 'purpose.mission')); assert.ok(BF.fits('audience', 'audience.icp')); assert.ok(!BF.fits('audience', 'audience.roles')); assert.ok(!BF.fits('audience', 'p.abc123.builtfor')); assert.ok(!BF.fits('cta', 'p.abc123.description'));
+  assert.ok(BF.fits('keyMessages', 'p.abc123.messaging')); assert.ok(!BF.fits('keyMessages', 'p.abc123.features')); assert.ok(!BF.fits('keyMessages', 'purpose.mission')); assert.ok(BF.fits('keyMessages', 'purpose.mission', 'brand_awareness'), 'a brand awareness brief also draws on the story'); assert.ok(!BF.fits('proof', 'purpose.mission')); assert.ok(BF.fits('audience', 'audience.icp')); assert.ok(!BF.fits('audience', 'audience.roles')); assert.ok(!BF.fits('audience', 'p.abc123.builtfor')); assert.ok(!BF.fits('cta', 'p.abc123.description'));
   assert.equal(BF.label('p.abc123.problem', { 'p.abc123': 'Denial Shield' }), 'Denial Shield: The problem it solves'); assert.equal(BF.label('p.abc123.problem', {}), 'The problem it solves');
   assert.ok(!BF.fits('nope', 'narrative.cta'), 'an unknown field fits nothing');
+});
+
+test('the draft chooses a product and may cite company-wide entries and that product\'s own, not another product\'s', async () => {
+  const mine = tags['p.o2.messaging:approved'], theirs = tags['p.o3.messaging:approved'], mission = tags['narrative.positioning:approved'];
+  reply = JSON.stringify(Object.assign(good(), { offering: 'new product', keyMessages: [mission, mine, theirs] }));
+  let r = await draft(), b = r.j.brief; assert.deepEqual(b.offering, { id: 'p.o2', name: 'New Product' }, 'the name is matched to a current offering');
+  assert.deepEqual(b.keyMessages, [mission, mine]); const gone = r.j.notes.dropped.filter(d => d.tag === theirs); assert.equal(gone.length, 1); assert.equal(gone[0].why, 'wrong_section'); assert.match(gone[0].part, /Other Product/);
+  reply = JSON.stringify(Object.assign(good(), { type: 'brand_awareness', offering: 'company', keyMessages: [mission, mine] })); r = await draft(); assert.deepEqual(r.j.brief.offering, { id: 'company', name: 'Company-wide' }); assert.deepEqual(r.j.brief.keyMessages, [mission], 'company-wide takes no product entries');
+  reply = JSON.stringify(Object.assign(good(), { offering: 'company' })); r = await draft(); assert.equal(r.s, 200); assert.equal(r.j.brief.offering, null, 'a product launch is never company-wide'); assert.ok(r.j.notes.assumptions.some(x => /one product/.test(x))); assert.ok(r.j.notes.open.some(x => /product being launched/.test(x)));
+  const story = tags['purpose.mission:approved']; reply = JSON.stringify(Object.assign(good(), { type: 'brand_awareness', offering: 'company', keyMessages: [story] })); r = await draft(); assert.deepEqual(r.j.brief.keyMessages, [story], 'a brand awareness brief may draw on the story');
+  reply = JSON.stringify(Object.assign(good(), { type: 'product_launch', offering: 'New Product', keyMessages: [story] })); r = await draft(); assert.deepEqual(r.j.brief.keyMessages, [], 'a launch may not');
+  reply = JSON.stringify(Object.assign(good(), { offering: 'Old Product' })); r = await draft(); assert.equal(r.j.brief.offering, null, 'a retired product is not chosen'); assert.ok(r.j.notes.assumptions.some(x => /Old Product/.test(x)));
+  assert.ok(r.j.notes.open.some(x => /the product being launched/.test(x)), 'and the gap is listed');
+  reply = JSON.stringify(Object.assign(good(), { offering: null, keyMessages: [mission, mine] })); r = await draft(); assert.equal(r.j.brief.offering, null); assert.deepEqual(r.j.brief.keyMessages, [mission], 'with no product, only company-wide entries');
+});
+test('the model is told to choose a product', async () => {
+  seen.length = 0; reply = JSON.stringify(good()); await draft(); const q = seen[seen.length - 1];
+  assert.match(q.system, /one product/); assert.match(q.system, /"offering"/); assert.match(q.user, /New Product/); assert.doesNotMatch(q.user, /Old Product/);
 });

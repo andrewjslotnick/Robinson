@@ -18,8 +18,9 @@
     'competitors.set': 'Comparison set', 'diff.set': 'What a rival could not say', 'off.never': 'Not to say'
   };
   var FIELDS = {
-    keyMessages: { title: 'Key messages', choose: 'Choose key messages', question: 'What should the audience take away? These are the claims and the story.',
-      from: ['narrative.positioning', 'purpose.mission', 'purpose.vision', 'narrative.problem', 'narrative.how', 'narrative.diff', 'diff.set', 'messaging.offer', 'offer.problem', 'offer.features', 'offer.description', 'narrative.descriptions'] },
+    keyMessages: { title: 'Key messages', choose: 'Choose key messages', question: 'The claims to make: positioning, what only this company can say, and the product\'s own messaging.',
+      from: ['narrative.positioning', 'narrative.diff', 'diff.set', 'messaging.offer'],
+      byType: { brand_awareness: ['purpose.mission', 'purpose.vision', 'narrative.problem', 'narrative.how'] } },
     proof: { title: 'Proof', choose: 'Choose proof', question: 'What backs the message up? Approved numbers and customers that may be named.',
       from: ['proof.numbers', 'proof.refs'] },
     audience: { title: 'Who it is for', choose: 'Choose who it is for', question: 'Which ideal customer is this written for?',
@@ -28,12 +29,25 @@
       from: ['narrative.cta', 'narrative.contact'] }
   };
   function kind(input) { var m = /^p\.[^.]+\.(.+)$/.exec(input || ''); if (!m) return input || ''; return m[1] === 'messaging' ? 'messaging.offer' : 'offer.' + m[1]; }
-  function fits(field, input) { return !!FIELDS[field] && FIELDS[field].from.indexOf(kind(input)) > -1; }
+  // type is the brief's objective type; a few fields take extra parts for some types (brand awareness also draws on the story).
+  function parts(field, type) { var F = FIELDS[field]; return F ? F.from.concat(F.byType && F.byType[type] || []) : []; }
+  function fits(field, input, type) { return parts(field, type).indexOf(kind(input)) > -1; }
   // The offering an entry belongs to, when it is an offering entry and the name is known: offers is { 'p.<id>': 'Name' }.
   function offerOf(input, offers) { var m = /^(p\.[^.]+)\./.exec(input || ''); return m && offers && offers[m[1]] || ''; }
   function label(input, offers) { var k = kind(input), l = LABEL[k] || input || 'Entry', o = offerOf(input, offers); return o ? o + ': ' + l : l; }
-  function order(field, input) { var i = FIELDS[field] ? FIELDS[field].from.indexOf(kind(input)) : -1; return i < 0 ? 999 : i; }
+  function isOffer(input) { var k = kind(input); return k === 'messaging.offer' || k.indexOf('offer.') === 0; }
+  var norm = function (t) { return String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); };
+  // The offering an entry is about, as 'p.<id>'; '' when it is about the company; 'unknown' for an older offering entry whose name is not a current offering (it is left out of scoped lists).
+  // Offering entries are stored as p.<id>.<part>; older flat entries (Offer messaging, Features) carry the offering's name as the entry name.
+  function ownerOf(e, offers) { var m = /^(p\.[^.]+)\./.exec(e.input || ''); if (m) return m[1]; if (!isOffer(e.input)) return '';
+    var n = norm(e.name), id; for (id in (offers || {})) if (norm(offers[id]) === n) return id; return 'unknown'; }
+  // scope: { offering: 'p.<id>' | 'company' | '' (not chosen yet), offers: { 'p.<id>': 'Name' } }.
+  // Company-level entries are available to every brief. An entry about one offering is available only when that offering is the brief's product.
+  function allows(field, e, scope) { if (!fits(field, e.input, scope && scope.type)) return false; var o = ownerOf(e, scope && scope.offers); if (!o) return true; return !!scope && scope.offering === o; }
+  // The input's plain name, led by the offering when the entry is about one.
+  function labelFor(e, offers) { var o = ownerOf(e, offers), l = LABEL[kind(e.input)] || e.input || 'Entry'; return o && offers && offers[o] ? offers[o] + ': ' + l : l; }
+  function order(field, input, type) { var i = parts(field, type).indexOf(kind(input)); return i < 0 ? 999 : i; }
   // One line per field for a prompt: which harness inputs it may cite.
-  function guide() { return Object.keys(FIELDS).map(function (f) { return '- ' + f + ': ' + FIELDS[f].from.map(function (k) { return LABEL[k]; }).join(', '); }).join('\n'); }
-  return { FIELDS: FIELDS, LABEL: LABEL, kind: kind, fits: fits, label: label, offerOf: offerOf, order: order, guide: guide };
+  function guide() { return Object.keys(FIELDS).map(function (f) { var x = FIELDS[f].byType && FIELDS[f].byType.brand_awareness; return '- ' + f + ': ' + FIELDS[f].from.map(function (k) { return LABEL[k]; }).join(', ') + (x ? ' (for a brand awareness brief, also: ' + x.map(function (k) { return LABEL[k]; }).join(', ') + ')' : ''); }).join('\n'); }
+  return { parts: parts, FIELDS: FIELDS, LABEL: LABEL, kind: kind, fits: fits, allows: allows, ownerOf: ownerOf, isOffer: isOffer, label: label, labelFor: labelFor, offerOf: offerOf, order: order, guide: guide };
 });

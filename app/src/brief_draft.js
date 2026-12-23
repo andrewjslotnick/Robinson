@@ -10,7 +10,7 @@ const { extractJson } = require('./ask');
 const briefs = require('./briefs');
 const BF = require('../public/brief_fields');
 
-const VERSION = 'brief_draft_v2';
+const VERSION = 'brief_draft_v3';
 const SYSTEM = fs.readFileSync(path.join(__dirname, '../prompts/brief_draft_prompt.md'), 'utf8').split(/^---$/m)[1].trim().replace('{{FIELDS}}', BF.guide());
 const MAX_CONTEXT = Number(process.env.ROBINSON_BRIEF_MAX_CONTEXT) || 90000, MAX_TOKENS = Number(process.env.ROBINSON_BRIEF_MAX_TOKENS) || 6000;
 const nz = s => (s == null ? '' : String(s)).trim();
@@ -25,10 +25,10 @@ async function draft(ws, who, b, opts) {
   const answer = nz(b.answer).slice(0, 6000), hist = history(b.history);
   const map = await approvedMap(ws); if (!map.size) return bad('Nothing is approved yet, so there is nothing to build a brief on.', 409);
 
-  const offers = {}; for (const o of await ws.rows('offerings')) if (o && o.id && nz(o.name)) offers['p.' + o.id] = nz(o.name);
+  const offers = {}, live = new Set(); for (const o of await ws.rows('offerings')) if (o && o.id && nz(o.name)) { offers['p.' + o.id] = nz(o.name); if (!o.retired) live.add('p.' + o.id); }
   let size = 0, omitted = 0; const ents = [];
   for (const e of map.values()) {
-    const line = e.tag + ' | ' + (e.input ? BF.label(e.input, offers) : '') + ' | ' + (e.name ? e.name + ': ' : '') + e.wording.replace(/\s*\n\s*/g, ' / ').slice(0, 700);
+    const line = e.tag + ' | ' + (e.input ? BF.labelFor(e, offers) : '') + ' | ' + (e.name ? e.name + ': ' : '') + e.wording.replace(/\s*\n\s*/g, ' / ').slice(0, 700);
     if (size + line.length > MAX_CONTEXT) { omitted++; continue; } size += line.length + 1; ents.push(line);
   }
   const meta = (await ws.get('meta', 'client')) || {}, off = await offeringNames(ws);
@@ -43,9 +43,15 @@ async function draft(ws, who, b, opts) {
   if (!j || typeof j !== 'object') return bad('The model did not return a brief in the expected format. No brief was saved. Try again.', 502);
 
   const dropped = [], assumptions = lines(j.assumptions, 8, 300), open = lines(j.open, 8, 300);
+  // The product the model chose: an exact current offering name, or company-wide. Anything else leaves it for a person to choose.
+  const wantName = nz(j.offering).toLowerCase(); let offering = null;
+  const typeKey = briefs.TYPES[j.type] ? j.type : 'product_launch';
+  if (wantName === 'company' || wantName === 'company-wide') { if (typeKey === 'product_launch') assumptions.push('A product launch is about one product, and the draft named none, so choose the product being launched.'); else offering = { id: 'company', name: 'Company-wide' }; }
+  else if (wantName) { const hit = Object.keys(offers).find(id => offers[id].toLowerCase() === wantName && live.has(id)); if (hit) offering = { id: hit, name: offers[hit] }; else assumptions.push('The product named in the draft (' + nz(j.offering).slice(0, 80) + ') is not one of the current offerings, so none is chosen.'); }
+  const scope = { offering: offering ? offering.id : '', offers, type: typeKey };
   const keep = (list, field, key) => [...new Set((Array.isArray(list) ? list : []).map(nz).filter(Boolean))].filter(t => {
     const e = map.get(t); if (!e) { dropped.push({ field, tag: t, why: 'not_approved' }); return false; }
-    if (!BF.fits(key, e.input)) { dropped.push({ field, tag: t, why: 'wrong_section', part: BF.label(e.input, offers) }); return false; }
+    if (!BF.allows(key, e, scope)) { dropped.push({ field, tag: t, why: 'wrong_section', part: BF.fits(key, e.input, typeKey) ? 'about ' + (offers[BF.ownerOf(e, offers)] || 'another product') + ', not this brief\'s product' : BF.labelFor(e, offers) }); return false; }
     return true; });
   const type = briefs.TYPES[j.type] ? j.type : (assumptions.push('The type of brief was not clear, so it is set to Product launch. Change it if that is wrong.'), 'product_launch');
   const c = j.cta && typeof j.cta === 'object' ? j.cta : {}, pk = c.pointsTo && typeof c.pointsTo === 'object' ? c.pointsTo : null;
@@ -64,7 +70,7 @@ async function draft(ws, who, b, opts) {
   const assets = (Array.isArray(j.assets) ? j.assets : []).filter(x => x && typeof x === 'object' && nz(x.title)).slice(0, 8)
     .map(x => ({ kind: briefs.KINDS[x.kind] ? x.kind : 'other', title: nz(x.title), visibility: briefs.VIS[x.visibility] ? x.visibility : 'public', done: nz(x.done) }));
   const request1 = request.slice(0, 200), title = nz(j.title).slice(0, 140) || 'Brief: ' + request1.slice(0, 80);
-  const value = { title, type, objective: nz(j.objective), keyMessages: keep(j.keyMessages, 'key messages', 'keyMessages'), proof: keep(j.proof, 'proof', 'proof'), cta: { action: nz(c.action), pointsTo },
+  const value = { title, type, offering, objective: nz(j.objective), keyMessages: keep(j.keyMessages, 'key messages', 'keyMessages'), proof: keep(j.proof, 'proof', 'proof'), cta: { action: nz(c.action), pointsTo },
     doNot: nz(j.doNot), audience: { who: keep(a.who, 'audience', 'audience'), event }, anchor, assets, linked: [], internalInputs: [] };
 
   // The model may not use a word the client bans. It is reported, not rewritten: a person decides what to do about it.

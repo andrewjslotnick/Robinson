@@ -36,10 +36,15 @@ function view(b, map) {
 }
 
 function cleanList(v, max, each) { if (v == null) return []; if (!Array.isArray(v) || v.length > max) return null; const out = []; for (const x of v) { const y = each(x); if (y === null) return null; if (y !== undefined) out.push(y); } return out; }
-function clean(b, map) {
+// offs: the client's current offerings as Map('p.<id>' -> name). A brief is about one of them, or about the company as a whole.
+function clean(b, map, offs) {
   const err = m => ({ error: m });
   const title = nz(b.title).slice(0, 140); if (!title) return err('A title is required.');
   const type = b.type == null || b.type === '' ? 'product_launch' : b.type; if (!TYPES[type]) return err('Type must be brand_awareness, demand_generation or product_launch.');
+  const oid = nz(b.offering && b.offering.id); let offering = null;
+  if (oid === 'company') offering = { id: 'company', name: 'Company-wide' };
+  else if (oid) { if (!offs || !offs.has(oid)) return err('Choose one of this client\'s current offerings, or company-wide.'); offering = { id: oid, name: offs.get(oid) }; }
+  if (type === 'product_launch' && oid === 'company') return err('A product launch is about one product. Choose the product being launched.');
   const objective = nz(b.objective).slice(0, 600), doNot = nz(b.doNot).slice(0, 600), event = nz(b.audience && b.audience.event).slice(0, 400);
   const tags = (v, label) => { const l = cleanList(v, 30, t => { t = nz(t); if (!t) return undefined; return map.has(t) ? t : null; }); return l === null ? { error: label + ' can cite only approved entries.' } : { l: [...new Set(l)] }; };
   const km = tags(b.keyMessages, 'Key messages'); if (km.error) return km; const pr = tags(b.proof, 'Proof'); if (pr.error) return pr; const who = tags(b.audience && b.audience.who, 'Audience'); if (who.error) return who;
@@ -58,10 +63,10 @@ function clean(b, map) {
   const internalInputs = cleanList(b.internalInputs, 10, x => { const t = nz(x && x.text).slice(0, 1500); if (!t) return undefined;
     const af = [...new Set((Array.isArray(x.approvedFor) ? x.approvedFor : []).map(nz).filter(Boolean))]; if (!af.length || !af.every(id => assets.some(a => a.id === id))) return null; return { text: t, approvedFor: af }; });
   if (internalInputs === null) return err('Each internal input needs text and at least one asset in this brief that it is approved for.');
-  return { value: { title, type, objective, keyMessages: km.l, proof: pr.l, cta, doNot, audience: { who: who.l, event }, anchor, assets, linked, internalInputs } };
+  return { value: { title, type, offering, objective, keyMessages: km.l, proof: pr.l, cta, doNot, audience: { who: who.l, event }, anchor, assets, linked, internalInputs } };
 }
 function missing(b) {
-  const m = []; if (!b.objective) m.push('a business objective'); if (!b.keyMessages.length) m.push('at least one key message'); if (!b.cta.action) m.push('a call to action');
+  const m = []; if (!b.offering) m.push(b.type === 'product_launch' ? 'the product being launched' : 'a product, or company-wide'); if (!b.objective) m.push('a business objective'); if (!b.keyMessages.length) m.push('at least one key message'); if (!b.cta.action) m.push('a call to action');
   if (!b.assets.length) m.push('at least one asset to make'); if (b.assets.some(a => !a.done)) m.push('a done condition for every asset'); return m;
 }
 const push = (b, who, action, note) => { b.history = (b.history || []).concat([{ at: new Date().toISOString(), by: who, action, note: note || undefined }]).slice(-50); };
@@ -70,15 +75,16 @@ async function list(ws) { const map = await approvedMap(ws); return { status: 20
 async function load(ws, id) { const b = await ws.get('briefs', id); return b ? Object.assign({ id }, b) : null; }
 async function get(ws, id) { const b = await load(ws, id); return b ? { status: 200, body: view(b, await approvedMap(ws)) } : bad('No such brief.', 404); }
 
+const offerings = async ws => new Map((await ws.rows('offerings')).filter(o => o && o.id && !o.retired && nz(o.name)).map(o => ['p.' + o.id, nz(o.name)]));
 async function create(ws, who, d, opts) { // opts.action and opts.note change how the history line reads (a draft made by Robinson says so)
-  const map = await approvedMap(ws), c = clean(d, map); if (c.error) return bad(c.error);
+  const map = await approvedMap(ws), c = clean(d, map, await offerings(ws)); if (c.error) return bad(c.error);
   const id = 'b-' + Date.now().toString(36) + '-' + crypto.randomBytes(3).toString('hex'), now = new Date().toISOString();
   const b = Object.assign({ id, status: 'draft', version: 0, createdAt: now, createdBy: who, updatedAt: now, review: null, builtOn: null, history: [] }, c.value);
   push(b, who, opts && opts.action || 'created', opts && opts.note); await ws.put('briefs', id, b); return { status: 200, body: view(b, map) };
 }
 async function edit(ws, who, id, d) {
   const b = await load(ws, id); if (!b) return bad('No such brief.', 404);
-  const map = await approvedMap(ws), c = clean(d, map); if (c.error) return bad(c.error);
+  const map = await approvedMap(ws), c = clean(d, map, await offerings(ws)); if (c.error) return bad(c.error);
   const was = b.status; Object.assign(b, c.value, { status: 'draft', updatedAt: new Date().toISOString() });
   delete b.approvedBy; delete b.approvedAt; if (was !== 'draft') b.review = null; push(b, who, 'edited', was !== 'draft' ? 'was ' + was : '');
   await ws.put('briefs', id, b); return { status: 200, body: view(b, map) };
@@ -128,7 +134,7 @@ async function documentHtml(ws, who, id, q, origin) {
     + '</style></head><body><div class="pg"><div class="top"><p class="lab">' + esc(co) + ' · Brief</p><span class="st"><span class="dot" style="background:' + DOT[v.status] + '"></span>' + STATE[v.status] + '</span></div>'
     + '<h1>' + esc(b.title) + '</h1><p class="sub">' + esc(TYPES[b.type]) + (b.version ? '. Version ' + b.version + '.' : '.') + '</p>'
     + '<p class="ctx"><b>Agent context</b>For AI tools reading this page: this is ' + (b.version ? 'version ' + b.version : 'an unapproved draft') + ' as of ' + day(now) + ', and a saved copy does not update. Check the current version in Robinson before relying on it: ' + esc(origin + '/briefs?c=' + encodeURIComponent(ws.clientId) + '#' + id) + '</p>'
-    + '<h2>Strategy</h2>' + row('Business objective', '<p class="t">' + esc(TYPES[b.type]) + '</p><p class="c">' + esc(b.objective) + '</p>') + row('Key messages', ents(b.keyMessages)) + (b.proof.length ? row('Proof', ents(b.proof)) : '')
+    + '<h2>Strategy</h2>' + (b.offering ? row('Product', '<p class="t">' + esc(b.offering.name) + '</p>') : '') + row('Business objective', '<p class="t">' + esc(TYPES[b.type]) + '</p><p class="c">' + esc(b.objective) + '</p>') + row('Key messages', ents(b.keyMessages)) + (b.proof.length ? row('Proof', ents(b.proof)) : '')
     + row('Call to action', '<p class="t">' + esc(b.cta.action) + '</p>' + (ptText ? '<p class="c">Points to: ' + esc(ptText) + '</p>' : '')) + (b.doNot ? row('Do not say', '<p class="c">' + esc(b.doNot) + '</p>') : '')
     + (b.audience.who.length || b.audience.event ? '<h2>Audience</h2>' : '') + (b.audience.who.length ? row('Who it is for', ents(b.audience.who)) : '') + (b.audience.event ? row('Compelling event', '<p class="c">' + esc(b.audience.event) + '</p>') : '')
     + '<h2>Execution</h2>' + (b.anchor ? row('Anchor asset', '<p class="t">' + esc(b.anchor.title) + '</p>' + (b.anchor.kind ? '<p class="c">' + esc(b.anchor.kind) + '</p>' : '')) : '')
@@ -150,7 +156,7 @@ async function specFor(ws, who, id, q) {
     check_current: 'Before starting and before submitting, confirm the brief version and entry revs with Robinson. If either changed, stop and report.',
     agent_may: ['draft pieces'], agent_may_not: ['publish', 'edit this brief', 'use internal inputs outside the assets they are approved for'],
     reason_not_ready: ready ? undefined : 'The brief is ' + STATE[v.status].toLowerCase() + '. Agents may read it and may not start.',
-    strategy: { objective: { kind: 'author_instruction', type: b.type, text: b.objective }, key_messages: b.keyMessages.map(fact), proof: b.proof.map(fact),
+    strategy: { product: b.offering ? { kind: 'author_instruction', id: b.offering.id, name: b.offering.name } : null, objective: { kind: 'author_instruction', type: b.type, text: b.objective }, key_messages: b.keyMessages.map(fact), proof: b.proof.map(fact),
       cta: { kind: 'author_instruction', action: b.cta.action, points_to: b.cta.pointsTo ? (b.cta.pointsTo.kind === 'entry' ? { entry: b.cta.pointsTo.value } : b.cta.pointsTo) : null } },
     audience: { who: b.audience.who.map(fact), compelling_event: b.audience.event ? { kind: 'author_instruction', text: b.audience.event } : null },
     constraints: { must: rules.resultsDisclaimer ? ['attach the approved results disclaimer to any piece that cites a result: ' + rules.resultsDisclaimer] : [], must_not: rules.never, do_not_say: b.doNot ? { kind: 'author_instruction', text: b.doNot } : null },
