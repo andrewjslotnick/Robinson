@@ -26,8 +26,8 @@
   // ---- load
   function boot() {
     fetch('/api/me').then(function (r) { if (r.status === 401) { location.replace('/signin?next=' + encodeURIComponent(location.pathname + location.search + location.hash)); throw new Error('signed out'); } return r.json(); }).then(function (me) {
-      S.clients = me.clients || []; if (!S.cid || S.clients.indexOf(S.cid) < 0) S.cid = S.clients[0] || '';
-      if (!S.cid) { app.textContent = 'No client yet.'; return; }
+      // The brief belongs to the client the person is working in, which the main app passes as ?c=. There is no choice here: without a client of theirs, they go back to the main app to pick one.
+      S.clients = me.clients || []; if (!S.cid || S.clients.indexOf(S.cid) < 0) { location.replace('/proto'); return; }
       return loadClient().then(route); }).catch(function (e) { if (e.message !== 'signed out') app.textContent = 'Could not load: ' + e.message; });
   }
   function loadClient() {
@@ -165,9 +165,8 @@
   // ---- screens
   function render() {
     app.textContent = ''; var wrap = h('div', { class: 'wrap' }); app.appendChild(wrap);
-    var chooser = S.clients.length > 1 ? h('select', { class: 'fld', style: 'width:auto', 'aria-label': 'Client', onchange: function (e) { S.cid = e.target.value; location.hash = ''; loadClient().then(route); } }, S.clients.map(function (c) { return h('option', { value: c }, c); })) : null; if (chooser) chooser.value = S.cid;
     if (!S.f) { // list
-      wrap.appendChild(h('div', { class: 'bar' }, h('div', null, h('p', { class: 'lab' }, S.name), h('h1', null, 'Briefs')), h('div', { class: 'acts' }, chooser, h('a', { class: 'pill', href: '/proto#home' }, 'Back to Robinson'), h('a', { class: 'pill pri', href: '#new' }, 'New brief'))));
+      wrap.appendChild(h('div', { class: 'bar' }, h('div', null, h('p', { class: 'lab' }, S.name), h('h1', null, 'Briefs')), h('div', { class: 'acts' }, h('a', { class: 'pill', href: '/proto#home' }, 'Back to Robinson'), h('a', { class: 'pill pri', href: '#new' }, 'New brief'))));
       if (S.msg) wrap.appendChild(h('div', { class: 'banner bad' }, S.msg));
       wrap.appendChild(h('div', { class: 'card list' }, S.briefs.length ? S.briefs.map(function (b) { return h('a', { class: 'item', href: '#' + b.id }, h('div', null, h('div', { class: 't' }, b.title), h('div', { class: 'cap', style: 'margin:0' }, TYPES[b.type] + ' · ' + b.assets.length + ' asset' + (b.assets.length === 1 ? '' : 's') + (b.version ? ' · Version ' + b.version : ''))),
         h('span', { class: 'st' }, h('span', { class: 'dot ' + b.status }), STATE[b.status])); }) : h('p', { class: 'cap' }, 'No briefs yet. A brief turns approved brand facts into a plan that people and AI tools can produce from.')));
