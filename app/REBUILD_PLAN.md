@@ -101,6 +101,7 @@ Open: the first output to ship (brand context pack versus brief); whether the fi
 
 ## Deployed versions (production, newest first)
 Each promotion is a READY preview of the commit. Details of each change are in its commit message.
+- `8be5431` Export screen live in `/proto`, brand context pack, Briefs (production since Dec 23, `dpl_G2EPWZmhx7CH8PCixpi6vUt1PHzo`, a promotion of preview `dpl_C8gfNW1gjEZ3Y6jTMhDcn91Rf3aZ`; rollback target is `dpl_3XTHNpFbLTkGMCpu8eEkCTfQMH4o`). Checked on production, read-only: `/briefs` and `/proto` serve the new code, the context pack downloads for both clients (Brindle 43 entries, Grain House 161), the generic store answers 404 for `briefs`. A brief was not created on production, so as not to add test data to a client; the full brief flow was driven in a local browser and by 7 server tests.
 - `36ae2c7` Outside mode declines off-topic questions; judged rules that say they do not apply are dropped (production since Dec 22, `dpl_3XTHNpFbLTkGMCpu8eEkCTfQMH4o`; 8 questions re-run on Brindle).
 - `6368dfa` Ask Robinson harness and outside mode (production since Dec 22, deployment `dpl_CHSUdFWqyui4H9kPTS7NXLBGv9WG`, aliased to robinson-sigma.vercel.app; 8 live questions run, see `README.md`).
 - `adcf654` Shared Period, source, link and date lines no longer count as a copy of the claim.
