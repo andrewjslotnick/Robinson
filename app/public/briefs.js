@@ -19,6 +19,9 @@
       return r.text().then(function (t) { var j = null; try { j = JSON.parse(t); } catch (e) {} return { s: r.status, j: j, t: t, r: r }; }); }); }
   var say = function (m) { S.msg = m; render(); };
   var blank = function () { return { title: '', type: 'product_launch', offering: null, objective: '', keyMessages: [], proof: [], cta: { action: '', pointsTo: null }, doNot: '', audience: { who: [], event: '' }, anchor: null, assets: [], linked: [], internalInputs: [] }; };
+  var RULE_INPUTS = ['voice.summary', 'voice.principles', 'voice.tone', 'voice.mechanics', 'voice.words', 'off.never'];
+  var ruleLine = function () { var n = S.approved.filter(function (e) { return RULE_INPUTS.indexOf(e.input) > -1; }).length, d = S.approved.some(function (e) { return e.input === 'off.results'; });
+    return n ? n + ' approved voice and compliance ' + (n === 1 ? 'entry' : 'entries') + ' for ' + S.name + (d ? ' and its results disclaimer' : '') + ' apply to every asset.' : d ? 'The approved results disclaimer for ' + S.name + ' applies to every asset. No voice or compliance entries are approved yet.' : 'No voice or compliance entries are approved for ' + S.name + ' yet, so no wording rules apply.'; };
   var copyOf = function (b) { var f = JSON.parse(JSON.stringify(b)); ['id', 'status', 'storedStatus', 'changed', 'cited', 'version', 'history', 'review', 'builtOn', 'createdAt', 'createdBy', 'updatedAt', 'approvedAt', 'approvedBy'].forEach(function (k) { delete f[k]; }); return f; };
   var entry = function (t) { return S.approved.filter(function (e) { return e.tag === t; })[0] || (S.cur && S.cur.cited && S.cur.cited[t] && Object.assign({ tag: t }, S.cur.cited[t])) || { tag: t, name: t, wording: '' }; };
   var edit = function (fn) { fn(); S.dirty = true; };
@@ -132,7 +135,7 @@
       h('div', { class: 'sec' }, h('p', { class: 'lab' }, 'Anchor asset · optional'), h('div', { class: 'row' }, fld(f.anchor && f.anchor.title, function (v) { f.anchor = v ? { title: v, kind: f.anchor && f.anchor.kind || '' } : null; }, 'The flagship piece the others point to, such as a webinar or a demo'),
         fld(f.anchor && f.anchor.kind, function (v) { if (f.anchor) f.anchor.kind = v; }, 'Kind, for example video'))),
       h('div', { class: 'sec' }, h('p', { class: 'lab' }, 'Assets to make'), rows, h('button', { class: 'pill sm', type: 'button', onclick: function () { edit(function () { f.assets.push({ id: 'a' + (Date.now() % 1e6) + f.assets.length, kind: 'social_post', title: '', visibility: 'public', done: KINDS.social_post[1] }); }); render(); } }, 'Add an asset'),
-        h('p', { class: 'cap' }, 'Done conditions start from the asset type and can be edited. ' + S.name + '\'s wording rules and results disclaimer apply to every asset.')),
+        h('p', { class: 'cap' }, 'Done conditions start from the asset type and can be edited. ' + ruleLine())),
       h('div', { class: 'sec' }, h('p', { class: 'lab' }, 'Linked material · optional'), f.linked.map(function (l, i) { return h('div', { class: 'row', style: 'margin-bottom:8px' }, fld(l.title, function (v) { l.title = v; }, 'Existing material'), fld(l.note, function (v) { l.note = v; }, 'What it is for'),
         h('button', { class: 'x', type: 'button', 'aria-label': 'Remove', onclick: function () { edit(function () { f.linked.splice(i, 1); }); render(); } }, '×')); }),
         h('button', { class: 'pill sm', type: 'button', onclick: function () { edit(function () { f.linked.push({ title: '', note: '' }); }); render(); } }, 'Add linked material'))); }

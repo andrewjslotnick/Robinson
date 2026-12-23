@@ -5,7 +5,7 @@
 // approved today can be cited. Internal inputs never appear in the shared document, and appear in the spec only for the assets they name.
 // Not built yet: the Superseded state, more than one approver, per-user roles.
 const crypto = require('crypto');
-const { approvedMap, brandRules, slug } = require('./exports');
+const { approvedMap, brandRules, brandGuidance, guidanceCount, slug } = require('./exports');
 const nz = s => (s == null ? '' : String(s)).trim();
 const bad = (error, status = 400, extra) => ({ status, body: Object.assign({ error }, extra) });
 const TYPES = { brand_awareness: 'Brand awareness', demand_generation: 'Demand generation', product_launch: 'Product launch' };
@@ -119,6 +119,8 @@ function entryHtml(e) { return '<p class="t">' + esc(e.name || e.wording) + '</p
 async function documentHtml(ws, who, id, q, origin) {
   const b = await load(ws, id); if (!b) return bad('No such brief.', 404);
   const map = await approvedMap(ws), v = view(b, map), co = ((await ws.get('meta', 'client')) || {}).name || ws.clientId, now = new Date();
+  const guide = await brandGuidance(ws), nRules = guidanceCount(guide);
+  const ruleLine = nRules ? nRules + ' approved voice and compliance ' + (nRules === 1 ? 'entry' : 'entries') + ' for ' + co + (guide.disclaimer ? ' and its results disclaimer' : '') + ' apply to every asset.' : guide.disclaimer ? 'The approved results disclaimer for ' + co + ' applies to every asset. No voice or compliance entries are approved yet.' : 'No voice or compliance entries are approved for ' + co + ' yet, so no wording rules apply.';
   const ents = tags => tags.map(t => map.get(t)).filter(Boolean).map(entryHtml).join('') || '<p class="c">None.</p>';
   const row = (l, inner) => '<div class="g"><p class="l">' + l + '</p><div class="v">' + inner + '</div></div>';
   const open = v.assets.filter(a => a.visibility !== 'internal'), pt = b.cta.pointsTo && !(b.cta.pointsTo.kind === 'asset' && (b.assets.find(a => a.id === b.cta.pointsTo.value) || {}).visibility === 'internal') ? b.cta.pointsTo : null;
@@ -138,7 +140,7 @@ async function documentHtml(ws, who, id, q, origin) {
     + row('Call to action', '<p class="t">' + esc(b.cta.action) + '</p>' + (ptText ? '<p class="c">Points to: ' + esc(ptText) + '</p>' : '')) + (b.doNot ? row('Do not say', '<p class="c">' + esc(b.doNot) + '</p>') : '')
     + (b.audience.who.length || b.audience.event ? '<h2>Audience</h2>' : '') + (b.audience.who.length ? row('Who it is for', ents(b.audience.who)) : '') + (b.audience.event ? row('Compelling event', '<p class="c">' + esc(b.audience.event) + '</p>') : '')
     + '<h2>Execution</h2>' + (b.anchor ? row('Anchor asset', '<p class="t">' + esc(b.anchor.title) + '</p>' + (b.anchor.kind ? '<p class="c">' + esc(b.anchor.kind) + '</p>' : '')) : '')
-    + row('Assets to make', open.map(a => '<div class="tr"><span class="a">' + esc(a.title) + '</span><span class="b">' + esc(VIS[a.visibility]) + '</span><span class="d">' + esc(a.done) + '</span></div>').join('') + '<p class="c" style="margin-top:10px">' + esc(co) + '\'s wording rules and results disclaimer apply to every asset.</p>')
+    + row('Assets to make', open.map(a => '<div class="tr"><span class="a">' + esc(a.title) + '</span><span class="b">' + esc(VIS[a.visibility]) + '</span><span class="d">' + esc(a.done) + '</span></div>').join('') + '<p class="c" style="margin-top:10px">' + esc(ruleLine) + '</p>')
     + (b.linked.length ? row('Linked material', b.linked.map(x => '<p class="t">' + esc(x.title) + '</p>' + (x.note ? '<p class="c">' + esc(x.note) + '</p>' : '')).join('')) : '')
     + '<div class="ft"><div><p class="lab">Exported</p><p>' + day(now) + '</p></div><div><p class="lab">Exported by</p><p>' + esc(who || '') + '</p></div></div></div>'
     + (q.get('print') === '1' ? '<script>addEventListener("load",function(){setTimeout(function(){print()},300)})</script>' : '') + '</body></html>';
@@ -150,7 +152,7 @@ async function specFor(ws, who, id, q) {
   const b = await load(ws, id); if (!b) return bad('No such brief.', 404);
   const map = await approvedMap(ws), v = view(b, map), a = b.assets.find(x => x.id === q.get('asset')); if (!a) return bad('Name an asset in this brief: ?asset=<id>.');
   const fact = t => { const e = map.get(t); return e ? { kind: 'approved_fact', entry: t, rev: e.rev, name: e.name, wording: e.wording } : { kind: 'approved_fact', entry: t, missing: true }; };
-  const rules = await brandRules(ws), others = b.assets.filter(x => x.id !== a.id).map(x => x.id).concat(['anything shared outside the company']), ready = v.status === 'approved';
+  const rules = await brandRules(ws), guide = await brandGuidance(ws), others = b.assets.filter(x => x.id !== a.id).map(x => x.id).concat(['anything shared outside the company']), ready = v.status === 'approved';
   const spec = {
     robinson_brief_spec: 1, brief: b.id, title: b.title, version: b.version, status: v.status, may_start: ready, as_of: new Date().toISOString(), for_asset: a.id,
     check_current: 'Before starting and before submitting, confirm the brief version and entry revs with Robinson. If either changed, stop and report.',
@@ -159,7 +161,10 @@ async function specFor(ws, who, id, q) {
     strategy: { product: b.offering ? { kind: 'author_instruction', id: b.offering.id, name: b.offering.name } : null, objective: { kind: 'author_instruction', type: b.type, text: b.objective }, key_messages: b.keyMessages.map(fact), proof: b.proof.map(fact),
       cta: { kind: 'author_instruction', action: b.cta.action, points_to: b.cta.pointsTo ? (b.cta.pointsTo.kind === 'entry' ? { entry: b.cta.pointsTo.value } : b.cta.pointsTo) : null } },
     audience: { who: b.audience.who.map(fact), compelling_event: b.audience.event ? { kind: 'author_instruction', text: b.audience.event } : null },
-    constraints: { must: rules.resultsDisclaimer ? ['attach the approved results disclaimer to any piece that cites a result: ' + rules.resultsDisclaimer] : [], must_not: rules.never, do_not_say: b.doNot ? { kind: 'author_instruction', text: b.doNot } : null },
+    constraints: { must: rules.resultsDisclaimer ? ['attach the approved results disclaimer to any piece that cites a result: ' + rules.resultsDisclaimer] : [], must_not: [...new Set(rules.never.concat(guide.notToSay.map(x => x.name).filter(Boolean)))],
+      not_to_say: guide.notToSay, banned_words: guide.banned, preferred_terms: guide.preferred, voice: guide.voice,
+      rules_note: guidanceCount(guide) || guide.disclaimer ? undefined : 'No voice or compliance entries are approved for this client yet, so nothing here limits the wording. That is not permission to write anything.',
+      do_not_say: b.doNot ? { kind: 'author_instruction', text: b.doNot } : null },
     asset: { id: a.id, kind: a.kind, visibility: a.visibility, title: a.title, done: a.done }, anchor: b.anchor,
     internal_inputs: b.internalInputs.filter(x => x.approvedFor.includes(a.id)).map(x => ({ kind: 'author_instruction', label: 'INTERNAL ONLY', approved_for: x.approvedFor, not_approved_for: others, text: x.text })),
     returns: { per_piece: ['text', 'entries_used', 'constraints_checked', 'open_questions'], mark_output: a.visibility === 'internal' || b.internalInputs.some(x => x.approvedFor.includes(a.id)) ? 'internal only' : undefined, submit_as: 'draft piece linked to this brief' }

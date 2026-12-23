@@ -32,6 +32,24 @@ async function brandRules(ws) {
   list(items['off.results']).forEach(it => { const f = fields(it.description), w = nz(f.Wording) || nz(it.name); if (w) disclaimer.push(w); });
   return { never: [...new Set(never.filter(Boolean))], resultsDisclaimer: disclaimer[0] || null };
 }
+// The approved voice and compliance entries a writer must follow, each with its entry id and rev so an agent can cite it and Robinson can
+// tell when the copy it holds is out of date. Nothing here is guessed from text: an entry is included only because it is approved under the
+// input that holds it. brandRules above stays the plain-list view the checks use.
+const VOICE_PARTS = { 'voice.summary': 'Voice summary', 'voice.principles': 'Principles', 'voice.tone': 'Tone by context', 'voice.mechanics': 'Mechanics' };
+async function brandGuidance(ws) {
+  const g = { voice: [], banned: [], preferred: [], notToSay: [], disclaimer: null };
+  for (const e of (await approvedMap(ws)).values()) {
+    const f = fields(e.wording), at = { entry: e.tag, rev: e.rev };
+    if (VOICE_PARTS[e.input]) g.voice.push(Object.assign({ kind: 'approved_fact', section: VOICE_PARTS[e.input], name: e.name, wording: e.wording }, at));
+    else if (e.input === 'voice.words') { const t = nz(f.Type).toLowerCase();
+      if (t === 'banned word') g.banned.push(Object.assign({ kind: 'approved_fact', word: e.name }, at));
+      else if (t === 'preferred term') g.preferred.push(Object.assign({ kind: 'approved_fact', use: e.name, instead_of: nz(f.Replaces).split(/[,;]/).map(nz).filter(Boolean) }, at)); }
+    else if (e.input === 'off.never') g.notToSay.push(Object.assign({ kind: 'approved_fact', name: e.name, reason: nz(f.Reason) || e.wording }, at));
+    else if (e.input === 'off.results' && !g.disclaimer) g.disclaimer = nz(f.Wording) || e.name;
+  }
+  return g;
+}
+const guidanceCount = g => g.voice.length + g.banned.length + g.preferred.length + g.notToSay.length;
 async function offeringNames(ws) { const rows = await ws.rows('offerings'); return { current: rows.filter(o => !o.retired).map(o => nz(o.name)).filter(Boolean), retired: rows.filter(o => o.retired).map(o => nz(o.name)).filter(Boolean) }; }
 const slug = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'client';
 
@@ -51,4 +69,4 @@ async function contextPack(ws, who, now = new Date()) {
   await ws.put('meta', 'export-' + now.getTime().toString(36) + '-' + crypto.randomBytes(2).toString('hex'), { kind: 'context-pack', at: pack.generated_at, by: who || null, entries: entries.length });
   return { status: 200, body: pack, download: slug(name) + '-context-pack.json' };
 }
-module.exports = { approvedMap, brandRules, offeringNames, contextPack, slug, wordingOf };
+module.exports = { approvedMap, brandRules, brandGuidance, guidanceCount, offeringNames, contextPack, slug, wordingOf };

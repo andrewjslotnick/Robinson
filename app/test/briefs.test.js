@@ -11,7 +11,9 @@ const entries = {
   'purpose.mission': E('purpose.mission', 'Hospitals lose revenue to denials they could have prevented.'),
   'purpose.vision': E('purpose.vision', null, 'PENDING-SECRET-WORDING about a future nobody approved.'),
   'proof.numbers': E('proof.numbers', [{ name: 'Initial denial rate fell from 11.4% to 8.2% across the pilot sites', description: 'Measures first-pass denials. Period: 2026.' }]),
-  'voice.words': E('voice.words', [{ name: 'Denied claims', description: 'Type: Preferred term\nWrite instead: Denied claims\nReplaces: Revenue leakage, claim friction' }]),
+  'voice.words': E('voice.words', [{ name: 'Denied claims', description: 'Type: Preferred term\nWrite instead: Denied claims\nReplaces: Revenue leakage, claim friction' }, { name: 'Bulletproof', description: 'Type: Banned word\nWrite instead: Reliable' }]),
+  'voice.summary': E('voice.summary', 'Plain and exact. Talk like a billing director, not a software vendor.'),
+  'off.never': E('off.never', [{ name: 'Naming a competitor in paid ads', description: 'Reason: Legal advised against comparative paid claims.' }, { name: 'Guaranteeing payer outcomes', description: 'Reason: No outcome can be guaranteed.' }]),
   'off.results': E('off.results', [{ name: 'Results disclaimer', description: 'Wording: Results vary with your data and systems.' }])
 };
 test.before(async () => {
@@ -89,6 +91,24 @@ test('the spec for agents is per asset: internal inputs only where approved, and
   assert.equal((await call('GET', '/briefs/' + id + '/export/spec')).s, 400); assert.equal((await call('GET', '/briefs/' + id + '/export/spec?asset=zzz')).s, 400);
   await call('POST', '/briefs/' + id + '/submit'); await call('POST', '/briefs/' + id + '/review', { decision: 'approve' });
   pub = (await call('GET', '/briefs/' + id + '/export/spec?asset=posts')).j; assert.equal(pub.may_start, true); assert.equal(pub.version, 1);
+});
+test('the spec carries every approved voice and not-to-say entry with its id and rev, and the document line says what exists', async () => {
+  const id = (await call('POST', '/briefs', brief())).j.id;
+  const c = (await call('GET', '/briefs/' + id + '/export/spec?asset=posts')).j.constraints;
+  assert.equal(c.voice.length, 1); assert.equal(c.voice[0].section, 'Voice summary'); assert.match(c.voice[0].wording, /billing director/); assert.ok(c.voice[0].entry && c.voice[0].rev);
+  assert.deepEqual(c.not_to_say.map(x => x.name).sort(), ['Guaranteeing payer outcomes', 'Naming a competitor in paid ads']);
+  assert.ok(c.not_to_say.every(x => x.entry && x.rev && x.reason && x.kind === 'approved_fact')); assert.match(c.not_to_say.find(x => /competitor/.test(x.name)).reason, /Legal advised/);
+  assert.deepEqual(c.preferred_terms.map(x => [x.use, x.instead_of]), [['Denied claims', ['Revenue leakage', 'claim friction']]]); assert.ok(c.preferred_terms[0].entry && c.preferred_terms[0].rev);
+  assert.deepEqual(c.banned_words.map(x => x.word), ['Bulletproof']);
+  assert.ok(c.must_not.includes('Bulletproof') && c.must_not.includes('Naming a competitor in paid ads') && c.must_not.includes('Revenue leakage')); assert.equal(c.rules_note, undefined);
+  const d = (await call('GET', '/briefs/' + id + '/export/document')).t; assert.match(d, /5 approved voice and compliance entries for Client A and its results disclaimer apply to every asset/);
+  // a client with nothing approved is told so, not told that rules apply
+  const ws = workspace('cb'); await ws.put('meta', 'client', { name: 'Client B' });
+  const b2 = await call('POST', '/briefs', { title: 'Brand awareness', type: 'brand_awareness', objective: 'Be known.', cta: { action: 'Read more', pointsTo: { kind: 'link', value: 'https://example.com' } }, assets: [{ id: 'posts', kind: 'social_post', title: 'Posts', visibility: 'public' }] }, 'b@x.com', 'cb');
+  assert.equal(b2.s, 200, b2.t);
+  const none = await call('GET', '/briefs/' + b2.j.id + '/export/spec?asset=posts', null, 'b@x.com', 'cb'); assert.equal(none.s, 200, none.t);
+  assert.match(none.j.constraints.rules_note, /No voice or compliance entries are approved/); assert.deepEqual(none.j.constraints.voice, []); assert.deepEqual(none.j.constraints.not_to_say, []);
+  const nd = (await call('GET', '/briefs/' + b2.j.id + '/export/document', null, 'b@x.com', 'cb')).t; assert.match(nd, /No voice or compliance entries are approved for Client B yet, so no wording rules apply/); assert.ok(!/apply to every asset/.test(nd));
 });
 test('the Briefs page and its files are served, and the sidebar link is in the prototype', async () => {
   for (const [u, re] of [['/briefs', /id="app"/], ['/briefs.js', /Briefs screen/], ['/briefs.css', /--page/]]) { const r = await fetch(base + u); assert.equal(r.status, 200, u); assert.match(await r.text(), re, u); }
