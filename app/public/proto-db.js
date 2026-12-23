@@ -80,6 +80,10 @@
     return req('/api/clients/' + encodeURIComponent(cid) + '/briefs/draft', 'POST', { request: request, answer: answer || '', history: hist || [] }).then(function (r) {
       if (r.s !== 200) throw new Error((r.j && r.j.error) || ('The brief was not drafted (' + r.s + ').'));
       return r.j; }); };
+  // Source reading: Run Robinson (and the type and date it suggests for an upload) send one prompt and expect {text}. The server makes the model call for members of the client.
+  window.robinsonSample = function (cid, prompt) { return req('/api/clients/' + encodeURIComponent(cid) + '/source-read', 'POST', { prompt: prompt }).then(function (r) {
+      if (r.s !== 200) throw new Error((r.j && r.j.error) || ('Source reading failed (' + r.s + ').'));
+      return { text: r.j.text }; }); };
   // Downloads: the prototype's Export screen saves files through this. The browser saves the blob; nothing is sent anywhere.
   var downloads = { save: function (o) { return new Promise(function (res, rej) { try {
     var u = URL.createObjectURL(o.data), a = document.createElement('a'); a.href = u; a.download = o.filename; document.body.appendChild(a); a.click(); a.remove();

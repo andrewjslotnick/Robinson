@@ -54,6 +54,7 @@ function workspace(clientId) {
       await (await db()).execute({ sql: 'INSERT INTO model_calls(client_id,at,trigger,model,prompt_version,input,output,error,ms) VALUES(?,?,?,?,?,?,?,?,?)',
         args: [clientId, new Date().toISOString(), c.trigger || null, c.model || null, c.promptVersion || null, JSON.stringify(c.input), c.output == null ? null : String(c.output), c.error || null, c.ms == null ? null : c.ms] });
     },
+    async countModelCalls(trigger, sinceIso) { return Number((await (await db()).execute({ sql: 'SELECT COUNT(*) AS n FROM model_calls WHERE client_id=? AND trigger=? AND at>=?', args: [clientId, trigger, sinceIso] })).rows[0].n); },
     async modelCalls() { return (await (await db()).execute({ sql: 'SELECT * FROM model_calls WHERE client_id=? ORDER BY id', args: [clientId] })).rows.map(r => Object.assign({}, r)); }
   };
   return ws;
