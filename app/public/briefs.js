@@ -148,7 +148,7 @@
   function agents() {
     if (!S.cur) return h('div', { class: 'card' }, h('p', { class: 'cap' }, 'Save the brief to see its spec for agents.'));
     var as = S.cur.assets; S.asset = pickAsset(); if (!S.spec && S.asset) loadSpec();
-    return h('div', { class: 'card' }, h('div', { class: 'bar' }, h('h2', null, 'Spec for agents'), h('button', { class: 'pill', type: 'button', disabled: !S.spec, onclick: function () { navigator.clipboard && navigator.clipboard.writeText(S.spec).then(function () { say('Spec copied.'); }); } }, 'Copy spec')),
+    return h('div', { class: 'card' }, h('div', { class: 'bar' }, h('h2', null, 'Spec for agents'), h('div', { class: 'acts' }, h('button', { class: 'pill', type: 'button', disabled: !S.spec, onclick: exportSpec }, 'Download spec'), h('button', { class: 'pill', type: 'button', disabled: !S.spec, onclick: function () { navigator.clipboard && navigator.clipboard.writeText(S.spec).then(function () { say('Spec copied.'); }); } }, 'Copy spec'))),
       as.length ? h('div', { class: 'chips' }, as.map(function (a) { return h('button', { class: 'ch' + (a.id === S.asset ? ' on' : ''), type: 'button', onclick: function () { S.asset = a.id; S.spec = null; render(); } }, h('b', null, a.title), h('span', null, VIS[a.visibility])); })) : h('p', { class: 'cap' }, 'Add an asset to the brief first.'),
       h('p', { class: 'cap', style: 'margin:0 0 12px' }, 'Generated from this brief, one spec per asset. Not edited by hand. Agents may start only once the brief is approved. Internal inputs appear only in the spec of an asset they are approved for.'),
       S.spec ? h('pre', { class: 'spec' }, S.spec) : null); }
