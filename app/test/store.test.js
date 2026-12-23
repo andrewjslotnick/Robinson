@@ -36,10 +36,10 @@ test('clean proposal is written; non-record writes are not gated', async () => {
   assert.equal((await call(a, 'DELETE', 'log/l9')).s, 200); assert.ok(!(await call(a, 'GET', 'log')).j.some(l => l.data.action === 'note')); });
 test('flagged proposal answers 409 until a reason is sent; the reason is logged', async () => {
   const a = await cookie('a@x.com'), bad = rec('#x2', { wording: 'CONTRADICTION: everything is automated.' });
-  const r = await call(a, 'PUT', 'records/x2', { data: bad }); assert.equal(r.s, 409); assert.equal(r.j.blocked, true); assert.equal(r.j.checks[0].check.status, 'flagged');
+  const r = await call(a, 'PUT', 'records/x2', { data: bad }); assert.equal(r.s, 409); assert.equal(r.j.blocked, true); assert.equal(r.j.checks[0].check.status, 'flagged'); assert.ok(r.j.checks[0].input, 'the dialog names the input, not the id');
   assert.equal(await workspace('ca').get('records', 'x2'), null);
   assert.equal((await call(a, 'PUT', 'records/x2', { data: bad, acknowledge: 'ok' })).s, 409); // too short to count
-  assert.equal((await call(a, 'PUT', 'records/x2', { data: bad, acknowledge: 'Intentional variant' })).s, 200);
+  const ok = await call(a, 'PUT', 'records/x2', { data: bad, acknowledge: 'Intentional variant' }); assert.equal(ok.s, 200); assert.ok(ok.j.checked[0].input, 'the notice names the input, not the id');
   const log = (await call(a, 'GET', 'log')).j.map(x => x.data).filter(l => l.tag === '#x2'); assert.equal(log[0].acknowledged, 'Intentional variant'); assert.equal(log[0].by, 'a@x.com'); });
 test('model outage fails closed: unchecked, not clear', async () => {
   const a = await cookie('a@x.com'); down = true; const r = await call(a, 'PUT', 'records/x3', { data: rec('#x3', { wording: 'Another plain statement.' }) }); down = false;

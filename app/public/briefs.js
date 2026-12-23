@@ -19,6 +19,7 @@
       return r.text().then(function (t) { var j = null; try { j = JSON.parse(t); } catch (e) {} return { s: r.status, j: j, t: t, r: r }; }); }); }
   var say = function (m) { S.msg = m; render(); };
   var blank = function () { return { title: '', type: 'product_launch', offering: null, objective: '', keyMessages: [], proof: [], cta: { action: '', pointsTo: null }, doNot: '', audience: { who: [], event: '' }, anchor: null, assets: [], linked: [], internalInputs: [] }; };
+  var INTERNAL_KINDS = ['battlecard', 'rep_training_note'];
   var RULE_INPUTS = ['voice.summary', 'voice.principles', 'voice.tone', 'voice.mechanics', 'voice.words', 'off.never'];
   var ruleLine = function () { var n = S.approved.filter(function (e) { return RULE_INPUTS.indexOf(e.input) > -1; }).length, d = S.approved.some(function (e) { return e.input === 'off.results'; });
     return n ? n + ' approved voice and compliance ' + (n === 1 ? 'entry' : 'entries') + ' for ' + S.name + (d ? ' and its results disclaimer' : '') + ' apply to every asset.' : d ? 'The approved results disclaimer for ' + S.name + ' applies to every asset. No voice or compliance entries are approved yet.' : 'No voice or compliance entries are approved for ' + S.name + ' yet, so no wording rules apply.'; };
@@ -128,7 +129,7 @@
   function audience(f) { return h('div', { class: 'card' }, h('h2', null, 'Audience'), entryList(f.audience.who, function (t) { f.audience.who = t; }, 'Who it is for', 'audience'),
     h('div', { class: 'sec' }, h('p', { class: 'lab' }, 'Compelling event · optional'), fld(f.audience.event, function (v) { f.audience.event = v; }, 'A date or moment that makes this timely'))); }
   function execution(f) {
-    var rows = f.assets.map(function (a, i) { return h('div', { class: 'as' }, sel(KINDS, a.kind, function (v) { var was = KINDS[a.kind][1]; a.kind = v; if (!a.done || a.done === was) a.done = KINDS[v][1]; }, 'Asset type'),
+    var rows = f.assets.map(function (a, i) { return h('div', { class: 'as' }, sel(KINDS, a.kind, function (v) { var was = KINDS[a.kind][1]; var wasVis = INTERNAL_KINDS.indexOf(a.kind) > -1 ? 'internal' : 'public'; a.kind = v; if (!a.done || a.done === was) a.done = KINDS[v][1]; if (a.visibility === wasVis) a.visibility = INTERNAL_KINDS.indexOf(v) > -1 ? 'internal' : 'public'; }, 'Asset type'),
       fld(a.title, function (v) { a.title = v; }, 'Title'), sel(VIS, a.visibility, function (v) { a.visibility = v; }, 'Who sees it'), fld(a.done, function (v) { a.done = v; }, 'Done when'),
       h('button', { class: 'x', type: 'button', 'aria-label': 'Remove asset', onclick: function () { edit(function () { var id = a.id; f.assets.splice(i, 1); f.internalInputs.forEach(function (x) { x.approvedFor = (x.approvedFor || []).filter(function (y) { return y !== id; }); }); }); render(); } }, '×')); });
     return h('div', { class: 'card' }, h('h2', null, 'Execution'),

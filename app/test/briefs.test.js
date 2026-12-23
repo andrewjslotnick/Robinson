@@ -110,6 +110,15 @@ test('the spec carries every approved voice and not-to-say entry with its id and
   assert.match(none.j.constraints.rules_note, /No voice or compliance entries are approved/); assert.deepEqual(none.j.constraints.voice, []); assert.deepEqual(none.j.constraints.not_to_say, []);
   const nd = (await call('GET', '/briefs/' + b2.j.id + '/export/document', null, 'b@x.com', 'cb')).t; assert.match(nd, /No voice or compliance entries are approved for Client B yet, so no wording rules apply/); assert.ok(!/apply to every asset/.test(nd));
 });
+test('a battlecard or rep note is internal unless said otherwise, and a one-block entry is named for its input in the spec', async () => {
+  const mk = (kind, vis) => Object.assign(brief(), { internalInputs: [], assets: [{ id: 'x1', kind, title: 'Piece', visibility: vis }] });
+  const a = await call('POST', '/briefs', mk('battlecard')); assert.equal(a.j.assets[0].visibility, 'internal');
+  assert.equal((await call('POST', '/briefs', mk('rep_training_note'))).j.assets[0].visibility, 'internal');
+  assert.equal((await call('POST', '/briefs', mk('social_post'))).j.assets[0].visibility, 'public');
+  assert.equal((await call('POST', '/briefs', mk('battlecard', 'public'))).j.assets[0].visibility, 'public', 'an explicit choice is kept');
+  const m = await call('POST', '/briefs', Object.assign(brief(), { internalInputs: [], keyMessages: [tags['purpose.mission:approved']] }));
+  assert.equal((await call('GET', '/briefs/' + m.j.id + '/export/spec?asset=posts')).j.strategy.key_messages[0].name, 'Mission');
+});
 test('the Briefs page and its files are served, and the sidebar link is in the prototype', async () => {
   for (const [u, re] of [['/briefs', /id="app"/], ['/briefs.js', /Briefs screen/], ['/briefs.css', /--page/]]) { const r = await fetch(base + u); assert.equal(r.status, 200, u); assert.match(await r.text(), re, u); }
   const proto = await (await fetch(base + '/proto')).text(); assert.ok(proto.includes("location.href='/briefs?c='")); assert.ok(proto.includes('Context pack for AI tools'));

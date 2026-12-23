@@ -10,6 +10,9 @@ const nz = s => (s == null ? '' : String(s)).trim();
 const bad = (error, status = 400, extra) => ({ status, body: Object.assign({ error }, extra) });
 const TYPES = { brand_awareness: 'Brand awareness', demand_generation: 'Demand generation', product_launch: 'Product launch' };
 const VIS = { public: 'Public', customer: 'Customer-facing', internal: 'Internal only' };
+const INTERNAL_KINDS = ['battlecard', 'rep_training_note']; // asset types that are for the company's own people unless said otherwise
+// An entry that holds one block of text has no name of its own, so a cited fact is named for the input that holds it.
+const INPUT_NAMES = { 'purpose.mission': 'Mission', 'purpose.vision': 'Vision', 'narrative.positioning': 'Positioning', 'narrative.problem': 'The problem', 'narrative.how': 'How it works', 'narrative.terms': 'Category terms', 'narrative.cta': 'Call to action' };
 const KINDS = { social_post: ['Social posts', 'Posts under 200 words, each ends with the call to action'], slide_deck: ['Slide deck', 'Up to 12 slides'], battlecard: ['Battlecard', '1 page, front and back'],
   rep_training_note: ['Rep training note', '1 page, for the sales team only'], one_pager: ['One pager', '1 page'], video: ['Video', 'Up to 3 minutes, ends with the call to action'],
   landing_page: ['Landing page', '1 page with one call to action'], email: ['Email', 'Under 150 words, one call to action'], other: ['Other', ''] };
@@ -54,7 +57,7 @@ function clean(b, map, offs) {
   const seen = new Set();
   const assets = cleanList(b.assets, 20, a => { if (!a || typeof a !== 'object') return null; const k = KINDS[a.kind] ? a.kind : 'other', t = nz(a.title).slice(0, 140);
     if (!t) return undefined; let id = nz(a.id).replace(/[^a-z0-9-]/gi, '').slice(0, 40).toLowerCase() || slug(t).slice(0, 30) || 'asset'; for (let i = 2; seen.has(id); i++) id = id.replace(/-\d+$/, '') + '-' + i; seen.add(id);
-    return { id, kind: k, title: t, visibility: VIS[a.visibility] ? a.visibility : 'public', done: nz(a.done).slice(0, 300) || KINDS[k][1] }; });
+    return { id, kind: k, title: t, visibility: VIS[a.visibility] ? a.visibility : INTERNAL_KINDS.includes(k) ? 'internal' : 'public', done: nz(a.done).slice(0, 300) || KINDS[k][1] }; });
   if (assets === null) return err('Assets: up to 20, each with a title.');
   if (cta.pointsTo && kind === 'asset' && !assets.some(a => a.id === cta.pointsTo.value)) return err('The call to action points to an asset that is not in this brief.');
   const anchor = b.anchor && nz(b.anchor.title) ? { title: nz(b.anchor.title).slice(0, 140), kind: nz(b.anchor.kind).slice(0, 40) } : null;
@@ -151,7 +154,7 @@ async function documentHtml(ws, who, id, q, origin) {
 async function specFor(ws, who, id, q) {
   const b = await load(ws, id); if (!b) return bad('No such brief.', 404);
   const map = await approvedMap(ws), v = view(b, map), a = b.assets.find(x => x.id === q.get('asset')); if (!a) return bad('Name an asset in this brief: ?asset=<id>.');
-  const fact = t => { const e = map.get(t); return e ? { kind: 'approved_fact', entry: t, rev: e.rev, name: e.name, wording: e.wording } : { kind: 'approved_fact', entry: t, missing: true }; };
+  const fact = t => { const e = map.get(t); return e ? { kind: 'approved_fact', entry: t, rev: e.rev, name: e.name || INPUT_NAMES[e.input] || '', wording: e.wording } : { kind: 'approved_fact', entry: t, missing: true }; };
   const rules = await brandRules(ws), guide = await brandGuidance(ws), others = b.assets.filter(x => x.id !== a.id).map(x => x.id).concat(['anything shared outside the company']), ready = v.status === 'approved';
   const spec = {
     robinson_brief_spec: 1, brief: b.id, title: b.title, version: b.version, status: v.status, may_start: ready, as_of: new Date().toISOString(), for_asset: a.id,
@@ -183,4 +186,4 @@ async function handle(ws, who, method, parts, d, q, origin) { // parts: path aft
   if (method === 'GET' && act === 'export' && parts[2] === 'spec') return specFor(ws, who, id, q);
   return bad('not found', 404);
 }
-module.exports = { handle, create, missing, TYPES, KINDS, VIS };
+module.exports = { handle, create, missing, TYPES, KINDS, VIS, INTERNAL_KINDS };

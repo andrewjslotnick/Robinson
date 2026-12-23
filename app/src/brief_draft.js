@@ -68,7 +68,7 @@ async function draft(ws, who, b, opts) {
   const anchor = j.anchor && typeof j.anchor === 'object' && nz(j.anchor.title) ? { title: nz(j.anchor.title), kind: nz(j.anchor.kind) } : null;
   if (anchor) assumptions.push('The anchor asset came from the conversation, not the harness: ' + anchor.title);
   const assets = (Array.isArray(j.assets) ? j.assets : []).filter(x => x && typeof x === 'object' && nz(x.title)).slice(0, 8)
-    .map(x => ({ kind: briefs.KINDS[x.kind] ? x.kind : 'other', title: nz(x.title), visibility: briefs.VIS[x.visibility] ? x.visibility : 'public', done: nz(x.done) }));
+    .map(x => ({ kind: briefs.KINDS[x.kind] ? x.kind : 'other', title: nz(x.title), visibility: briefs.VIS[x.visibility] ? x.visibility : briefs.INTERNAL_KINDS.includes(x.kind) ? 'internal' : 'public', done: nz(x.done) }));
   const request1 = request.slice(0, 200), title = nz(j.title).slice(0, 140) || 'Brief: ' + request1.slice(0, 80);
   const value = { title, type, offering, objective: nz(j.objective), keyMessages: keep(j.keyMessages, 'key messages', 'keyMessages'), proof: keep(j.proof, 'proof', 'proof'), cta: { action: nz(c.action), pointsTo },
     doNot: nz(j.doNot), audience: { who: keep(a.who, 'audience', 'audience'), event }, anchor, assets, linked: [], internalInputs: [] };

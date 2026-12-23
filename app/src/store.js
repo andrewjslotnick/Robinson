@@ -28,7 +28,7 @@ async function gate(ws, who, id, next, ack, opts) {
   const checks = [];
   for (const p of props) {
     const r = await integrity.check(ws, { id: next.tag + ':' + p.trigger, input: key, text: p.text, sourceDate: date, self: next.tag }, { trigger: p.trigger, llm: opts.llm });
-    checks.push({ trigger: p.trigger, tag: next.tag, text: p.text, check: r });
+    checks.push({ trigger: p.trigger, tag: next.tag, input: key, text: p.text, check: r });
   }
   const bad = checks.filter(c => c.check.status !== 'clear');
   if (bad.length && !(ack && String(ack).trim().length >= 3)) return { ok: false, checks: bad };
@@ -48,7 +48,7 @@ async function entryToRecords(ws, who, key, entry, ack, opts) {
   }
   if (blocked.length) return { status: 409, body: { blocked: true, checks: blocked } }; // nothing is written unless every record passes
   for (const [id, r] of ready) await ws.put('records', id, r);
-  return { status: 200, body: checked.length ? { ok: true, checked: checked.map(c => ({ trigger: c.trigger, tag: c.tag, status: c.check.status, compared: c.check.shortlist.length, model: c.check.model ? c.check.model.verdict : null })) } : { ok: true } };
+  return { status: 200, body: checked.length ? { ok: true, checked: checked.map(c => ({ trigger: c.trigger, tag: c.tag, input: c.input, status: c.check.status, compared: c.check.shortlist.length, model: c.check.model ? c.check.model.verdict : null })) } : { ok: true } };
 }
 // The prototype saves a list entry as one record write per item. Sent one by one, a held item leaves its clean neighbours saved while the
 // person sees "not saved". PUT records/_batch takes them together: every record is checked, and nothing is written unless all of them pass.
@@ -65,7 +65,7 @@ async function recordsBatch(ws, who, items, ack, opts) {
   }
   if (blocked.length) return { status: 409, body: { blocked: true, checks: blocked } };
   for (const [id, data] of ready) await ws.put('records', id, data);
-  return { status: 200, body: checked.length ? { ok: true, checked: checked.map(c => ({ trigger: c.trigger, tag: c.tag, status: c.check.status, compared: c.check.shortlist.length, model: c.check.model ? c.check.model.verdict : null })) } : { ok: true } };
+  return { status: 200, body: checked.length ? { ok: true, checked: checked.map(c => ({ trigger: c.trigger, tag: c.tag, input: c.input, status: c.check.status, compared: c.check.shortlist.length, model: c.check.model ? c.check.model.verdict : null })) } : { ok: true } };
 }
 // Returns {status, body}. method: GET | PUT | DELETE.
 async function handle(ws, who, method, col, rid, body, opts) {
@@ -82,7 +82,7 @@ async function handle(ws, who, method, col, rid, body, opts) {
       g0 = await gate(ws, who, rid, data, body.acknowledge, opts);
       const g = g0; if (!g.ok) return { status: 409, body: { blocked: true, checks: g.checks } };
     }
-    let checked; if (col === 'records' && g0.checks && g0.checks.length) checked = g0.checks.map(c => ({ trigger: c.trigger, tag: c.tag, status: c.check.status, compared: c.check.shortlist.length, model: c.check.model ? c.check.model.verdict : null }));
+    let checked; if (col === 'records' && g0.checks && g0.checks.length) checked = g0.checks.map(c => ({ trigger: c.trigger, tag: c.tag, input: c.input, status: c.check.status, compared: c.check.shortlist.length, model: c.check.model ? c.check.model.verdict : null }));
     await ws.put(col, rid, data); return { status: 200, body: checked ? { ok: true, checked } : { ok: true } };
   }
   if (method === 'DELETE') { await ws.del(col, rid); return { status: 200, body: { ok: true } }; }

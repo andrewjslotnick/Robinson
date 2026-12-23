@@ -15,33 +15,43 @@
   function snap(p) { return { docs: (cache[p] || []).map(function (x) { return { id: x.id, data: function () { return JSON.parse(JSON.stringify(x.data)); } }; }) }; }
   function emit(p) { (subs[p] || []).forEach(function (f) { try { f.cb(snap(p)); } catch (e) { console.error(e); } }); }
   function put(p, id, d) { var a = cache[p] || (cache[p] = []), i = a.findIndex(function (x) { return x.id === id; }); if (i < 0) a.push({ id: id, data: d }); else a[i].data = d; emit(p); }
+  // People see the section and input an entry belongs to, never its id or field path.
+  function label(key) { return (key && window.robinsonLabel && window.robinsonLabel(key)) || 'an entry'; }
+  function recOf(tag) { var ks = Object.keys(cache); for (var i = 0; i < ks.length; i++) { if (!/records$/.test(ks[i])) continue; var a = cache[ks[i]]; for (var j = 0; j < a.length; j++) if (a[j].data && a[j].data.tag === tag) return a[j].data; } return null; }
+  function named(tag) { var r = recOf(tag); if (!r) return 'another stored entry'; var w = String(r.wording || '').replace(/^Wording: /, '').trim(), n = String(r.name || '').trim() || (w.length > 70 ? w.slice(0, 70).replace(/\s+\S*$/, '') + '...' : w), l = r.legacy && r.legacy.key ? label(r.legacy.key) : ''; return (l && l !== 'an entry' ? l + ': ' : '') + n; }
+  function plain(t) { return String(t || '').replace(/#[a-z]+\d+/gi, function (x) { return named(x); }); }
+  var VERDICT = { same_fact: 'Restates', contradicts: 'Contradicts', wrong_field: 'Belongs in a different input' };
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function ask(checks) { // one dialog at a time; resolves with the reason, or null if cancelled
     return (queue = queue.then(function () { return new Promise(function (res) {
       var w = el('div', 'modalw'), m = el('div', 'modal'); w.setAttribute('role', 'dialog'); w.setAttribute('aria-modal', 'true');
-      m.appendChild(el('h2', '', 'Check before saving'));
+      m.style.maxHeight = 'calc(100vh - 32px)'; m.style.overflow = 'hidden'; // the text scrolls, the reason box and buttons stay in view
+      var body = el('div'); body.style.cssText = 'overflow-y:auto;min-height:0;flex:1 1 auto;display:flex;flex-direction:column;gap:12px'; body.appendChild(el('h2', '', 'Check before saving'));
       checks.forEach(function (c) { var r = c.check, box = el('div', 'ckbox');
-        box.appendChild(el('div', 'ckh', (c.trigger === 'retire' ? 'Retiring ' : 'Submitting ') + c.tag + ': ' + (r.status === 'unchecked' ? 'not checked, the model check failed' : 'flagged for your review')));
+        box.appendChild(el('div', 'ckh', (c.trigger === 'retire' ? 'Retiring ' : 'Submitting ') + label(c.input) + ': ' + (r.status === 'unchecked' ? 'not checked, the model check failed' : 'flagged for your review')));
         box.appendChild(el('div', 'note', c.text.slice(0, 280)));
-        (r.code || []).forEach(function (f) { var d = el('div', 'ckf'); d.appendChild(el('div', 'ckh', 'Code check: ' + f.kind + ' with ' + f.tag)); d.appendChild(el('div', 'ckq', 'Stored: ' + f.stored)); box.appendChild(d); });
-        if (r.model && r.model.verdict !== 'none') { var d = el('div', 'ckf'); d.appendChild(el('div', 'ckh', 'Model check: ' + r.model.verdict + ' with ' + (r.model.against || []).join(', ') + ' (' + r.model.confidence + '). ' + (r.model.reason || ''))); if (r.model.quote_stored) d.appendChild(el('div', 'ckq', 'Stored: ' + r.model.quote_stored)); box.appendChild(d); }
+        (r.code || []).forEach(function (f) { var d = el('div', 'ckf'); d.appendChild(el('div', 'ckh', 'Code check: ' + String(f.kind || '').replace(/_/g, ' ') + ' with ' + named(f.tag))); d.appendChild(el('div', 'ckq', 'Stored: ' + f.stored)); box.appendChild(d); });
+        if (r.model && r.model.verdict !== 'none') { var d = el('div', 'ckf'); d.appendChild(el('div', 'ckh', 'Model check: ' + (VERDICT[r.model.verdict] || r.model.verdict) + ' ' + (r.model.against || []).map(named).join(', ') + (r.model.confidence ? ' (' + r.model.confidence + ' confidence)' : '') + '. ' + plain(r.model.reason))); if (r.model.quote_stored) d.appendChild(el('div', 'ckq', 'Stored: ' + r.model.quote_stored)); box.appendChild(d); }
         if (r.modelError) box.appendChild(el('div', 'note', r.modelError));
-        m.appendChild(box); });
-      m.appendChild(el('div', 'note', 'The model advises only. You decide.'));
-      var inp = el('input', 'fld one'); inp.placeholder = 'Why proceed anyway? At least 3 characters. Logged.'; m.appendChild(inp);
+        body.appendChild(box); });
+      body.appendChild(el('div', 'note', 'The model advises only. You decide.')); m.appendChild(body);
+      var foot = el('div'); foot.style.cssText = 'flex:0 0 auto;display:flex;flex-direction:column;gap:12px';
+      var inp = el('input', 'fld one'); inp.placeholder = 'Why proceed anyway? At least 3 characters. Logged.'; foot.appendChild(inp);
       var row = el('div', 'row'), ok = el('button', 'pill pri', 'Save anyway'), no = el('button', 'pill', 'Cancel'); ok.type = no.type = 'button';
       function done(v) { w.remove(); res(v); }
       ok.onclick = function () { if (inp.value.trim().length < 3) { inp.focus(); return; } done(inp.value.trim()); }; no.onclick = function () { done(null); };
-      row.appendChild(ok); row.appendChild(no); m.appendChild(row); w.appendChild(m); document.body.appendChild(w); inp.focus(); }); })); }
+      row.appendChild(ok); row.appendChild(no); foot.appendChild(row); m.appendChild(foot); w.appendChild(m); document.body.appendChild(w); inp.focus(); }); })); }
+  function cancelled(msg) { var e = new Error(msg); e.cancelled = true; toast(['Not saved. You cancelled the check.']); return e; }
   function toast(lines) { var t = el('div', 'note'); t.setAttribute('role', 'status'); t.setAttribute('aria-live', 'polite');
     t.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1f2937;color:#fff;padding:10px 16px;border-radius:14px;z-index:99;max-width:min(560px,90vw)';
     lines.forEach(function (l, i) { t.appendChild(el('div', '', l)); }); document.body.appendChild(t); setTimeout(function () { t.remove(); }, 7000); }
-  function said(c) { return c.tag + ' ' + (c.trigger === 'retire' ? 'retire' : 'submit') + ': ' + (c.status === 'clear' ? 'checked, no conflict found' : 'saved with your reason') + ' (compared with ' + c.compared + ' stored entries' + (c.model ? '; model said ' + c.model : '') + ').'; }
+  function said(c) { var where = label(c.input);
+    return (where === 'an entry' ? 'The entry' : where) + ': ' + (c.status === 'clear' ? 'checked against ' + c.compared + ' stored ' + (c.compared === 1 ? 'entry' : 'entries') + ', no conflict found.' : 'the check flagged it. Saved with your reason.'); }
   function write(p, id, d, ack) { return req(url(p) + '/' + encodeURIComponent(id), 'PUT', { data: d, acknowledge: ack }).then(function (r) {
     if (r.s === 200) { if (r.j && r.j.checked) toast(r.j.checked.map(said));
       if (/\/entries$/.test(p)) { var rp = p.replace(/entries$/, 'records'); return req(url(rp)).then(function (x) { if (x.s === 200) { cache[rp] = x.j; emit(rp); } }); } // the server turned this entry into records: reload them
       put(p, id, d); return; }
-    if (r.s === 409 && r.j && r.j.blocked) return ask(r.j.checks).then(function (reason) { if (!reason) throw new Error('Not saved: the integrity check was not acknowledged.'); return write(p, id, d, reason); });
+    if (r.s === 409 && r.j && r.j.blocked) return ask(r.j.checks).then(function (reason) { if (!reason) throw cancelled('Not saved: the integrity check was not acknowledged.'); return write(p, id, d, reason); });
     if (r.s === 403) toast([(r.j && r.j.error) || 'You do not have access to do that.']);
     throw new Error((r.j && r.j.error) || ('save failed ' + r.s)); }); }
   // The prototype writes a list entry as one doc.set per record, all in the same tick. Sent separately, a held item leaves the rest saved.
@@ -55,7 +65,7 @@
     if (one) { var it = items[0]; write(p, it.id, it.data).then(it.resolve, it.reject); return; }
     function send(ack) { return req(url(p) + '/_batch', 'PUT', { items: items.map(function (x) { return { id: x.id, data: x.data }; }), acknowledge: ack }).then(function (r) {
       if (r.s === 200) { if (r.j && r.j.checked) toast(r.j.checked.map(said)); items.forEach(function (x) { put(p, x.id, x.data); }); return; }
-      if (r.s === 409 && r.j && r.j.blocked) return ask(r.j.checks).then(function (reason) { if (!reason) throw new Error('Not saved: the integrity check was not acknowledged. Nothing in this entry was saved.'); return send(reason); });
+      if (r.s === 409 && r.j && r.j.blocked) return ask(r.j.checks).then(function (reason) { if (!reason) throw cancelled('Not saved: the integrity check was not acknowledged. Nothing in this entry was saved.'); return send(reason); });
       if (r.s === 403) toast([(r.j && r.j.error) || 'You do not have access to do that.']);
       throw new Error((r.j && r.j.error) || ('save failed ' + r.s)); }); }
     send().then(function () { items.forEach(function (x) { x.resolve(); }); }, function (e) { items.forEach(function (x) { x.reject(e); }); }); }

@@ -1704,7 +1704,7 @@ function fBase(key){var e=S.entries[key];return e?(e.pending?e.pending.value:(e.
 function fPendKeys(keys){return keys.filter(function(k){var e=S.entries[k];return e&&e.pending;});}
 function fWrite(key,value){var e=S.entries[key]||{key:key,live:null,pending:null};e=clone(e);e.key=key;e.live=e.live||null;var prior=e.pending?e.pending.value:(e.live?e.live.value:null);
  e.pending={value:value,source:'Typed in Robinson',by:APPROVER,at:new Date().toISOString()};delete S.drafts[dk(key)];
- return save(key,e).then(function(){return logIt(key,'proposed',prior,value);});}
+ return save(key,e).then(function(ok){if(ok===false)return;return logIt(key,'proposed',prior,value);});}
 function fLines(v){return String(v||'').split('\n').map(function(s){return s.trim();}).filter(Boolean);}
 function fReqTag(on){return h('span',{class:'freq'+(on?' on':'')},on?'Required':'Optional');}
 function fIcps(){return (fBase('audience.icp')||[]).filter(function(x){return x&&x.name;});}
@@ -2131,7 +2131,7 @@ function catStatus(c){var live=0,rev=0,late=0,soon=0;c.inputs.forEach(function(i
  if(live===n)return {k:'live',t:'Live'};
  if(live)return {k:'live',t:(n-live)+' not started'};
  return {k:'off',t:'Not started'};}
-function fail(e){S.error='That did not save. Try again.';try{console.error(e);}catch(x){}render();}
+function fail(e){if(e&&e.cancelled)return;S.error='That did not save. Try again.';try{console.error(e);}catch(x){}render();}
 function save(key,entry){if(!S.cid)return Promise.resolve();return S.store.set('clients/'+S.cid+'/entries',key,entry).then(function(){return true;},function(e){fail(e);return false;});}
 function logIt(key,action,prior,next,by,extra){var id='l'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
  return S.store.set('clients/'+S.cid+'/log',id,Object.assign({key:key,action:action,prior:prior==null?null:prior,next:next==null?null:next,by:by||APPROVER,at:new Date().toISOString()},extra||{})).catch(fail);}
@@ -2149,7 +2149,7 @@ function selectClient(id){S.cid=id;ls('rob_client',id);S.menu=false;S.acct=false
 function watchClient(){unsubs.forEach(function(f){try{f();}catch(e){}});unsubs=[];S.entries={};S.log=[];S.sources=[];S.held={};S.xreq=[];S.cal={items:[],init:[],themes:[],months:{}};S.copen={};S.kd=null;S.cnote='';S.kmsg={};S.offerings=[];S.offList=false;S.offJump=null;S.retireAsk=null;rebuildOff();if(!S.cid)return;var b='clients/'+S.cid+'/';S.recN=-1;S.mig=null;
  unsubs.push(S.store.watch(b+'records',function(d){S.recN=d.length;S.recs=d.map(function(x){return x.data;});if(S.offAll){S.offerings=offShown();rebuildOff();}render();},fail));
  unsubs.push(S.store.watch(b+'entries',function(docs){var m={};if(REC_MODE==='dry'){var raw={};docs.forEach(function(d){raw[d.id]=d.data;});S.dry=recDry(raw);}docs.forEach(function(d){var x=d.data,ip=BYKEY[d.id];if(x&&ip&&ip.kind==='list'){['live','pending'].forEach(function(t){var v=x[t];if(v&&typeof v.value==='string'){x=Object.assign({},x);x[t]=Object.assign({},v,{value:/^p\..+\.questions$/.test(ip.key)?v.value.split('\n').map(function(s){return s.trim();}).filter(Boolean).map(function(q){return {name:q,description:''};}):/^p\..+\.proof$/.test(ip.key)?v.value.split('\n').map(function(s){return s.trim();}).filter(Boolean).map(function(q){var c=q.indexOf('Customer: ')===0;return {name:q.replace(/^(Figure|Customer): /,''),description:'Type: '+(c?'Customer reference':'Figure')};}):v.value.trim()?[{name:(ip.key==='voice.mechanics'?'Existing rules':ip.key==='narrative.cta'?'Earlier call to action':'Earlier text'),description:v.value}]:[]});}});}m[d.id]=x;});S.entries=m;rebuildOff();render();},fail));
- unsubs.push(S.store.watch(b+'log',function(docs){S.log=docs.map(function(d){return d.data;}).sort(function(a,b){return a.at<b.at?1:-1;});render();},fail));
+ unsubs.push(S.store.watch(b+'log',function(docs){S.log=docs.map(function(d){return d.data;}).filter(function(x){return x.action!=='integrity-checked';}).sort(function(a,b){return a.at<b.at?1:-1;});render();},fail));
  unsubs.push(S.store.watch(b+'sources',function(docs){S.sources=docs.map(function(d){var x=d.data;x.id=d.id;return x;}).sort(function(a,b){return a.addedAt<b.addedAt?-1:1;});render();},fail));
  unsubs.push(S.store.watch(b+'cal',function(docs){kBuild(docs);render();},fail));
  unsubs.push(S.store.watch(b+'held',function(docs){var m={};docs.forEach(function(d){m[d.id]=d.data;});S.held=m;render();},fail));
@@ -2225,7 +2225,7 @@ function srcById(id){return S.sources.filter(function(x){return x.id===id;})[0]|
 function srcRank(id){var s=srcById(id);return s?SRC_TYPES.indexOf(stype(s.type))+1:9;}
 function srcDay(s){return String(s&&(s.docDate||s.addedAt)||'').slice(0,10);}
 function liveRank(l){if(!l)return 9;if(!(l.evidence&&l.evidence.length))return 9;var r=9;l.evidence.forEach(function(v){r=Math.min(r,srcRank(v.sourceId));});return r;}
-function runRobinson(opts){
+window.robinsonLabel=function(k){for(var i=0;i<CAT.length;i++)for(var j=0;j<CAT[i].inputs.length;j++)if(CAT[i].inputs[j].key===k)return CAT[i].name+' > '+CAT[i].inputs[j].name;return '';};function runRobinson(opts){
  opts=(opts&&(opts.cats||opts.notCats||opts.srcIds))?opts:{};
  var I=S.intake;if(I.running)return;if(!S.sample&&!window.robinsonSample){I.note='Calls to Claude are not available in this view.';render();return;}
  loadTexts().then(function(){
@@ -2262,7 +2262,7 @@ function runRobinson(opts){
        if(rk>liveRank(cur)){I.report.lower.push(inp.key);return;}
        if(nd&&nd<String(cur.at).slice(0,10)){I.report.older.push(inp.key);return;}
        var cp=clone(e0);cp.pending={value:nv,source:ev2.map(function(x){return x.source+(x.location?', '+x.location:'');}).join('; ')||'Sources',by:'Robinson',at:now,evidence:ev2,confidence:['exact','repeated','guess'].indexOf(r.confidence)>-1?r.confidence:'guess',kind:'change'};
-       I.report.changed.push(inp.key);work=work.then(function(){return save(inp.key,cp);}).then(function(){return logIt(inp.key,'proposed',cur.value,nv,'Robinson');});}
+       I.report.changed.push(inp.key);work=work.then(function(){return save(inp.key,cp);}).then(function(ok){if(ok===false)return;return logIt(inp.key,'proposed',cur.value,nv,'Robinson');});}
       return;}
      if(r.status==='conflict'&&Array.isArray(r.options)&&r.options.length>1){
       var rks=r.options.map(function(o){return srcRank(o.source);}),best=Math.min.apply(null,rks),top=r.options.filter(function(o,ix){return rks[ix]===best;});
@@ -2270,7 +2270,7 @@ function runRobinson(opts){
        var wo=top[0],wv=norm(wo.value,inp);
        if(wv&&valid(wv,inp)){var wev=evid([{source:wo.source,quote:wo.quote}]),wtype=stype((srcById(wo.source)||{}).type);
         var ew={key:inp.key,live:null,pending:{value:wv,source:wev[0].source+'. Sources disagreed, ranked as '+wtype+'.',by:'Robinson',at:now,evidence:wev,confidence:wev[0].verified?'exact':'guess'}};
-        I.report.ranked.push(inp.key);work=work.then(function(){return save(inp.key,ew);}).then(function(){return logIt(inp.key,'proposed',null,wv,'Robinson');});return;}}
+        I.report.ranked.push(inp.key);work=work.then(function(){return save(inp.key,ew);}).then(function(ok){if(ok===false)return;return logIt(inp.key,'proposed',null,wv,'Robinson');});return;}}
       var opts=r.options.map(function(o){var ev=evid([{source:o.source,quote:o.quote}])[0];return {value:norm(o.value,inp),source:ev.source,quote:ev.quote,verified:ev.verified};});
       I.report.held.push(inp.key);work=work.then(function(){return S.store.set('clients/'+S.cid+'/held',inp.key,{key:inp.key,options:opts,at:now});}).catch(fail);return;}
      var v=r.status==='proposed'?norm(r.value,inp):null;
@@ -2279,7 +2279,7 @@ function runRobinson(opts){
      if(!ev.some(function(x){return x.verified;}))conf='guess';
      var e={key:inp.key,live:null,pending:{value:v,source:ev.map(function(x){return x.source+(x.location?', '+x.location:'');}).join('; ')||'Sources',by:'Robinson',at:now,evidence:ev,confidence:conf}};
      I.report.proposed.push(inp.key);
-     work=work.then(function(){return save(inp.key,e);}).then(function(){return logIt(inp.key,'proposed',null,v,'Robinson');});});
+     work=work.then(function(){return save(inp.key,e);}).then(function(ok){if(ok===false)return;return logIt(inp.key,'proposed',null,v,'Robinson');});});
     return work.then(function(){S.readLog=S.readLog||{};g.tg.forEach(function(i){var k=i.key,R=I.report;S.readLog[k]={n:srcs.length,at:now,res:(R.proposed.indexOf(k)>-1||R.changed.indexOf(k)>-1||R.ranked.indexOf(k)>-1)?'found':R.confirmed.indexOf(k)>-1?'confirmed':R.held.indexOf(k)>-1?'held':'nothing'};});});
    }).catch(function(err){if(err&&err.code==='rate_limited'){I.stop=true;I.note='Claude is rate limited. Wait a minute, then run again. Proposals so far are saved.';}else if(err&&err.code==='not_granted'){I.stop=true;I.note='Calls to Claude are not allowed in this view.';}else I.report.failed.push(g.c.name);}).then(step);
   }
