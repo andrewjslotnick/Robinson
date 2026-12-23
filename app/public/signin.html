@@ -9,6 +9,7 @@
 <footer class="foot"><span>&copy; 2026 Grain House LLC. All rights reserved.</span></footer></div>
 <template id="i-err"><svg width="16" height="16" viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M28 6A22 22 0 1 0 28.01 6Z"></path><path d="M28 16V31M28 39V40"></path></svg></template>
 <template id="i-ok"><svg width="18" height="18" viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 29L23 42L46 15"></path></svg></template>
+<template id="i-eye"><svg width="20" height="20" viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 28C12 18 19 13 28 13C37 13 44 18 50 28C44 38 37 43 28 43C19 43 12 38 6 28Z"></path><path d="M28 21A7 7 0 1 0 28.01 21Z"></path><path class="slash" d="" ></path></svg></template>
 <template id="i-spin"><svg class="spin" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9"></path></svg></template>
 <script>
 function el(t,a){var n=document.createElement(t),k;a=a||{};for(k in a){if(k==='text')n.textContent=a[k];else if(k==='on')Object.keys(a.on).forEach(function(e){n.addEventListener(e,a.on[e]);});else if(a[k]!==false&&a[k]!==null&&a[k]!==undefined)n.setAttribute(k,a[k]===true?'':a[k]);}
@@ -20,26 +21,48 @@ function errBox(text,id){return el('div',{role:'alert',id:id||'err','class':'msg
 var EMAIL=/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 var qs=new URLSearchParams(location.search),next=qs.get('next')||'',token=qs.get('token')||'';
 if(next.charAt(0)!=='/'||next.charAt(1)==='/')next='';
-function form(err,val,busy){
- var inp=el('input',{id:'em','class':'in',type:'email',inputmode:'email',autocomplete:'username',autocapitalize:'none',spellcheck:'false',value:val||'','aria-invalid':err?'true':'false','aria-describedby':err?'err':false});
- var btn=el('button',{type:'submit','class':'pill pri'+(busy?' busy':''),disabled:!!busy},busy?icon('i-spin'):null,busy?'Sending':'Send link');
- var f=el('form',{novalidate:true,on:{submit:function(e){e.preventDefault();var v=inp.value.trim();
-   if(!EMAIL.test(v)){form('Enter a valid email address.',v);return;}
-   form('',v,true);
-   fetch('/auth/request',{method:'POST',body:JSON.stringify({email:v,next:next||undefined})}).then(function(r){if(!r.ok)throw 0;sent();}).catch(function(){form('That did not send. Check your connection and try again.',v);});}}},
-  el('div',{'class':'fld'},el('label',{'class':'lab','for':'em',text:'Email'}),inp),err?errBox(err):null,btn);
- f.style.cssText='display:flex;flex-direction:column;gap:16px';show(f);
-}
-function sent(){show(el('div',{role:'status','class':'msg'},icon('i-ok'),'If that email has an invited account, a sign-in link is on its way. It works once and lasts 15 minutes.'),el('button',{type:'button','class':'pill',style:'align-self:flex-start',on:{click:function(){form();}}},'Use a different email'));}
-function expired(){show(el('div',{role:'alert','class':'msg err',style:'font-size:15px;line-height:22px'},icon('i-err'),'This sign-in link has expired or was already used.'),el('button',{type:'button','class':'pill pri',on:{click:function(){form();}}},'Send a new link'));}
-function confirmView(busy){
- var b=el('button',{type:'button','class':'pill pri'+(busy?' busy':''),disabled:!!busy,on:{click:function(){confirmView(true);
-  fetch('/auth/callback',{method:'POST',body:JSON.stringify({token:token,next:next||undefined})}).then(function(r){return r.ok?r.json():null;}).then(function(j){if(!j){expired();return;}location.replace(j.next||'/proto');}).catch(function(){expired();});}}},busy?icon('i-spin'):null,busy?'Signing in':'Continue to Robinson');
- show(el('div',{'class':'msg'},'Your sign-in link is ready.'),b);}
-function done(email){show(el('div',{role:'status','class':'msg'},icon('i-ok'),'Signed in as '+email),el('a',{'class':'pill pri',href:next||'/proto'},'Open Robinson'),
- el('button',{type:'button','class':'pill',style:'align-self:flex-start',on:{click:function(){fetch('/auth/logout',{method:'POST'}).then(function(){form();});}}},'Sign out'));}
-if(token)confirmView();
-else if(qs.get('expired'))expired();
-else{form();fetch('/api/me').then(function(r){return r.ok?r.json():null;}).then(function(j){if(j&&j.email)done(j.email);}).catch(function(){});}
+var st={show:false,remember:false};
+function field(id,label,type,val,ac,invalid,desc){return el('div',{'class':'fld'},el('label',{'class':'lab','for':id,text:label}),el('input',{id:id,'class':'in',type:type,value:val||'',autocomplete:ac,autocapitalize:'none',spellcheck:'false','aria-invalid':invalid?'true':'false','aria-describedby':desc||false}));}
+function passField(id,label,val,ac,invalid,desc){
+ var inp=el('input',{id:id,'class':'in',type:st.show?'text':'password',value:val||'',autocomplete:ac,'aria-invalid':invalid?'true':'false','aria-describedby':desc||false,style:'padding-right:52px'});
+ var eye=icon('i-eye');eye.querySelector('.slash').setAttribute('d',st.show?'M10 10L46 46':'');
+ var tog=el('button',{type:'button','aria-label':st.show?'Hide password':'Show password','aria-pressed':st.show?'true':'false',style:'position:absolute;right:0;top:0;width:44px;height:44px;border:0;border-radius:12px;background:none;color:var(--ink-sub);display:flex;align-items:center;justify-content:center;cursor:pointer',on:{click:function(){st.show=!st.show;inp.type=st.show?'text':'password';tog.setAttribute('aria-label',st.show?'Hide password':'Show password');tog.setAttribute('aria-pressed',st.show?'true':'false');eye.querySelector('.slash').setAttribute('d',st.show?'M10 10L46 46':'');}}},eye);
+ return {box:el('div',{'class':'fld'},el('label',{'class':'lab','for':id,text:label}),el('div',{style:'position:relative'},inp,tog)),inp:inp};}
+function formEl(onsubmit,kids){var f=el('form',{novalidate:true,on:{submit:function(e){e.preventDefault();onsubmit();}}});f.style.cssText='display:flex;flex-direction:column;gap:16px';kids.forEach(function(k){if(k)f.appendChild(k);});return f;}
+function btn(label,busy,cls){return el('button',{type:'submit','class':'pill pri'+(busy?' busy':''),disabled:!!busy},busy?icon('i-spin'):null,label);}
+function textBtn(label,fn,cls){return el('button',{type:'button','class':'pill'+(cls?' '+cls:''),on:{click:fn}},label);}
 
+function signin(v){v=v||{};var e=field('em','Email','email',v.email,'username',v.err,v.err?'err':null),p=passField('pw','Password',v.pass,'current-password',v.err,v.err?'err':null);
+ var rem=el('label',{style:'display:flex;gap:10px;align-items:center;font-size:15px;line-height:22px;font-weight:500;cursor:pointer;min-height:44px'},el('input',{type:'checkbox',id:'rm',checked:st.remember,style:'width:20px;height:20px;margin:0;accent-color:var(--primary)',on:{change:function(){st.remember=this.checked;}}}),'Remember this device');
+ var f=formEl(function(){var email=e.querySelector('input').value.trim(),pass=p.inp.value;
+   if(!email||!pass){signin({email:email,pass:pass,err:'Enter your email and password.'});return;}
+   signin({email:email,pass:pass,busy:true});
+   fetch('/auth/login',{method:'POST',body:JSON.stringify({email:email,password:pass,remember:st.remember,next:next||undefined})}).then(function(r){return r.json().then(function(j){return {s:r.status,j:j};});}).then(function(r){
+    if(r.s===200){location.replace(r.j.next||'/proto');return;}
+    signin({email:email,pass:'',err:r.j&&r.j.error||'That email and password don\u2019t match.',locked:r.s===429});
+   }).catch(function(){signin({email:email,pass:pass,err:'That did not send. Check your connection and try again.'});});},
+  [v.note?el('div',{role:'status','class':'msg'},icon('i-ok'),v.note):null,e,p.box,rem,v.err?errBox(v.err):null,el('button',{type:'submit','class':'pill pri'+(v.busy?' busy':''),disabled:!!v.busy||!!v.locked},v.busy?icon('i-spin'):null,v.busy?'Signing in':'Sign in'),
+   el('div',{style:'display:flex;justify-content:center;margin:-4px 0 0'},textBtn('Forgot password',function(){forgot({email:e.querySelector('input').value.trim()});},'txt'))]);
+ show(f);}
+function forgot(v){v=v||{};var e=field('rs','Email','email',v.email,'username',v.err,v.err?'err':null);
+ show(formEl(function(){var email=e.querySelector('input').value.trim();
+   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){forgot({email:email,err:'Enter your email.'});return;}
+   fetch('/auth/request',{method:'POST',body:JSON.stringify({email:email})}).then(function(r){if(!r.ok)throw 0;sent('If that email has an account, a link to set a password is on its way. It works once and lasts 15 minutes.');}).catch(function(){forgot({email:email,err:'That did not send. Check your connection and try again.'});});},
+  [e,v.err?errBox(v.err):null,btn('Send reset link'),el('div',{style:'display:flex;justify-content:center'},textBtn('Cancel',function(){signin();}))]));}
+function sent(text){show(el('div',{role:'status','class':'msg'},icon('i-ok'),text),el('button',{type:'button','class':'pill',style:'align-self:flex-start',on:{click:function(){signin();}}},'Back to sign in'));}
+function expired(){show(el('div',{role:'alert','class':'msg err',style:'font-size:15px;line-height:22px'},icon('i-err'),'This link has expired or was already used.'),el('button',{type:'button','class':'pill pri',on:{click:function(){forgot();}}},'Send a new link'),el('div',{style:'display:flex;justify-content:center'},textBtn('Back to sign in',function(){signin();})));}
+function newpass(v){v=v||{};var p=passField('np','New password',v.pass,'new-password',v.err,v.err?'err':'hint');
+ if(!v.err)p.box.appendChild(el('div',{id:'hint','class':'hint',text:'Use at least 8 characters.'}));
+ show(formEl(function(){var pw=p.inp.value;if(pw.length<8){newpass({pass:pw,err:'Use at least 8 characters.'});return;}
+   newpass({pass:pw,busy:true});
+   fetch('/auth/password',{method:'POST',body:JSON.stringify({token:token,password:pw})}).then(function(r){return r.json().then(function(j){return {s:r.status,j:j};});}).then(function(r){
+    if(r.s===200){st.show=false;token='';history.replaceState(null,'','/signin');signin({email:r.j.email,note:'Your password is saved. Sign in with it now.'});return;}
+    if(r.s===401){expired();return;}
+    newpass({pass:pw,err:r.j&&r.j.error||'That did not save.'});}).catch(function(){newpass({pass:pw,err:'That did not send. Check your connection and try again.'});});},
+  [p.box,v.err?errBox(v.err):null,el('button',{type:'submit','class':'pill pri'+(v.busy?' busy':''),disabled:!!v.busy},v.busy?icon('i-spin'):null,v.busy?'Saving':'Save password')]));}
+function done(email){show(el('div',{role:'status','class':'msg'},icon('i-ok'),'Signed in as '+email),el('a',{'class':'pill pri',href:next||'/proto'},'Open Robinson'),
+ el('button',{type:'button','class':'pill',style:'align-self:flex-start',on:{click:function(){fetch('/auth/logout',{method:'POST'}).then(function(){signin();});}}},'Sign out'));}
+if(token)newpass();
+else if(qs.get('expired'))expired();
+else{signin();fetch('/api/me').then(function(r){return r.ok?r.json():null;}).then(function(j){if(j&&j.email)done(j.email);}).catch(function(){});}
 </script></body></html>

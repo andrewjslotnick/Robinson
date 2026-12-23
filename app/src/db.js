@@ -11,7 +11,9 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS memberships (email TEXT, clientId TEXT, role TEXT DEFAULT 'member', PRIMARY KEY (email, clientId))`,
   `CREATE TABLE IF NOT EXISTS user_roles (email TEXT NOT NULL, role TEXT NOT NULL, PRIMARY KEY (email, role))`,
   `CREATE TABLE IF NOT EXISTS links (hash TEXT PRIMARY KEY, email TEXT, expires INTEGER, used INTEGER DEFAULT 0)`,
-  `CREATE TABLE IF NOT EXISTS sessions (hash TEXT PRIMARY KEY, email TEXT, expires INTEGER)`
+  `CREATE TABLE IF NOT EXISTS sessions (hash TEXT PRIMARY KEY, email TEXT, expires INTEGER)`,
+  `CREATE TABLE IF NOT EXISTS credentials (email TEXT PRIMARY KEY, hash TEXT NOT NULL, updatedAt TEXT)`,
+  `CREATE TABLE IF NOT EXISTS login_attempts (email TEXT PRIMARY KEY, fails INTEGER NOT NULL DEFAULT 0, lastAt INTEGER NOT NULL DEFAULT 0, lockedUntil INTEGER NOT NULL DEFAULT 0)`
 ];
 let shared = null;
 function conn() { // one connection per process, created on first use so tests can set the environment first

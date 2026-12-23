@@ -15,9 +15,11 @@ const mailer = { send: async (to, link, opts) => {
   const key = process.env.RESEND_API_KEY || process.env.Robinson_Key; // Robinson_Key: the name it was first saved under
   if (!key) return;
   const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { authorization: 'Bearer ' + key, 'content-type': 'application/json' },
-    body: JSON.stringify({ from: process.env.ROBINSON_MAIL_FROM, to: [to], subject: opts && opts.invite ? opts.invite.by + ' invited you to Robinson' : 'Your Robinson sign-in link', text: opts && opts.invite
-      ? opts.invite.by + ' gave you access to ' + opts.invite.client + ' on Robinson.\n\nOpen it: ' + link + '\n\nThe link works once and lasts 7 days. After that, ask for a new one at ' + baseUrl() + '/signin.'
-      : 'Sign in to Robinson: ' + link + '\n\nThe link works once and expires in 15 minutes. If you did not ask for it, ignore this email.' }) });
+    body: JSON.stringify({ from: process.env.ROBINSON_MAIL_FROM, to: [to], subject: opts && opts.invite ? opts.invite.by + ' invited you to Robinson' : 'Set your Robinson password', text: opts && opts.invite
+      ? (opts.invite.existing
+        ? opts.invite.by + ' gave you access to ' + opts.invite.client + ' on Robinson.\n\nSign in with your email and password: ' + link
+        : opts.invite.by + ' gave you access to ' + opts.invite.client + ' on Robinson.\n\nSet your password to get in: ' + link + '\n\nThe link works once and lasts 7 days. After that, use Forgot password at ' + baseUrl() + '/signin.')
+      : 'Set or reset your Robinson password: ' + link + '\n\nThe link works once and expires in 15 minutes. If you did not ask for it, ignore this email.' }) });
   if (!r.ok) console.error('mail failed', r.status, (await r.text()).slice(0, 200));
 } };
 const baseUrl = () => process.env.ROBINSON_BASE_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? 'https://' + process.env.VERCEL_PROJECT_PRODUCTION_URL : 'http://127.0.0.1:3000');
@@ -33,19 +35,27 @@ const handler = async (req, res) => {
   try {
     await bootstrap.ensure();
     const u = new URL(req.url, 'http://x'), p = u.pathname.split('/').filter(Boolean);
-    if (req.method === 'POST' && u.pathname === '/auth/request') { // same answer whether or not the email is invited
-      const b0 = await body(req), email = b0.email, t = await auth.requestLink(email);
-      if (t) await server.mailer.send(String(email).trim().toLowerCase(), baseUrl() + '/auth/callback?token=' + t + (safeNext(b0.next) ? '&next=' + encodeURIComponent(safeNext(b0.next)) : ''));
+    const cookieHdr = (s, remember) => `rob_session=${s}; HttpOnly; SameSite=Lax; Path=/${remember ? '; Max-Age=1209600' : ''}${(process.env.NODE_ENV === 'production' || process.env.VERCEL) ? '; Secure' : ''}`;
+    if (req.method === 'POST' && u.pathname === '/auth/request') { // asks for a link to set or reset a password; same answer whether or not the email is invited
+      const email = (await body(req)).email, t = await auth.requestLink(email);
+      if (t) await server.mailer.send(String(email).trim().toLowerCase(), baseUrl() + '/auth/callback?token=' + t);
       return send(res, 200, { ok: true });
     }
-    // Opening the emailed link only shows a Continue button: mail scanners that fetch the link must not use it up. The POST below does.
-    if (req.method === 'GET' && u.pathname === '/auth/callback') {
-      res.writeHead(302, { location: '/signin?token=' + encodeURIComponent(u.searchParams.get('token') || '') + (safeNext(u.searchParams.get('next')) ? '&next=' + encodeURIComponent(safeNext(u.searchParams.get('next'))) : '') }); return res.end();
+    if (req.method === 'POST' && u.pathname === '/auth/login') {
+      const b2 = await body(req), r = await auth.login(b2.email, b2.password, !!b2.remember);
+      if (r.ok) return send(res, 200, { ok: true, next: safeNext(b2.next) || '/proto' }, 'application/json', { 'set-cookie': cookieHdr(r.session, r.remember) });
+      return send(res, r.locked ? 429 : 401, { error: r.locked ? 'Too many attempts. Try again in 15 minutes, or reset your password.' : 'That email and password don\u2019t match.' });
     }
-    if (req.method === 'POST' && u.pathname === '/auth/callback') {
-      const b1 = await body(req), s = await auth.redeem(b1.token);
-      if (!s) return send(res, 401, { error: 'link invalid or expired' });
-      return send(res, 200, { ok: true, next: safeNext(b1.next) || '/proto' }, 'application/json', { 'set-cookie': `rob_session=${s}; HttpOnly; SameSite=Lax; Path=/; Max-Age=1209600${(process.env.NODE_ENV === 'production' || process.env.VERCEL) ? '; Secure' : ''}` });
+    // Opening the emailed link only shows the new-password form: mail scanners that fetch the link must not use it up. Saving a password does.
+    if (req.method === 'GET' && u.pathname === '/auth/callback') {
+      res.writeHead(302, { location: '/signin?token=' + encodeURIComponent(u.searchParams.get('token') || '') }); return res.end();
+    }
+    if (req.method === 'POST' && u.pathname === '/auth/password') {
+      const b1 = await body(req), bad = auth.passwordProblem(b1.password);
+      if (bad) return send(res, 400, { error: bad }); // checked first, so a typo does not use the link up
+      const email = await auth.consumeLink(b1.token);
+      if (!email) return send(res, 401, { error: 'link invalid or expired' });
+      await auth.setPassword(email, b1.password); return send(res, 200, { ok: true, email });
     }
     if (req.method === 'POST' && u.pathname === '/auth/logout') { await auth.logout(auth.cookie(req)); return send(res, 200, { ok: true }); }
     if (p[0] === 'api') {
@@ -73,8 +83,9 @@ const handler = async (req, res) => {
           const email = String((await body(req)).email || '').trim().toLowerCase();
           if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 200) return send(res, 400, { error: 'enter a valid email address' });
           await auth.grant(email, p[2], 'member');
-          const t = await auth.requestLink(email, Date.now(), 7 * 864e5), name = ((await ws.get('meta', 'client')) || {}).name || p[2];
-          await server.mailer.send(email, baseUrl() + '/auth/callback?token=' + t + '&next=' + encodeURIComponent('/proto'), { invite: { by: who, client: name } });
+          const existing = await auth.hasPassword(email), name = ((await ws.get('meta', 'client')) || {}).name || p[2];
+          const t = existing ? null : await auth.requestLink(email, Date.now(), 7 * 864e5, 0); // someone who already has a password just signs in
+          await server.mailer.send(email, t ? baseUrl() + '/auth/callback?token=' + t : baseUrl() + '/signin', { invite: { by: who, client: name, existing } });
           await ws.put('meta', 'invite-' + Date.now().toString(36), { at: new Date().toISOString(), by: who, email });
           return send(res, 200, { ok: true, email });
         }

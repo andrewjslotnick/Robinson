@@ -37,7 +37,7 @@ function main(people,err,val,busy){
     if(r.s!==200){main(people,r.j.error||'That did not send.',v);return;}
     note='Invite sent to '+r.j.email+'.';return api('GET','/api/clients/'+encodeURIComponent(cid)+'/members').then(function(m){main(m.j||people);});
    }).catch(function(){main(people,'That did not send. Check your connection and try again.',v);});}}},
-  el('div',{'class':'fld'},el('label',{'class':'lab','for':'em',text:'Email'}),inp,el('div',{'class':'hint',text:'They get a link by email that works for 7 days, and can open '+cname+' only.'})),
+  el('div',{'class':'fld'},el('label',{'class':'lab','for':'em',text:'Email'}),inp,el('div',{'class':'hint',text:'They get a link by email to set a password. It works for 7 days, and they can open '+cname+' only.'})),
   err?errBox(err):null,note?el('div',{role:'status','class':'msg'},icon('i-ok'),note):null,
   el('button',{type:'submit','class':'pill pri'+(busy?' busy':''),disabled:!!busy},busy?icon('i-spin'):null,busy?'Sending':'Send invite'));
  var list=el('div',{'class':'people'},el('div',{'class':'lab',text:'People with access to '+cname}));
