@@ -2226,6 +2226,38 @@ function srcRank(id){var s=srcById(id);return s?SRC_TYPES.indexOf(stype(s.type))
 function srcDay(s){return String(s&&(s.docDate||s.addedAt)||'').slice(0,10);}
 function liveRank(l){if(!l)return 9;if(!(l.evidence&&l.evidence.length))return 9;var r=9;l.evidence.forEach(function(v){r=Math.min(r,srcRank(v.sourceId));});return r;}
 window.robinsonLabel=function(k){for(var i=0;i<CAT.length;i++)for(var j=0;j<CAT[i].inputs.length;j++)if(CAT[i].inputs[j].key===k)return CAT[i].name+' > '+CAT[i].inputs[j].name;return '';};function runRobinson(opts){
+  opts=(opts&&(opts.cats||opts.notCats||opts.srcIds))?opts:{};
+  var I=S.intake;if(I.running||I.pre)return;
+  I.newOffers=[];
+  if((!S.sample&&!window.robinsonSample)||opts.cats)return runRobinson0(opts);
+  I.pre=true;I.progress='Looking for products in the sources';I.note='';render();
+  findOfferings(opts).catch(function(){return [];}).then(function(made){I.pre=false;I.progress='';I.newOffers=made||[];runRobinson0(opts);});
+}
+function findOfferings(opts){
+  var I=S.intake,NORM=function(t){return String(t||'').toLowerCase().replace(/\s+/g,' ').trim();};
+  return loadTexts().then(function(){
+    var srcs=S.sources.filter(function(x){return I.texts[x.id]&&(!opts.srcIds||opts.srcIds.indexOf(x.id)>-1);});
+    if(!srcs.length)return [];
+    var per=Math.floor(150000/srcs.length),all=NORM(srcs.map(function(x){return I.texts[x.id];}).join('\n'));
+    var block=srcs.map(function(x){var t=I.texts[x.id];if(t.length>per)t=t.slice(0,per);return '=== SOURCE id='+x.id+' label="'+x.name.replace(/"/g,"'")+'" type="'+stype(x.type)+'" date="'+srcDay(x)+'" ===\n'+t;}).join('\n\n');
+    var prompt='You are reading a client\'s source documents to find the products or offerings the company sells.\nRules:\n- An offering is a named thing a customer can buy or subscribe to: a product, a service, a platform, or a bundle the source presents as its own product.\n- Not an offering: a feature or module inside a product, a pricing tier, a customer segment, the company itself, a competitor\'s product, a retired or past product.\n- Name each offering exactly as the source names it, including the company name when the source uses it. One name for each offering.\n- Give one short quote copied word for word from a source that names the offering (20 words at most).\n- If the sources describe no offering, return an empty list. Never invent one.\n\nReturn only JSON: {"offerings":[{"name":"","quote":""}]}\n\nSources:\n'+block;
+    return (window.robinsonSample?window.robinsonSample(S.cid,prompt):S.sample(prompt,{modelTier:'default'})).then(function(r){
+      var txt=String(r&&r.text||''),a=txt.indexOf('{'),b=txt.lastIndexOf('}'),j=null;try{j=JSON.parse(txt.slice(a,b+1));}catch(e){}
+      var list=j&&Array.isArray(j.offerings)?j.offerings:[],have=(S.offAll||S.offerings||[]).map(function(o){return NORM(o.name);}),co=client(),me=NORM(co&&co.name),out=[];
+      list.forEach(function(x){var nm=String(x&&x.name||'').replace(/\s+/g,' ').trim(),n=NORM(nm),q=NORM(x&&x.quote);
+        if(!nm||nm.length>80||!n||n===me||!q||q.length<3||all.indexOf(n)<0||all.indexOf(q)<0)return;
+        if(have.some(function(h){return h===n||h.indexOf(n)>-1||n.indexOf(h)>-1;})||out.some(function(o){return NORM(o)===n;}))return;
+        out.push(nm);});
+      out=out.slice(0,6);
+      var seq=0;(S.offAll||S.offerings||[]).forEach(function(o){if((o.seq||0)>seq)seq=o.seq;});
+      var made=[],chain=Promise.resolve();
+      out.forEach(function(nm){chain=chain.then(function(){seq++;var id='p'+Date.now().toString(36)+Math.random().toString(36).slice(2,4);
+        return S.store.set('clients/'+S.cid+'/offerings',id,{seq:seq,name:nm,headline:'',retired:false,createdAt:new Date().toISOString(),proposedBy:'Robinson'}).then(function(){made.push(nm);});});});
+      return chain.then(function(){return made;});
+    });
+  });
+}
+function runRobinson0(opts){
  opts=(opts&&(opts.cats||opts.notCats||opts.srcIds))?opts:{};
  var I=S.intake;if(I.running)return;if(!S.sample&&!window.robinsonSample){I.note='Calls to Claude are not available in this view.';render();return;}
  loadTexts().then(function(){
@@ -2234,7 +2266,7 @@ window.robinsonLabel=function(k){for(var i=0;i<CAT.length;i++)for(var j=0;j<CAT[
   var groups=[],skipRev=[];
   CAT.forEach(function(c){if(opts.cats&&opts.cats.indexOf(c.id)<0)return;if(opts.notCats&&opts.notCats.indexOf(c.id)>-1)return;var tg=[];c.inputs.forEach(function(i){var e=S.entries[i.key];if(e&&e.pending)skipRev.push(i.key);else tg.push(i);});if(tg.length)groups.push({c:c,tg:tg});});
   if(!groups.length){I.note='Every input is open for review. Approve or reject those first.';render();return;}
-  I.running=true;I.stop=false;I.note='';I.report={proposed:[],changed:[],confirmed:[],older:[],lower:[],ranked:[],gaps:[],held:[],failed:[],skipRev:skipRev,truncated:false,missing:missing};
+  I.running=true;I.stop=false;I.note='';I.report={offers:(I.newOffers||[]),proposed:[],changed:[],confirmed:[],older:[],lower:[],ranked:[],gaps:[],held:[],failed:[],skipRev:skipRev,truncated:false,missing:missing};
   var budget=150000,per=Math.floor(budget/srcs.length),gi=0;
   function block(){return srcs.map(function(x){var t=I.texts[x.id];if(t.length>per){t=t.slice(0,per);I.report.truncated=true;}return '=== SOURCE id='+x.id+' label="'+x.name.replace(/"/g,"'")+'" type="'+stype(x.type)+'" date="'+srcDay(x)+'" ===\n'+t;}).join('\n\n');}
   function step(){
@@ -2245,7 +2277,7 @@ window.robinsonLabel=function(k){for(var i=0;i<CAT.length;i++)for(var j=0;j<CAT[
    (window.robinsonSample?window.robinsonSample(S.cid,prompt):S.sample(prompt,{modelTier:'default'})).then(function(res){
     var js=parseJson(res&&res.text||'');if(!js||!Array.isArray(js.results)){I.report.failed.push(g.c.name);return;}
     var work=Promise.resolve(),seen={},now=new Date().toISOString();
-    js.results.forEach(function(r){var inp=BYKEY[r&&r.key];if(!inp||g.tg.indexOf(inp)<0||seen[inp.key])return;seen[inp.key]=1;
+    js.results.forEach(function(r){var inp=BYKEY[r&&r.key];if(!inp||!g.tg.some(function(t){return t.key===inp.key;})||seen[inp.key])return;seen[inp.key]=1;
      function evid(list){return (list||[]).map(function(v){var sid=v.source,so=srcById(sid);var t=I.texts[sid]||'';var q=String(v.quote||'');return {sourceId:sid,source:so?so.name:'Unknown source',location:String(v.location||''),quote:q,verified:q.length>=8&&nq(t).indexOf(nq(q))>-1};});}
      var e0=S.entries[inp.key],cur=e0&&e0.live;
      if(cur){
@@ -2851,7 +2883,7 @@ function sourcesView(){
  if(rep0&&!I.running){var R=rep0,names=function(ks){return ks.map(function(k){return BYKEY[k].name;}).join(', ');};
   out.push(h('div',{class:'card',style:'margin-top:12px'},h('h2',{style:'margin:0;font:700 22px/28px var(--sans)'},'Last run'),
    h('div',null,R.proposed.length+' new, '+R.changed.length+' changes proposed, '+R.confirmed.length+' confirmed, '+R.held.length+' held back, '+R.gaps.length+(R.gaps.length===1?' gap':' gaps')+(R.skipRev.length?', '+R.skipRev.length+' already open for review':'')+'.'),
-   R.proposed.length?h('div',{class:'note'},'New entries proposed: '+names(R.proposed)+'.'):null,
+   (R.offers&&R.offers.length?h('div',{class:'note'},'Offerings added from the sources: '+R.offers.join(', ')+'. Their inputs were read in the same run. An offering added by mistake can be retired on the Offerings page.'):null),    R.proposed.length?h('div',{class:'note'},'New entries proposed: '+names(R.proposed)+'.'):null,
    R.ranked.length?h('div',{class:'note'},'Sources disagreed and the higher-ranked source was proposed: '+names(R.ranked)+'.'):null,
    R.changed.length?h('div',{class:'note'},'Changes proposed to live entries: '+names(R.changed)+'.'):null,
    R.confirmed.length?h('div',{class:'note'},'Live entries now supported by a new source: '+names(R.confirmed)+'.'):null,
