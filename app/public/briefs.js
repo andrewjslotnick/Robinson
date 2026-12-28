@@ -37,7 +37,8 @@
       return loadClient().then(function () { S.nav = S.nav || window.PlatformNav.mount(document.getElementById('shell'), { active: 'Briefs', clientName: S.name }); S.nav.setClient(S.name); route(); }); }).catch(function (e) { if (e.message !== 'signed out') app.textContent = 'Could not load: ' + e.message; });
   }
   function loadClient() {
-    return Promise.all([api('GET', '/records'), api('GET', '/briefs'), fetch('/api/store/clients').then(function (r) { return r.json(); }), api('GET', '/offerings')]).then(function (x) {
+    return Promise.all([api('GET', '/records'), api('GET', '/briefs'), fetch('/api/store/clients').then(function (r) { return r.json(); }), api('GET', '/offerings'), api('GET', '/briefs/entry-use')]).then(function (x) {
+      S.uses = x[4] && x[4].s === 200 ? x[4].j || {} : {};
       S.offers = {}; S.offerList = []; (x[3].j || []).forEach(function (o) { if (o && o.id && o.name) { S.offers['p.' + o.id] = String(o.name); if (!o.retired) S.offerList.push({ id: 'p.' + o.id, name: String(o.name) }); } });
       S.approved = (x[0].j || []).filter(function (r) { return r.status === 'approved' && (r.name || r.wording); }).map(function (r) { return { tag: r.tag, name: String(r.name || '').trim(), wording: String(r.wording || '').replace(/^Wording: /, '').trim(), input: r.legacy && r.legacy.key || '' }; });
       S.briefs = x[1].j || []; var c = (x[2] || []).filter(function (c) { return c.id === S.cid; })[0]; S.name = c && c.data && c.data.name || S.cid; });
@@ -117,9 +118,14 @@
   // ---- parts
   var fld = function (v, on, ph, extra) { return h('input', Object.assign({ class: 'fld', value: v || '', placeholder: ph || '', 'aria-label': ph || '', oninput: function (e) { edit(function () { on(e.target.value); }); } }, extra)); };
   var area = function (v, on, ph) { return h('textarea', { class: 'fld', value: v || '', placeholder: ph || '', 'aria-label': ph || '', oninput: function (e) { edit(function () { on(e.target.value); }); } }); };
+  // How an agent may treat this entry's wording. It is a property of the entry, so it changes everywhere the entry is cited.
+  function useSel(e) { var cur = S.uses[e.tag] || BF.defaultUse(e.input, e.name), s = h('select', { class: 'fld', 'aria-label': 'How agents may use this entry', title: 'Used as written: agents copy the wording. May adapt: agents may shorten it or change person or tense, keeping the meaning and every figure.',
+      onchange: function (ev) { var v = ev.target.value; api('PUT', '/briefs/entry-use/' + encodeURIComponent(e.tag.replace(/^#/, '')), { use: v }).then(function (r) { if (r.s === 200) S.uses[e.tag] = v; else say((r.j && r.j.error) || 'Not saved.'); render(); }); } },
+      [['verbatim', 'Use as written'], ['may_adapt', 'May adapt']].map(function (o) { return h('option', { value: o[0] }, o[1]); })); s.value = cur; return s; }
   function entryList(tags, setTags, label, field) {
     return h('div', { class: 'sec' }, h('p', { class: 'lab' }, label), field ? h('p', { class: 'cap', style: 'margin:0 0 8px' }, BF.FIELDS[field].question) : null, tags.map(function (t) { var e = entry(t);
       return h('div', { class: 'ent' }, h('div', null, h('b', null, e.name || e.wording), h('div', { class: 'm' }, (e.input ? labelOf(e) + (field && BF.fits(field, e.input, scope().type) && !BF.allows(field, e, scope()) ? ' (not this brief\'s product)' : '') + (e.name && e.wording ? '. ' : '') : '') + (e.name && e.wording ? e.wording.slice(0, 200) : '')) ),
+        h('div', { class: 'use' }, useSel(e)),
         h('button', { class: 'x', type: 'button', 'aria-label': 'Remove ' + t, onclick: function () { edit(function () { setTags(tags.filter(function (x) { return x !== t; })); }); render(); } }, '×')); }),
       h('button', { class: 'pill sm', type: 'button', onclick: function () { pickEntries(tags, function (n) { edit(function () { setTags(n); }); render(); }, field); } }, tags.length ? 'Change ' + label.toLowerCase() : BF.FIELDS[field].choose)); }
   function sel(opts, v, on, label) { var s = h('select', { class: 'fld', 'aria-label': label, onchange: function (e) { edit(function () { on(e.target.value); }); render(); } }, Object.keys(opts).map(function (k) { return h('option', { value: k }, Array.isArray(opts[k]) ? opts[k][0] : opts[k]); })); s.value = v; return s; }

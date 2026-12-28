@@ -52,6 +52,10 @@
   function allows(field, e, scope) { if (!fits(field, e.input, scope && scope.type)) return false; var o = ownerOf(e, scope && scope.offers); if (!o) return true; return !!scope && scope.offering === o; }
   // The input's plain name, led by the offering when the entry is about one.
   function labelFor(e, offers) { var o = ownerOf(e, offers), l = plain(kind(e.input)); return o && offers && offers[o] ? offers[o] + ': ' + l : l; }
+  // May an agent reword an approved entry? Figures, references, calls to action, rules and set-piece lines are used as written. Everything else may be shortened or
+  // recast (person, tense, length) as long as the meaning and every figure stay. A person can change either answer for one entry.
+  var VERBATIM = ['proof.numbers', 'proof.refs', 'offer.proof', 'narrative.cta', 'narrative.contact', 'narrative.terms', 'off.never', 'off.results', 'off.disclaimer', 'off.copyright', 'off.tm', 'off.privacy', 'voice.words'];
+  function defaultUse(input, name) { return VERBATIM.indexOf(kind(input)) > -1 || /\b(tagline|boilerplate|slogan|disclaimer|descriptor line|sign-off)\b/i.test(String(name || '')) ? 'verbatim' : 'may_adapt'; }
   function order(field, input, type) { var i = parts(field, type).indexOf(kind(input)); return i < 0 ? 999 : i; }
   // One line per field for a prompt: which harness inputs it may cite.
   function guide() { return Object.keys(FIELDS).map(function (f) { var x = FIELDS[f].byType && FIELDS[f].byType.brand_awareness; return '- ' + f + ': ' + FIELDS[f].from.map(function (k) { return LABEL[k]; }).join(', ') + (x ? ' (for a brand awareness brief, also: ' + x.map(function (k) { return LABEL[k]; }).join(', ') + ')' : ''); }).join('\n'); }
@@ -68,5 +72,5 @@
     slide_deck: [['format', 'Format', 'For example PowerPoint or PDF'], ['length', 'Number of slides', ''], ['size', 'Slide size', 'For example 16:9']],
     landing_page: [['format', 'Format', ''], ['length', 'Length or number of sections', ''], ['size', 'Page width or breakpoints', '']]
   };
-  return { ASSET_FIELDS: ASSET_FIELDS, plain: plain, parts: parts, FIELDS: FIELDS, LABEL: LABEL, kind: kind, fits: fits, allows: allows, ownerOf: ownerOf, isOffer: isOffer, label: label, labelFor: labelFor, offerOf: offerOf, order: order, guide: guide };
+  return { defaultUse: defaultUse, ASSET_FIELDS: ASSET_FIELDS, plain: plain, parts: parts, FIELDS: FIELDS, LABEL: LABEL, kind: kind, fits: fits, allows: allows, ownerOf: ownerOf, isOffer: isOffer, label: label, labelFor: labelFor, offerOf: offerOf, order: order, guide: guide };
 });

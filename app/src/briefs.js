@@ -9,6 +9,15 @@ const { approvedMap, brandRules, brandGuidance, guidanceCount, slug } = require(
 const rulesMod = require('./brief_rules');
 const BF = require('../public/brief_fields');
 const checklink = require('./checklink');
+// Whether an agent may reword an approved entry. Stored apart from the entry (meta, one row per entry) so rebuilding records never loses it.
+const USES = ['verbatim', 'may_adapt'], useId = tag => 'use-' + String(tag).replace(/^#/, '');
+async function usesOf(ws) { const m = new Map(); for (const d of await ws.docs('meta')) if (String(d.id).startsWith('use-') && d.data && USES.includes(d.data.use)) m.set(d.data.tag, d.data.use); return m; }
+async function setUse(ws, who, tag, d) {
+  const use = d && d.use; if (!USES.includes(use)) return bad('use must be verbatim or may_adapt.');
+  if (!(await approvedMap(ws)).has(tag)) return bad('No approved entry has that tag.', 404);
+  const at = new Date().toISOString(); await ws.put('meta', useId(tag), { tag, use, by: who, at });
+  await ws.put('meta', 'uselog-' + Date.now().toString(36) + '-' + crypto.randomBytes(2).toString('hex'), { kind: 'entry-use', tag, use, by: who, at }); return { status: 200, body: { tag, use } };
+}
 const nz = s => (s == null ? '' : String(s)).trim();
 const bad = (error, status = 400, extra) => ({ status, body: Object.assign({ error }, extra) });
 const TYPES = { brand_awareness: 'Brand awareness', demand_generation: 'Demand generation', product_launch: 'Product launch', competitive_response: 'Competitive response' };
@@ -192,12 +201,13 @@ async function documentHtml(ws, who, id, q, origin) {
 async function specFor(ws, who, id, q, origin) {
   const b = await load(ws, id); if (!b) return bad('No such brief.', 404);
   const map = await approvedMap(ws), v = view(b, map), a = b.assets.find(x => x.id === q.get('asset')); if (!a) return bad('Name an asset in this brief: ?asset=<id>.');
-  const fact = t => { const e = map.get(t); return e ? { kind: 'approved_fact', entry: t, rev: e.rev, name: e.name || INPUT_NAMES[e.input] || '', wording: e.wording } : { kind: 'approved_fact', entry: t, missing: true }; };
+  const uses = await usesOf(ws), useOf = e => uses.get(e.tag) || BF.defaultUse(e.input, e.name);
+  const fact = t => { const e = map.get(t); return e ? { kind: 'approved_fact', entry: t, rev: e.rev, name: e.name || INPUT_NAMES[e.input] || '', wording: e.wording, use: useOf(e) } : { kind: 'approved_fact', entry: t, missing: true }; };
   // A proof entry's name often holds its figure ("Customer count: 160") and its wording only the period, so the wording carries the name too.
   const proofFact = t => { const f = fact(t); if (!f.missing && f.name && !f.wording.toLowerCase().includes(f.name.toLowerCase())) f.wording = f.name + '. ' + f.wording; return f; };
   const offs = await offerings(ws), offersObj = Object.fromEntries(offs), PRODUCT_PARTS = ['offer.description', 'offer.category', 'offer.builtfor', 'offer.problem', 'offer.features', 'offer.delivery', 'messaging.offer', 'offer.diff'];
   const product = b.offering ? { kind: 'author_instruction', id: b.offering.id, name: b.offering.name } : null;
-  if (product && product.id !== 'company') { const details = [...map.values()].filter(e => BF.isOffer(e.input) && BF.ownerOf(e, offersObj) === product.id && PRODUCT_PARTS.includes(BF.kind(e.input))).map(e => ({ kind: 'approved_fact', part: BF.plain(BF.kind(e.input)), entry: e.tag, rev: e.rev, name: e.name, wording: e.wording }));
+  if (product && product.id !== 'company') { const details = [...map.values()].filter(e => BF.isOffer(e.input) && BF.ownerOf(e, offersObj) === product.id && PRODUCT_PARTS.includes(BF.kind(e.input))).map(e => ({ kind: 'approved_fact', part: BF.plain(BF.kind(e.input)), entry: e.tag, rev: e.rev, name: e.name, wording: e.wording, use: useOf(e) }));
     if (details.length) product.details = details; else product.note = product.name + ' has no approved entries yet. Agents will not know what it does, so ask rather than guess.'; }
   // The link is issued only when the spec is exported, so previewing it never fills the table; a preview says where the link will be.
   const instruction = 'Before starting and before submitting, call this URL. If stale is true, or the version or any entry rev differs from this spec, stop and report. If you cannot reach it, say so and stop.', returns = '{brief, version, status, may_start, stale, entries: [{entry, rev}]}';
@@ -232,6 +242,7 @@ async function specFor(ws, who, id, q, origin) {
 }
 
 async function handle(ws, who, method, parts, d, q, origin, opts) { // parts: path after /briefs
+  if (parts[0] === 'entry-use') { if (method === 'GET' && !parts[1]) return { status: 200, body: Object.fromEntries(await usesOf(ws)) }; if (method === 'PUT' && parts[1]) return setUse(ws, who, '#' + decodeURIComponent(parts[1]).replace(/^#/, ''), d); return bad('method not allowed', 405); }
   const id = parts[0] && decodeURIComponent(parts[0]), act = parts[1];
   if (!id) return method === 'GET' ? list(ws) : method === 'POST' ? create(ws, who, d) : bad('method not allowed', 405);
   if (!act) return method === 'GET' ? get(ws, id) : method === 'PUT' ? edit(ws, who, id, d) : bad('method not allowed', 405);

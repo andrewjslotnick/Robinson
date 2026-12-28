@@ -331,3 +331,17 @@ test('every spec carries the same rule order for conflicts, whatever the client 
   assert.equal(other.s, 200, other.t); const b = (await call('GET', '/briefs/' + other.j.id + '/export/spec?asset=email-1', null, 'e@x.com', 'cp')).j;
   assert.deepEqual(b.precedence, a.precedence); assert.equal(b.on_conflict, a.on_conflict);
 });
+
+test('every approved entry in a spec says whether an agent may reword it; a person can change it, and the change is logged', async () => {
+  const draft = await call('POST', '/briefs', brief()); assert.equal(draft.s, 200, draft.t);
+  const get = async () => (await call('GET', '/briefs/' + draft.j.id + '/export/spec?asset=' + draft.j.assets[0].id)).j;
+  const s0 = await get(); const facts = s0.strategy ? [].concat(s0.strategy.key_messages || [], s0.strategy.proof || []) : [];
+  assert.ok(facts.length, 'the spec cites entries'); for (const f of facts) assert.ok(['verbatim', 'may_adapt'].includes(f.use), 'every cited entry has a use: ' + JSON.stringify(f));
+  const BF = require('../public/brief_fields'); assert.equal(BF.defaultUse('proof.numbers', 'x'), 'verbatim'); assert.equal(BF.defaultUse('narrative.cta', 'x'), 'verbatim'); assert.equal(BF.defaultUse('off.never', 'x'), 'verbatim'); assert.equal(BF.defaultUse('purpose.mission', 'Mission'), 'may_adapt'); assert.equal(BF.defaultUse('narrative.descriptions', 'Brand tagline'), 'verbatim'); assert.equal(BF.defaultUse('narrative.descriptions', 'Descriptor line: REAL FRESH MARKETING'), 'verbatim'); assert.equal(BF.defaultUse('narrative.descriptions', 'Short description'), 'may_adapt');
+  const t = facts[0].entry, flip = facts[0].use === 'verbatim' ? 'may_adapt' : 'verbatim';
+  assert.equal((await call('PUT', '/briefs/entry-use/' + encodeURIComponent(t.replace(/^#/, '')), { use: 'sometimes' })).s, 400); assert.equal((await call('PUT', '/briefs/entry-use/nosuchtag', { use: flip })).s, 404);
+  const set = await call('PUT', '/briefs/entry-use/' + encodeURIComponent(t.replace(/^#/, '')), { use: flip }); assert.equal(set.s, 200, set.t);
+  const s1 = await get(); const f1 = [].concat(s1.strategy.key_messages || [], s1.strategy.proof || []).find(f => f.entry === t); assert.equal(f1.use, flip, 'the spec reflects the change');
+  assert.equal((await call('GET', '/briefs/entry-use')).j[t], flip);
+  const log = (await workspace('ca').docs('meta')).filter(d => d.data && d.data.kind === 'entry-use'); assert.ok(log.some(d => d.data.tag === t && d.data.use === flip && d.data.by), 'the change is logged with who and when');
+});
