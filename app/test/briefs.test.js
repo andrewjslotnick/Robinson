@@ -430,3 +430,21 @@ test('the prototype page offers the same asset types for a reference piece as th
   assert.ok(html.includes("L('look.references'") && html.includes('noRead:true') && html.includes('if(i.noRead)return;'));
   assert.equal(BF.guide().includes('Reference pieces'), false, 'the draft prompt does not ask the model to pick reference pieces');
 });
+
+test('the readiness list is one function: what the server refuses Send for review for is what the form shows, and an untitled asset is named', async () => {
+  const BF = require('../public/brief_fields');
+  const blank = Object.assign(brief(), { title: 'Gaps', objective: '', keyMessages: [], proof: [], proposition: { text: '', reasonToBelieve: null }, cta: { action: '', pointsTo: null }, audience: { who: [] }, internalInputs: [] });
+  const made = await call('POST', '/briefs', blank); assert.equal(made.s, 200, made.t);
+  const refused = await call('POST', '/briefs/' + made.j.id + '/submit', {}); assert.equal(refused.s, 409);
+  assert.ok(refused.j.missing.length >= 4, 'a blank brief lacks several things');
+  assert.deepEqual(refused.j.missing, BF.gaps(made.j, false, false), 'the server list and the form list are the same call (client A has no approved ideal customer)');
+  assert.ok(BF.gaps(made.j, true, false).includes('who it is for') && !refused.j.missing.includes('who it is for'), 'who it is for is asked only when the client has an approved ideal customer');
+  // the form's version also catches an untitled asset, which the server turns away at save
+  const f = JSON.parse(JSON.stringify(made.j)); f.assets.push({ id: 'a1', kind: 'email', title: '  ', done: 'x', visibility: 'customer' });
+  assert.ok(BF.gaps(f, false, false).includes('a title for every asset'));
+  assert.ok(!BF.gaps(made.j, false, false).includes('a title for every asset'));
+  const bad = await call('POST', '/briefs', Object.assign(brief(), { title: 'Untitled row', internalInputs: [], assets: [{ kind: 'email', title: '', visibility: 'customer' }] }));
+  assert.equal(bad.s, 400); assert.match(bad.j.error, /title/i);
+  // a launch aimed at the whole company is still a gap
+  assert.ok(BF.gaps({ type: 'product_launch', offering: { id: 'company' }, objective: 'x', keyMessages: ['#a'], proposition: { text: 'y', reasonToBelieve: '#a' }, cta: { action: 'z' }, audience: { who: [] }, assets: [{ title: 't', done: 'd' }] }, false, false).includes('the product being launched'));
+});

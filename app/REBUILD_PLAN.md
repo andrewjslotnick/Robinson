@@ -105,6 +105,8 @@ Open: the first output to ship (brand context pack versus brief); whether the fi
 
 ## Deployed versions (production, newest first)
 
+- (pending) Fix 8 leftovers: one shared readiness list (`BriefFields.gaps`) shown live on the form, untitled asset rows kept and named, and the picker names sections with nothing approved. 171 tests; browser check. Not deployed.
+
 - `20aa08d` Fixes 6 (final link) and 15 (production since Dec 28, `dpl_9hYn7kYQgQPDwQqJnShob5vX5uyA`; rollback target `dpl_7yUTp1svBbEttg9wcYQeKjCrQt7r`). Checked on production, signed out: the served brief form has the suggest-pieces button and the real-link box, the field list has the reference types, the prototype page carries the Reference pieces input, the briefs route answers 401 and the version check route 404 for an unknown token. Not checked on production: a signed-in brief, an export, or entering a reference piece. Fix 15: Look input Reference pieces (approved or missed finished pieces by asset type), `references` on a brief, suggested pieces, per-asset `references`/`reference_note` in the spec. 170 tests; browser check of the harness entry and the brief form. No file upload yet; link only.
 
 - Fix 6 (final link): `final` on the call to action link, Approve held on public or customer-facing assets until it is true, placeholders cannot be marked final, spec `points_to` carries `final`, document marks a non-final link. 168 tests; browser check. Existing briefs with a real link need the box ticked before their next approval.

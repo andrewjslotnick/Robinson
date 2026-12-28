@@ -26,7 +26,7 @@
   var copyOf = function (b) { var f = JSON.parse(JSON.stringify(b)); ['id', 'status', 'storedStatus', 'changed', 'cited', 'version', 'history', 'review', 'builtOn', 'createdAt', 'createdBy', 'updatedAt', 'approvedAt', 'approvedBy'].forEach(function (k) { delete f[k]; }); return f; };
   var entry = function (t) { return S.approved.filter(function (e) { return e.tag === t; })[0] || (S.cur && S.cur.cited && S.cur.cited[t] && Object.assign({ tag: t }, S.cur.cited[t])) || { tag: t, name: t, wording: '' }; };
   // The reason to believe must stay one of the brief's own key messages or proof, so it is cleared when the entry it points to is taken out.
-  var edit = function (fn) { fn(); var f = S.f, p = f && f.proposition; if (p && p.reasonToBelieve && f.keyMessages.indexOf(p.reasonToBelieve) < 0 && f.proof.indexOf(p.reasonToBelieve) < 0) p.reasonToBelieve = null; S.dirty = true; S.msg = ''; };
+  var edit = function (fn) { fn(); var f = S.f, p = f && f.proposition; if (p && p.reasonToBelieve && f.keyMessages.indexOf(p.reasonToBelieve) < 0 && f.proof.indexOf(p.reasonToBelieve) < 0) p.reasonToBelieve = null; S.dirty = true; S.msg = ''; var old = document.getElementById('msg'); if (old) old.remove(); paintReady(); };
 
   // ---- load
   function boot() {
@@ -45,7 +45,7 @@
       S.briefs = x[1].j || []; var c = (x[2] || []).filter(function (c) { return c.id === S.cid; })[0]; S.name = c && c.data && c.data.name || S.cid; });
   }
   function route() {
-    var id = decodeURIComponent((location.hash || '').slice(1)); S.menu = false; S.msg = ''; S.tab = 'brief'; S.spec = null;
+    var id = decodeURIComponent((location.hash || '').slice(1)); S.menu = false; S.msg = ''; S.tried = false; S.tab = 'brief'; S.spec = null;
     if (!id) { S.cur = null; S.f = null; S.dirty = false; return render(); }
     if (id === 'new') { S.cur = null; S.f = blank(); S.f.type = S.offerList.length ? 'product_launch' : 'brand_awareness'; if (!S.offerList.length) S.f.offering = { id: 'company', name: 'Company-wide' }; S.dirty = false; return render(); }
     api('GET', '/briefs/' + encodeURIComponent(id)).then(function (r) { if (r.s !== 200) { S.msg = (r.j && r.j.error) || 'No such brief.'; S.cur = null; S.f = null; return render(); }
@@ -70,6 +70,9 @@
       var inField = S.approved.filter(function (e) { return BF.allows(field, e, scope()) && match(e); }).sort(function (a, b) { return BF.order(field, a.input, scope().type) - BF.order(field, b.input, scope().type); });
       var others = S.approved.filter(function (e) { return !BF.allows(field, e, scope()) && match(e) && (all || sel.has(e.tag)); }).slice(0, 200);
       groups(inField); groups(others, all ? 'Other approved entries' : 'Already cited, from other parts of the harness');
+      // The sections that fit a field are the same for every client. One with nothing approved is named, not hidden.
+      var none = BF.parts(field, scope().type).filter(function (k) { return (scope().offering || !BF.isOffer(k)) && !S.approved.some(function (e) { return BF.kind(e.input) === k && BF.allows(field, e, scope()); }); });
+      if (none.length && !t) list.appendChild(h('p', { class: 'cap', style: 'margin-top:16px' }, 'Nothing approved yet for ' + none.map(BF.plain).join(', ') + '.'));
       if (!inField.length && !others.length) list.appendChild(h('p', { class: 'cap' }, t ? 'No entry here matches.' : 'Nothing is approved here yet. Approve entries under ' + BF.parts(field, scope().type).slice(0, 4).map(function (k) { return BF.LABEL[k]; }).join(', ') + ' in the harness, or show every approved entry.'));
       if (!scope().offering && S.approved.some(function (e) { return BF.fits(field, e.input, scope().type) && BF.ownerOf(e, S.offers); })) list.insertBefore(h('p', { class: 'cap', style: 'color:var(--ink)' }, 'Choose a product at the top of Strategy to also see its own entries.'), list.firstChild);
       more.textContent = all ? 'Show only entries that fit' : 'Show every approved entry'; }
@@ -87,13 +90,21 @@
     f.assets.forEach(function (a) { if (!/^a\d+$/.test(a.id)) return; var n = String(a.kind || 'other').replace(/_/g, '-'), i = 1; while (used.has(n + '-' + i)) i++; var id = n + '-' + i; used.add(id); map[a.id] = id; a.id = id; });
     f.internalInputs.forEach(function (x) { x.approvedFor = (x.approvedFor || []).map(function (y) { return map[y] || y; }); });
     if (f.cta.pointsTo && f.cta.pointsTo.kind === 'asset' && map[f.cta.pointsTo.value]) f.cta.pointsTo.value = map[f.cta.pointsTo.value]; }
-  function save() { var f = S.f; tidyIds(f); return (S.cur ? api('PUT', '/briefs/' + encodeURIComponent(S.cur.id), f) : api('POST', '/briefs', f)).then(function (r) {
+  // What the author still has to do before Send for review. It repaints on every change, so it never names something already fixed.
+  function icpApproved() { return S.approved.some(function (e) { return e.input === 'audience.icp'; }); }
+  function paintReady() { var el = document.getElementById('ready'); if (!el) return; el.textContent = ''; el.className = '';
+    if (!S.tried || !S.f || (S.cur && S.cur.status !== 'draft')) return; var g = BF.gaps(S.f, icpApproved(), false); if (!g.length) return;
+    el.className = 'banner warn'; el.appendChild(h('b', null, 'Still needed before review')); g.forEach(function (x) { el.appendChild(h('div', { style: 'margin-top:6px' }, x)); }); }
+  function save() { var f = S.f, bare = f.assets.filter(function (a) { return !String(a.title || '').trim(); });
+    if (bare.length) { S.tried = true; S.msg = 'Not saved. Give ' + (bare.length === 1 ? 'this asset a title' : 'these assets titles') + ': ' + bare.map(function (a) { return (KINDS[a.kind] || ['Asset'])[0]; }).join(', ') + '.'; render();
+      var box = Array.prototype.filter.call(document.querySelectorAll('.as input[aria-label="Title"]'), function (i) { return !i.value.trim(); }); box.forEach(function (i) { i.setAttribute('aria-invalid', 'true'); }); if (box[0]) box[0].focus(); return Promise.resolve(null); }
+    S.tried = true; tidyIds(f); return (S.cur ? api('PUT', '/briefs/' + encodeURIComponent(S.cur.id), f) : api('POST', '/briefs', f)).then(function (r) {
     if (r.s !== 200) { say((r.j && r.j.error) || 'Not saved.'); return null; }
     S.cur = r.j; S.f = copyOf(r.j); S.dirty = false; S.msg = 'Saved.'; if (location.hash !== '#' + r.j.id) { history.replaceState(null, '', location.pathname + location.search + '#' + r.j.id); } S.spec = null;
     return loadClient().then(function () { render(); return r.j; }); }); }
   function act(path, body, ok) { return api('POST', '/briefs/' + encodeURIComponent(S.cur.id) + path, body).then(function (r) {
     if (r.s === 409 && r.j && r.j.unresolved) { exceptions(r.j.unresolved, r.j.error, function (list) { act(path, Object.assign({}, body, { overrides: list }), ok); }, path === '/submit' ? 'Send for review with these reasons' : 'Approve with these reasons'); return; }
-    if (r.s !== 200) { say((r.j && r.j.error) || 'Not done.'); return; } S.cur = r.j; S.f = copyOf(r.j); S.dirty = false; S.msg = ok; S.spec = null; loadClient().then(render); }); }
+    if (r.s !== 200) { if (r.j && r.j.missing && S.f) { S.tried = true; S.msg = ''; render(); return; } say((r.j && r.j.error) || 'Not done.'); return; } S.cur = r.j; S.f = copyOf(r.j); S.dirty = false; S.msg = ok; S.spec = null; loadClient().then(render); }); }
   // The brief breaks a brand rule. The person fixes the wording, or gives a reason for each hit and goes on. The reasons are kept with the brief.
   function exceptions(hits, msg, done, go) {
     var boxes = hits.map(function (x) { return h('textarea', { class: 'fld', 'aria-label': 'Reason for ' + x.phrase, placeholder: 'Why this wording is acceptable here', rows: '2' }); }), err = h('p', { class: 'cap', style: 'color:#b3261e' }), w;
@@ -238,7 +249,8 @@
       st !== 'draft' && S.dirty ? h('span', { class: 'cap', style: 'margin:0' }, '· Saving returns the brief to draft') : null));
     if (st === 'out_of_date') wrap.appendChild(h('div', { class: 'banner bad' }, 'Entries this brief was built on have changed since it was approved: ' + b.changed.map(function (c) { return c.tag + ' (' + c.why + ')'; }).join(', ') + '. Reopen it, update it and approve it again before anyone starts new work.'));
     if (b && st === 'draft' && b.review && b.review.decision === 'changes') wrap.appendChild(h('div', { class: 'banner warn' }, 'Changes requested by ' + b.review.by + ': ' + b.review.note));
-    if (S.msg) wrap.appendChild(h('div', { class: 'banner', role: 'status' }, S.msg));
+    if (S.msg) wrap.appendChild(h('div', { class: 'banner', id: 'msg', role: 'status' }, S.msg));
+    if (st === 'draft') { wrap.appendChild(h('div', { id: 'ready', role: 'status' })); paintReady(); }
     if (b && ((b.warnings && b.warnings.some(function (x) { return !x.overridden; })) || (b.exceptions && b.exceptions.length))) wrap.appendChild(rulesCard(b));
     if (b && st === 'draft' && b.draftNotes) wrap.appendChild(draftCard(b.draftNotes));
     wrap.appendChild(h('div', { class: 'tabs', role: 'tablist' }, h('button', { class: 'tab' + (S.tab === 'brief' ? ' on' : ''), type: 'button', role: 'tab', onclick: function () { S.tab = 'brief'; render(); } }, 'Brief'), h('button', { class: 'tab' + (S.tab === 'agents' ? ' on' : ''), type: 'button', role: 'tab', onclick: function () { S.tab = 'agents'; render(); } }, 'For agents')));

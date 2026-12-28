@@ -112,13 +112,8 @@ function clean(b, map, offs) {
   if (internalInputs === null) return err('Each internal input needs text and at least one asset in this brief that it is approved for.');
   return { value: { title, type, offering, objective, proposition, keyMessages: km.l, proof: pr.l, references: rf.l, competitors: cp.l, cta, doNot, audience: Object.assign({ who: who.l, event }, Object.keys(eventInfo).length ? { eventInfo } : {}), anchor, assets, linked, internalInputs } };
 }
-function missing(b, map, forApproval) { // map: the approved entries, so a client with an ideal customer must pick one
-  const m = []; if (!b.offering) m.push(b.type === 'product_launch' ? 'the product being launched' : 'a product, or company-wide'); if (!b.objective) m.push('a business objective'); if (b.type === 'competitive_response' && !(b.competitors || []).length) m.push('the rivals this responds to'); if (!b.keyMessages.length) m.push('at least one key message');
-  if (!nz(b.proposition && b.proposition.text)) m.push('the one thing to say'); else if (!b.proposition.reasonToBelieve) m.push('a reason to believe for the one thing to say');
-  if (map && !b.audience.who.length && [...map.values()].some(e => e.input === 'audience.icp')) m.push('who it is for');
-  if (!b.cta.action) m.push('a call to action');
-  if (forApproval && needsFinalLink(b)) m.push('a final link for the call to action (tick "This is the real link" once it is)');
-  if (!b.assets.length) m.push('at least one asset to make'); if (b.assets.some(a => !a.done)) m.push('a done condition for every asset'); return m;
+function missing(b, map, forApproval) { // map: the approved entries, so a client with an ideal customer must pick one. The rules live in public/brief_fields.js, which the form uses too.
+  return BF.gaps(b, !!map && [...map.values()].some(e => e.input === 'audience.icp'), !!forApproval && needsFinalLink(b));
 }
 const push = (b, who, action, note) => { b.history = (b.history || []).concat([{ at: new Date().toISOString(), by: who, action, note: note || undefined }]).slice(-50); };
 

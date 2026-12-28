@@ -94,5 +94,22 @@
       mine.filter(function (e) { return refOf(e).kind === 'approved'; }).slice(0, Math.max(0, 3 - have3)).forEach(function (e) { taken[e.tag] = true; out.push(e.tag); });
       if (!missUsed) { var miss = mine.filter(function (e) { return refOf(e).kind === 'miss' && !taken[e.tag]; })[0]; if (miss) { taken[miss.tag] = true; missUsed = true; out.push(miss.tag); } } });
     return out.slice(0, Math.max(0, 12 - (have || []).length)); }
-  return { REF_TYPES: REF_TYPES, refType: refType, refOf: refOf, lines: lines, suggestRefs: suggestRefs, defaultUse: defaultUse, ASSET_FIELDS: ASSET_FIELDS, plain: plain, parts: parts, FIELDS: FIELDS, LABEL: LABEL, kind: kind, fits: fits, allows: allows, ownerOf: ownerOf, isOffer: isOffer, label: label, labelFor: labelFor, offerOf: offerOf, order: order, guide: guide };
+  // What a brief still needs before it can go to review, in the order the form asks for it. The server and the form both call this, so the list on the screen and the one that blocks Send for review cannot differ.
+  // hasIcp: the client has an approved ideal customer, so the brief must pick one. finalLink: approval is blocked until the call to action link is real (the server decides this).
+  function gaps(b, hasIcp, finalLink) {
+    var t = function (s) { return String(s == null ? '' : s).trim(); }, m = [], who = b.audience && b.audience.who || [], a = b.assets || [];
+    if (!t(b.title)) m.push('a title for the brief');
+    if (!b.offering || (b.type === 'product_launch' && b.offering.id === 'company')) m.push(b.type === 'product_launch' ? 'the product being launched' : 'a product, or company-wide');
+    if (!t(b.objective)) m.push('a business objective');
+    if (b.type === 'competitive_response' && !(b.competitors || []).length) m.push('the rivals this responds to');
+    if (!(b.keyMessages || []).length) m.push('at least one key message');
+    var p = b.proposition || {}; if (!t(p.text)) m.push('the one thing to say'); else if (!p.reasonToBelieve) m.push('a reason to believe for the one thing to say');
+    if (hasIcp && !who.length) m.push('who it is for');
+    if (!t(b.cta && b.cta.action)) m.push('a call to action');
+    if (finalLink) m.push('a final link for the call to action (tick "This is the real link" once it is)');
+    if (!a.length) m.push('at least one asset to make');
+    if (a.some(function (x) { return !t(x.title); })) m.push('a title for every asset');
+    if (a.some(function (x) { return !t(x.done); })) m.push('a done condition for every asset');
+    return m; }
+  return { gaps: gaps, REF_TYPES: REF_TYPES, refType: refType, refOf: refOf, lines: lines, suggestRefs: suggestRefs, defaultUse: defaultUse, ASSET_FIELDS: ASSET_FIELDS, plain: plain, parts: parts, FIELDS: FIELDS, LABEL: LABEL, kind: kind, fits: fits, allows: allows, ownerOf: ownerOf, isOffer: isOffer, label: label, labelFor: labelFor, offerOf: offerOf, order: order, guide: guide };
 });
