@@ -107,7 +107,7 @@ const handler = async (req, res) => {
       if (req.method === 'POST' && p[3] === 'ask' && !p[4]) { const r = await ask.ask(ws, await auth.userFor(auth.cookie(req)), await body(req), { llm: server.llm || anthropic() }); return send(res, r.status, r.body); }
       if (req.method === 'GET' && p[3] === 'export' && p[4] === 'context-pack') return reply(res, await exportsMod.contextPack(ws, await auth.userFor(auth.cookie(req))));
       if (req.method === 'POST' && p[3] === 'briefs' && p[4] === 'draft' && !p[5]) { const r = await briefDraft.draft(ws, await auth.userFor(auth.cookie(req)), await body(req), { llm: server.llm || anthropic() }); return send(res, r.status, r.body); }
-      if (p[3] === 'briefs') { const m = req.method; return reply(res, await briefs.handle(ws, await auth.userFor(auth.cookie(req)), m, p.slice(4), m === 'POST' || m === 'PUT' ? await body(req) : {}, u.searchParams, baseUrl())); }
+      if (p[3] === 'briefs') { const m = req.method; return reply(res, await briefs.handle(ws, await auth.userFor(auth.cookie(req)), m, p.slice(4), m === 'POST' || m === 'PUT' ? await body(req) : {}, u.searchParams, baseUrl(), { getLlm: () => server.llm || anthropic() })); }
       if (p[3] === 'pieces') { const m = req.method; const r = await pieces.handle(ws, await auth.userFor(auth.cookie(req)), m, p.slice(4), m === 'POST' || m === 'PUT' ? await body(req) : {}); return send(res, r.status, r.body); }
       if (req.method === 'GET' && p[3] === 'offerings') return send(res, 200, await ws.rows('offerings'));
       if (req.method === 'GET' && p[3] === 'log') return send(res, 200, await ws.all('log'));

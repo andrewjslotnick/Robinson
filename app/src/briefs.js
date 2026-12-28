@@ -6,6 +6,7 @@
 // Not built yet: the Superseded state, more than one approver, per-user roles.
 const crypto = require('crypto');
 const { approvedMap, brandRules, brandGuidance, guidanceCount, slug } = require('./exports');
+const rulesMod = require('./brief_rules');
 const nz = s => (s == null ? '' : String(s)).trim();
 const bad = (error, status = 400, extra) => ({ status, body: Object.assign({ error }, extra) });
 const TYPES = { brand_awareness: 'Brand awareness', demand_generation: 'Demand generation', product_launch: 'Product launch' };
@@ -17,6 +18,7 @@ const KINDS = { social_post: ['Social posts', 'Posts under 200 words, each ends 
   rep_training_note: ['Rep training note', '1 page, for the sales team only'], one_pager: ['One pager', '1 page'], video: ['Video', 'Up to 3 minutes, ends with the call to action'],
   landing_page: ['Landing page', '1 page with one call to action'], email: ['Email', 'Under 150 words, one call to action'], other: ['Other', ''] };
 const POINTS = ['entry', 'asset', 'link'];
+const NEUTRAL = new RegExp('^(' + Object.keys(KINDS).map(k => k.replace(/_/g, '-')).join('|') + ')-\\d+$');
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const day = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }); };
 const tagsOf = b => [...new Set([].concat(b.keyMessages, b.proof, b.audience.who, b.cta.pointsTo && b.cta.pointsTo.kind === 'entry' ? [b.cta.pointsTo.value] : []).filter(Boolean))];
@@ -35,8 +37,10 @@ function changedSince(b, map) {
 function view(b, map) {
   const changed = changedSince(b, map), cited = {};
   for (const t of tagsOf(b)) { const e = map.get(t); if (e) cited[t] = { name: e.name, wording: e.wording, input: e.input, rev: e.rev }; }
-  return Object.assign({}, b, { storedStatus: b.status, status: changed.length ? 'out_of_date' : b.status, changed, cited });
+  const out = Object.assign({}, b, { storedStatus: b.status, status: changed.length ? 'out_of_date' : b.status, changed, cited }); delete out.ruleCheck; return out;
 }
+// The words scan, attached to a response so the screen can show it beside the brief.
+async function withWarnings(ws, b, body) { body.warnings = await rulesMod.warnings(ws, b); return body; }
 
 function cleanList(v, max, each) { if (v == null) return []; if (!Array.isArray(v) || v.length > max) return null; const out = []; for (const x of v) { const y = each(x); if (y === null) return null; if (y !== undefined) out.push(y); } return out; }
 // offs: the client's current offerings as Map('p.<id>' -> name). A brief is about one of them, or about the company as a whole.
@@ -54,17 +58,19 @@ function clean(b, map, offs) {
   const c = b.cta || {}, pk = c.pointsTo || {}, kind = POINTS.includes(pk.kind) ? pk.kind : 'link';
   const cta = { action: nz(c.action).slice(0, 200), pointsTo: nz(pk.value) ? { kind, value: nz(pk.value).slice(0, 300) } : null };
   if (cta.pointsTo && kind === 'entry' && !map.has(cta.pointsTo.value)) return err('The call to action can point only to an approved entry.');
-  const seen = new Set();
   const assets = cleanList(b.assets, 20, a => { if (!a || typeof a !== 'object') return null; const k = KINDS[a.kind] ? a.kind : 'other', t = nz(a.title).slice(0, 140);
-    if (!t) return undefined; let id = nz(a.id).replace(/[^a-z0-9-]/gi, '').slice(0, 40).toLowerCase() || slug(t).slice(0, 30) || 'asset'; for (let i = 2; seen.has(id); i++) id = id.replace(/-\d+$/, '') + '-' + i; seen.add(id);
-    return { id, kind: k, title: t, visibility: VIS[a.visibility] ? a.visibility : INTERNAL_KINDS.includes(k) ? 'internal' : 'public', done: nz(a.done).slice(0, 300) || KINDS[k][1] }; });
+    if (!t) return undefined; return { was: nz(a.id).replace(/[^a-z0-9-]/gi, '').slice(0, 60).toLowerCase(), kind: k, title: t, visibility: VIS[a.visibility] ? a.visibility : INTERNAL_KINDS.includes(k) ? 'internal' : 'public', done: nz(a.done).slice(0, 300) || KINDS[k][1] }; });
+  // An asset id says what the asset is (email-1), never what its title says, so a word the client bans cannot leak into an id. Older ids made from titles are renamed here and every reference follows.
+  const idMap = {}; if (assets) { const used = new Set(assets.filter(a => NEUTRAL.test(a.was)).map(a => a.was)), taken = new Set();
+    for (const a of assets) { let id = a.was; if (!NEUTRAL.test(id) || taken.has(id)) { const base = a.kind.replace(/_/g, '-'); let n = 1; while (used.has(base + '-' + n)) n++; id = base + '-' + n; used.add(id); }
+      taken.add(id); if (a.was) idMap[a.was] = id; a.id = id; delete a.was; } }
   if (assets === null) return err('Assets: up to 20, each with a title.');
-  if (cta.pointsTo && kind === 'asset' && !assets.some(a => a.id === cta.pointsTo.value)) return err('The call to action points to an asset that is not in this brief.');
+  if (cta.pointsTo && kind === 'asset') { cta.pointsTo.value = idMap[cta.pointsTo.value] || cta.pointsTo.value; if (!assets.some(a => a.id === cta.pointsTo.value)) return err('The call to action points to an asset that is not in this brief.'); }
   const anchor = b.anchor && nz(b.anchor.title) ? { title: nz(b.anchor.title).slice(0, 140), kind: nz(b.anchor.kind).slice(0, 40) } : null;
   const linked = cleanList(b.linked, 20, x => { const t = nz(x && x.title).slice(0, 140); return t ? { title: t, note: nz(x.note).slice(0, 300) } : undefined; });
   if (linked === null) return err('Linked material: up to 20.');
   const internalInputs = cleanList(b.internalInputs, 10, x => { const t = nz(x && x.text).slice(0, 1500); if (!t) return undefined;
-    const af = [...new Set((Array.isArray(x.approvedFor) ? x.approvedFor : []).map(nz).filter(Boolean))]; if (!af.length || !af.every(id => assets.some(a => a.id === id))) return null; return { text: t, approvedFor: af }; });
+    const af = [...new Set((Array.isArray(x.approvedFor) ? x.approvedFor : []).map(nz).filter(Boolean).map(y => idMap[y] || y))]; if (!af.length || !af.every(id => assets.some(a => a.id === id))) return null; return { text: t, approvedFor: af }; });
   if (internalInputs === null) return err('Each internal input needs text and at least one asset in this brief that it is approved for.');
   return { value: { title, type, offering, objective, keyMessages: km.l, proof: pr.l, cta, doNot, audience: { who: who.l, event }, anchor, assets, linked, internalInputs } };
 }
@@ -76,43 +82,53 @@ const push = (b, who, action, note) => { b.history = (b.history || []).concat([{
 
 async function list(ws) { const map = await approvedMap(ws); return { status: 200, body: (await ws.rows('briefs')).map(b => { const v = view(b, map); delete v.cited; return v; }).sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt))) }; }
 async function load(ws, id) { const b = await ws.get('briefs', id); return b ? Object.assign({ id }, b) : null; }
-async function get(ws, id) { const b = await load(ws, id); return b ? { status: 200, body: view(b, await approvedMap(ws)) } : bad('No such brief.', 404); }
+async function get(ws, id) { const b = await load(ws, id); return b ? { status: 200, body: await withWarnings(ws, b, view(b, await approvedMap(ws))) } : bad('No such brief.', 404); }
 
 const offerings = async ws => new Map((await ws.rows('offerings')).filter(o => o && o.id && !o.retired && nz(o.name)).map(o => ['p.' + o.id, nz(o.name)]));
 async function create(ws, who, d, opts) { // opts.action and opts.note change how the history line reads (a draft made by Robinson says so)
   const map = await approvedMap(ws), c = clean(d, map, await offerings(ws)); if (c.error) return bad(c.error);
   const id = 'b-' + Date.now().toString(36) + '-' + crypto.randomBytes(3).toString('hex'), now = new Date().toISOString();
   const b = Object.assign({ id, status: 'draft', version: 0, createdAt: now, createdBy: who, updatedAt: now, review: null, builtOn: null, history: [] }, c.value);
-  push(b, who, opts && opts.action || 'created', opts && opts.note); await ws.put('briefs', id, b); return { status: 200, body: view(b, map) };
+  push(b, who, opts && opts.action || 'created', opts && opts.note); await ws.put('briefs', id, b); return { status: 200, body: await withWarnings(ws, b, view(b, map)) };
 }
 async function edit(ws, who, id, d) {
   const b = await load(ws, id); if (!b) return bad('No such brief.', 404);
   const map = await approvedMap(ws), c = clean(d, map, await offerings(ws)); if (c.error) return bad(c.error);
   const was = b.status; Object.assign(b, c.value, { status: 'draft', updatedAt: new Date().toISOString() });
-  delete b.approvedBy; delete b.approvedAt; if (was !== 'draft') b.review = null; push(b, who, 'edited', was !== 'draft' ? 'was ' + was : '');
-  await ws.put('briefs', id, b); return { status: 200, body: view(b, map) };
+  delete b.approvedBy; delete b.approvedAt; if (was !== 'draft') b.review = null; rulesMod.prune(b); push(b, who, 'edited', was !== 'draft' ? 'was ' + was : '');
+  await ws.put('briefs', id, b); return { status: 200, body: await withWarnings(ws, b, view(b, map)) };
 }
-async function submit(ws, who, id) {
+// Sending for review and approving run the whole check. A hit stops it unless a person has given a reason for that hit.
+async function gate(ws, who, id, b, d, opts) {
+  const r = await rulesMod.check(ws, b, who, opts); if (r.error) return bad(r.error, 502);
+  const x = rulesMod.applyExceptions(b, r.hits, d && d.overrides, who); if (x.error) return bad(x.error);
+  await ws.put('briefs', id, b); // keeps the model's reading and the reasons, so asking again gives the same answer
+  if (x.unresolved.length) return bad('This brief breaks ' + x.unresolved.length + ' of ' + 'this client\'s brand rules. Fix the wording, or give a reason for each exception.', 409, { unresolved: x.unresolved });
+  return null;
+}
+async function submit(ws, who, id, d, opts) {
   const b = await load(ws, id); if (!b) return bad('No such brief.', 404);
   if (b.status !== 'draft') return bad('Only a draft can be sent for review.', 409);
   const m = missing(b); if (m.length) return bad('Before review the brief needs ' + m.join(', ') + '.', 409, { missing: m });
+  const stop = await gate(ws, who, id, b, d, opts); if (stop) return stop;
   delete b.draftNotes; b.status = 'in_review'; b.review = null; b.updatedAt = new Date().toISOString(); push(b, who, 'sent for review'); await ws.put('briefs', id, b);
-  return { status: 200, body: view(b, await approvedMap(ws)) };
+  return { status: 200, body: await withWarnings(ws, b, view(b, await approvedMap(ws))) };
 }
-async function review(ws, who, id, d) {
+async function review(ws, who, id, d, opts) {
   const b = await load(ws, id); if (!b) return bad('No such brief.', 404);
   if (b.status !== 'in_review') return bad('Only a brief in review can be approved or sent back.', 409);
   const map = await approvedMap(ws), note = nz(d.note).slice(0, 600), at = new Date().toISOString();
   if (d.decision === 'changes') {
     if (note.length < 3) return bad('A note saying what to change is required.');
-    b.status = 'draft'; b.review = { decision: 'changes', by: who, at, note }; b.updatedAt = at; push(b, who, 'changes requested', note); await ws.put('briefs', id, b); return { status: 200, body: view(b, map) };
+    b.status = 'draft'; b.review = { decision: 'changes', by: who, at, note }; b.updatedAt = at; push(b, who, 'changes requested', note); await ws.put('briefs', id, b); return { status: 200, body: await withWarnings(ws, b, view(b, map)) };
   }
   if (d.decision !== 'approve') return bad('Decision must be approve or changes.');
   const m = missing(b); if (m.length) return bad('The brief needs ' + m.join(', ') + '.', 409, { missing: m });
   const gone = tagsOf(b).filter(t => !map.has(t)); if (gone.length) return bad('These cited entries are no longer approved: ' + gone.join(', ') + '. Edit the brief first.', 409, { gone });
+  const stop = await gate(ws, who, id, b, d, opts); if (stop) return stop;
   b.builtOn = {}; tagsOf(b).forEach(t => { b.builtOn[t] = { rev: map.get(t).rev, approvedAt: map.get(t).approvedAt }; });
   b.status = 'approved'; b.version = (b.version || 0) + 1; b.approvedBy = who; b.approvedAt = at; b.review = { decision: 'approve', by: who, at, note }; b.updatedAt = at;
-  push(b, who, 'approved', 'version ' + b.version); await ws.put('briefs', id, b); return { status: 200, body: view(b, map) };
+  push(b, who, 'approved', 'version ' + b.version); await ws.put('briefs', id, b); return { status: 200, body: await withWarnings(ws, b, view(b, map)) };
 }
 
 // ---- the shared document, for people. Internal assets and internal inputs are left out entirely.
@@ -145,6 +161,7 @@ async function documentHtml(ws, who, id, q, origin) {
     + '<h2>Execution</h2>' + (b.anchor ? row('Anchor asset', '<p class="t">' + esc(b.anchor.title) + '</p>' + (b.anchor.kind ? '<p class="c">' + esc(b.anchor.kind) + '</p>' : '')) : '')
     + row('Assets to make', open.map(a => '<div class="tr"><span class="a">' + esc(a.title) + '</span><span class="b">' + esc(VIS[a.visibility]) + '</span><span class="d">' + esc(a.done) + '</span></div>').join('') + '<p class="c" style="margin-top:10px">' + esc(ruleLine) + '</p>')
     + (b.linked.length ? row('Linked material', b.linked.map(x => '<p class="t">' + esc(x.title) + '</p>' + (x.note ? '<p class="c">' + esc(x.note) + '</p>' : '')).join('')) : '')
+    + (b.exceptions && b.exceptions.length ? '<h2>Exceptions to brand rules</h2>' + row('Approved with a reason', b.exceptions.map(o => '<p class="t">' + esc(o.label) + ': "' + esc(o.phrase) + '"</p><p class="c">Rule ' + esc(o.entry) + ': ' + esc(o.rule) + '. Reason: ' + esc(o.reason) + ' (' + esc(o.by) + ', ' + day(o.at) + ')</p>').join('')) : '')
     + '<div class="ft"><div><p class="lab">Exported</p><p>' + day(now) + '</p></div><div><p class="lab">Exported by</p><p>' + esc(who || '') + '</p></div></div></div>'
     + (q.get('print') === '1' ? '<script>addEventListener("load",function(){setTimeout(function(){print()},300)})</script>' : '') + '</body></html>';
   return { status: 200, html, body: null };
@@ -167,7 +184,8 @@ async function specFor(ws, who, id, q) {
     constraints: { must: rules.resultsDisclaimer ? ['attach the approved results disclaimer to any piece that cites a result: ' + rules.resultsDisclaimer] : [], must_not: [...new Set(rules.never.concat(guide.notToSay.map(x => x.name).filter(Boolean)))],
       not_to_say: guide.notToSay, banned_words: guide.banned, preferred_terms: guide.preferred, voice: guide.voice,
       rules_note: guidanceCount(guide) || guide.disclaimer ? undefined : 'No voice or compliance entries are approved for this client yet, so nothing here limits the wording. That is not permission to write anything.',
-      do_not_say: b.doNot ? { kind: 'author_instruction', text: b.doNot } : null },
+      do_not_say: b.doNot ? { kind: 'author_instruction', text: b.doNot } : null,
+      overrides: (b.exceptions || []).filter(o => !o.field.startsWith('asset.') || o.field.startsWith('asset.' + a.id + '.')).map(o => ({ kind: 'author_exception', entry: o.entry, rev: o.rev, rule: o.rule, field: o.label, phrase: o.phrase, reason: o.reason, by: o.by, at: o.at })) },
     asset: { id: a.id, kind: a.kind, visibility: a.visibility, title: a.title, done: a.done }, anchor: b.anchor,
     internal_inputs: b.internalInputs.filter(x => x.approvedFor.includes(a.id)).map(x => ({ kind: 'author_instruction', label: 'INTERNAL ONLY', approved_for: x.approvedFor, not_approved_for: others, text: x.text })),
     returns: { per_piece: ['text', 'entries_used', 'constraints_checked', 'open_questions'], mark_output: a.visibility === 'internal' || b.internalInputs.some(x => x.approvedFor.includes(a.id)) ? 'internal only' : undefined, submit_as: 'draft piece linked to this brief' }
@@ -176,12 +194,12 @@ async function specFor(ws, who, id, q) {
   return { status: 200, body: JSON.parse(JSON.stringify(spec)), download: slug(b.title) + '-' + a.id + '-spec.json' };
 }
 
-async function handle(ws, who, method, parts, d, q, origin) { // parts: path after /briefs
+async function handle(ws, who, method, parts, d, q, origin, opts) { // parts: path after /briefs
   const id = parts[0] && decodeURIComponent(parts[0]), act = parts[1];
   if (!id) return method === 'GET' ? list(ws) : method === 'POST' ? create(ws, who, d) : bad('method not allowed', 405);
   if (!act) return method === 'GET' ? get(ws, id) : method === 'PUT' ? edit(ws, who, id, d) : bad('method not allowed', 405);
-  if (method === 'POST' && act === 'submit') return submit(ws, who, id);
-  if (method === 'POST' && act === 'review') return review(ws, who, id, d);
+  if (method === 'POST' && act === 'submit') return submit(ws, who, id, d, opts);
+  if (method === 'POST' && act === 'review') return review(ws, who, id, d, opts);
   if (method === 'GET' && act === 'export' && parts[2] === 'document') return documentHtml(ws, who, id, q, origin);
   if (method === 'GET' && act === 'export' && parts[2] === 'spec') return specFor(ws, who, id, q);
   return bad('not found', 404);

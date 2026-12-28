@@ -80,9 +80,9 @@
 
   // ---- actions
   var slug = function (t) { return String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'asset'; };
-  function tidyIds(f) { // new assets get a readable id from their title; every reference follows it
+  function tidyIds(f) { // new assets get an id that says what they are, such as email-1, never one made from the title; every reference follows it
     var used = new Set(f.assets.filter(function (a) { return !/^a\d+$/.test(a.id); }).map(function (a) { return a.id; })), map = {};
-    f.assets.forEach(function (a) { if (!/^a\d+$/.test(a.id)) return; var n = slug(a.title), id = n, i = 2; while (used.has(id)) id = n + '-' + i++; used.add(id); map[a.id] = id; a.id = id; });
+    f.assets.forEach(function (a) { if (!/^a\d+$/.test(a.id)) return; var n = String(a.kind || 'other').replace(/_/g, '-'), i = 1; while (used.has(n + '-' + i)) i++; var id = n + '-' + i; used.add(id); map[a.id] = id; a.id = id; });
     f.internalInputs.forEach(function (x) { x.approvedFor = (x.approvedFor || []).map(function (y) { return map[y] || y; }); });
     if (f.cta.pointsTo && f.cta.pointsTo.kind === 'asset' && map[f.cta.pointsTo.value]) f.cta.pointsTo.value = map[f.cta.pointsTo.value]; }
   function save() { var f = S.f; tidyIds(f); return (S.cur ? api('PUT', '/briefs/' + encodeURIComponent(S.cur.id), f) : api('POST', '/briefs', f)).then(function (r) {
@@ -90,7 +90,21 @@
     S.cur = r.j; S.f = copyOf(r.j); S.dirty = false; S.msg = 'Saved.'; if (location.hash !== '#' + r.j.id) { history.replaceState(null, '', location.pathname + location.search + '#' + r.j.id); } S.spec = null;
     return loadClient().then(function () { render(); return r.j; }); }); }
   function act(path, body, ok) { return api('POST', '/briefs/' + encodeURIComponent(S.cur.id) + path, body).then(function (r) {
+    if (r.s === 409 && r.j && r.j.unresolved) { exceptions(r.j.unresolved, r.j.error, function (list) { act(path, Object.assign({}, body, { overrides: list }), ok); }, path === '/submit' ? 'Send for review with these reasons' : 'Approve with these reasons'); return; }
     if (r.s !== 200) { say((r.j && r.j.error) || 'Not done.'); return; } S.cur = r.j; S.f = copyOf(r.j); S.dirty = false; S.msg = ok; S.spec = null; loadClient().then(render); }); }
+  // The brief breaks a brand rule. The person fixes the wording, or gives a reason for each hit and goes on. The reasons are kept with the brief.
+  function exceptions(hits, msg, done, go) {
+    var boxes = hits.map(function (x) { return h('textarea', { class: 'fld', 'aria-label': 'Reason for ' + x.phrase, placeholder: 'Why this wording is acceptable here', rows: '2' }); }), err = h('p', { class: 'cap', style: 'color:#b3261e' }), w;
+    w = dlg('This brief breaks a brand rule', h('div', null, h('p', { class: 'cap' }, msg), hits.map(function (x, i) { return h('div', { style: 'margin:12px 0' }, h('p', { style: 'margin:0 0 6px;font-weight:600' }, x.message), boxes[i]); }), err),
+      h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { class: 'pill pri', type: 'button', onclick: function () {
+        var list = []; for (var i = 0; i < hits.length; i++) { var v = boxes[i].value.trim(); if (v.length < 5) { err.textContent = 'Give a reason of at least 5 characters for each one.'; boxes[i].focus(); return; } list.push({ key: hits[i].key, reason: v }); }
+        w.remove(); done(list); } }, go), h('button', { class: 'pill', type: 'button', onclick: function () { w.remove(); } }, 'Fix the wording'))); boxes[0].focus(); }
+  function rulesCard(b) {
+    var open = (b.warnings || []).filter(function (x) { return !x.overridden; }), done = b.exceptions || [];
+    return h('div', { class: 'banner warn' }, h('b', null, open.length ? 'Wording that breaks ' + S.name + '\'s brand rules' : 'Exceptions to ' + S.name + '\'s brand rules'),
+      open.map(function (x) { return h('div', { style: 'margin-top:6px' }, x.message); }),
+      open.length ? h('div', { class: 'cap', style: 'margin:8px 0 0' }, 'You can save with this. Sending for review needs each one fixed, or a reason for it. Reasons go to the agents with the brief.') : null,
+      done.map(function (x) { return h('div', { class: 'cap', style: 'margin:6px 0 0' }, x.label + ': "' + x.phrase + '". Rule ' + x.entry + ': ' + x.rule + '. Reason: ' + x.reason + ' (' + x.by + ')'); })); }
   var withSave = function (fn) { return function () { if (S.busy) return; S.busy = true; (S.dirty || !S.cur ? save() : Promise.resolve(S.cur)).then(function (b) { S.busy = false; if (b) fn(); }).catch(function () { S.busy = false; }); }; };
   function download(name, blob) { var u = URL.createObjectURL(blob), a = h('a', { href: u, download: name }); document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 4000); }
   // The asset the agent spec is for: the one chosen on the For agents tab, else the first. A brief built in this visit has none chosen yet, and a saved asset can be renamed.
@@ -193,6 +207,7 @@
     if (st === 'out_of_date') wrap.appendChild(h('div', { class: 'banner bad' }, 'Entries this brief was built on have changed since it was approved: ' + b.changed.map(function (c) { return c.tag + ' (' + c.why + ')'; }).join(', ') + '. Reopen it, update it and approve it again before anyone starts new work.'));
     if (b && st === 'draft' && b.review && b.review.decision === 'changes') wrap.appendChild(h('div', { class: 'banner warn' }, 'Changes requested by ' + b.review.by + ': ' + b.review.note));
     if (S.msg) wrap.appendChild(h('div', { class: 'banner', role: 'status' }, S.msg));
+    if (b && ((b.warnings && b.warnings.some(function (x) { return !x.overridden; })) || (b.exceptions && b.exceptions.length))) wrap.appendChild(rulesCard(b));
     if (b && st === 'draft' && b.draftNotes) wrap.appendChild(draftCard(b.draftNotes));
     wrap.appendChild(h('div', { class: 'tabs', role: 'tablist' }, h('button', { class: 'tab' + (S.tab === 'brief' ? ' on' : ''), type: 'button', role: 'tab', onclick: function () { S.tab = 'brief'; render(); } }, 'Brief'), h('button', { class: 'tab' + (S.tab === 'agents' ? ' on' : ''), type: 'button', role: 'tab', onclick: function () { S.tab = 'agents'; render(); } }, 'For agents')));
     if (S.tab === 'agents') { wrap.appendChild(agents()); return; }

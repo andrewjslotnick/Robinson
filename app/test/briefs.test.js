@@ -16,7 +16,9 @@ const entries = {
   'off.never': E('off.never', [{ name: 'Naming a competitor in paid ads', description: 'Reason: Legal advised against comparative paid claims.' }, { name: 'Guaranteeing payer outcomes', description: 'Reason: No outcome can be guaranteed.' }]),
   'off.results': E('off.results', [{ name: 'Results disclaimer', description: 'Wording: Results vary with your data and systems.' }])
 };
+let judge = async () => JSON.stringify({ hits: [] }); // what the stand-in model answers when a brief is checked against the Not to say rules
 test.before(async () => {
+  server.llm = { model: 'fake', async complete(req) { return judge(req); } };
   server.mailer.send = async (to, link) => sent.push(link);
   await auth.grant('a@x.com', 'ca'); await auth.grant('b@x.com', 'cb');
   const ws = workspace('ca'); await ws.put('meta', 'client', { name: 'Client A' }); await ws.put('offerings', 'o1', { name: 'Old Product', seq: 1, retired: true }); await ws.put('offerings', 'o2', { name: 'New Product', seq: 2 });
@@ -83,18 +85,18 @@ test('the shared document leaves internal material out and escapes everything', 
 });
 test('the spec for agents is per asset: internal inputs only where approved, and may_start only once approved', async () => {
   const id = (await call('POST', '/briefs', brief())).j.id;
-  let pub = (await call('GET', '/briefs/' + id + '/export/spec?asset=posts')).j, bc = (await call('GET', '/briefs/' + id + '/export/spec?asset=battlecard')).j;
+  let pub = (await call('GET', '/briefs/' + id + '/export/spec?asset=social-post-1')).j, bc = (await call('GET', '/briefs/' + id + '/export/spec?asset=battlecard-1')).j;
   assert.equal(pub.may_start, false); assert.match(pub.reason_not_ready, /draft/i); assert.deepEqual(pub.internal_inputs, []); assert.equal(bc.internal_inputs.length, 1);
-  assert.equal(bc.internal_inputs[0].label, 'INTERNAL ONLY'); assert.ok(bc.internal_inputs[0].not_approved_for.includes('posts')); assert.equal(bc.returns.mark_output, 'internal only');
-  const r = await call('GET', '/briefs/' + id + '/export/spec?asset=posts'); assert.ok(!r.t.includes('INTERNAL-SECRET')); assert.match(r.h.get('content-disposition'), /posts-spec\.json/);
+  assert.equal(bc.internal_inputs[0].label, 'INTERNAL ONLY'); assert.ok(bc.internal_inputs[0].not_approved_for.includes('social-post-1')); assert.equal(bc.returns.mark_output, 'internal only');
+  const r = await call('GET', '/briefs/' + id + '/export/spec?asset=social-post-1'); assert.ok(!r.t.includes('INTERNAL-SECRET')); assert.match(r.h.get('content-disposition'), /social-post-1-spec\.json/);
   assert.ok(pub.constraints.must_not.includes('Revenue leakage')); assert.ok(pub.strategy.key_messages[0].rev);
   assert.equal((await call('GET', '/briefs/' + id + '/export/spec')).s, 400); assert.equal((await call('GET', '/briefs/' + id + '/export/spec?asset=zzz')).s, 400);
   await call('POST', '/briefs/' + id + '/submit'); await call('POST', '/briefs/' + id + '/review', { decision: 'approve' });
-  pub = (await call('GET', '/briefs/' + id + '/export/spec?asset=posts')).j; assert.equal(pub.may_start, true); assert.equal(pub.version, 1);
+  pub = (await call('GET', '/briefs/' + id + '/export/spec?asset=social-post-1')).j; assert.equal(pub.may_start, true); assert.equal(pub.version, 1);
 });
 test('the spec carries every approved voice and not-to-say entry with its id and rev, and the document line says what exists', async () => {
   const id = (await call('POST', '/briefs', brief())).j.id;
-  const c = (await call('GET', '/briefs/' + id + '/export/spec?asset=posts')).j.constraints;
+  const c = (await call('GET', '/briefs/' + id + '/export/spec?asset=social-post-1')).j.constraints;
   assert.equal(c.voice.length, 1); assert.equal(c.voice[0].section, 'Voice summary'); assert.match(c.voice[0].wording, /billing director/); assert.ok(c.voice[0].entry && c.voice[0].rev);
   assert.deepEqual(c.not_to_say.map(x => x.name).sort(), ['Guaranteeing payer outcomes', 'Naming a competitor in paid ads']);
   assert.ok(c.not_to_say.every(x => x.entry && x.rev && x.reason && x.kind === 'approved_fact')); assert.match(c.not_to_say.find(x => /competitor/.test(x.name)).reason, /Legal advised/);
@@ -106,7 +108,7 @@ test('the spec carries every approved voice and not-to-say entry with its id and
   const ws = workspace('cb'); await ws.put('meta', 'client', { name: 'Client B' });
   const b2 = await call('POST', '/briefs', { title: 'Brand awareness', type: 'brand_awareness', objective: 'Be known.', cta: { action: 'Read more', pointsTo: { kind: 'link', value: 'https://example.com' } }, assets: [{ id: 'posts', kind: 'social_post', title: 'Posts', visibility: 'public' }] }, 'b@x.com', 'cb');
   assert.equal(b2.s, 200, b2.t);
-  const none = await call('GET', '/briefs/' + b2.j.id + '/export/spec?asset=posts', null, 'b@x.com', 'cb'); assert.equal(none.s, 200, none.t);
+  const none = await call('GET', '/briefs/' + b2.j.id + '/export/spec?asset=social-post-1', null, 'b@x.com', 'cb'); assert.equal(none.s, 200, none.t);
   assert.match(none.j.constraints.rules_note, /No voice or compliance entries are approved/); assert.deepEqual(none.j.constraints.voice, []); assert.deepEqual(none.j.constraints.not_to_say, []);
   const nd = (await call('GET', '/briefs/' + b2.j.id + '/export/document', null, 'b@x.com', 'cb')).t; assert.match(nd, /No voice or compliance entries are approved for Client B yet, so no wording rules apply/); assert.ok(!/apply to every asset/.test(nd));
 });
@@ -117,7 +119,7 @@ test('a battlecard or rep note is internal unless said otherwise, and a one-bloc
   assert.equal((await call('POST', '/briefs', mk('social_post'))).j.assets[0].visibility, 'public');
   assert.equal((await call('POST', '/briefs', mk('battlecard', 'public'))).j.assets[0].visibility, 'public', 'an explicit choice is kept');
   const m = await call('POST', '/briefs', Object.assign(brief(), { internalInputs: [], keyMessages: [tags['purpose.mission:approved']] }));
-  assert.equal((await call('GET', '/briefs/' + m.j.id + '/export/spec?asset=posts')).j.strategy.key_messages[0].name, 'Mission');
+  assert.equal((await call('GET', '/briefs/' + m.j.id + '/export/spec?asset=social-post-1')).j.strategy.key_messages[0].name, 'Mission');
 });
 test('the Briefs page and its files are served, and the sidebar link is in the prototype', async () => {
   for (const [u, re] of [['/briefs', /id="app"/], ['/briefs.js', /Briefs screen/], ['/briefs.css', /--page/]]) { const r = await fetch(base + u); assert.equal(r.status, 200, u); assert.match(await r.text(), re, u); }
@@ -136,5 +138,70 @@ test('a brief is about one current product, a launch needs one, and a brief cann
   let sub = await call('POST', '/briefs/' + none.j.id + '/submit'); assert.equal(sub.s, 409); assert.ok(sub.j.missing.includes('the product being launched'));
   const none2 = await call('POST', '/briefs', Object.assign(brief(), { type: 'demand_generation', offering: null })); sub = await call('POST', '/briefs/' + none2.j.id + '/submit'); assert.ok(sub.j.missing.includes('a product, or company-wide'));
   const doc = await fetch(base + '/api/clients/ca/briefs/' + co.j.id + '/export/document', { headers: { cookie: await cookie('a@x.com') } }); assert.match(await doc.text(), /Product<\/p>[\s\S]*Company-wide/);
-  const spec = await call('GET', '/briefs/' + r.j.id + '/export/spec?asset=posts'); assert.equal(spec.j.strategy.product.name, 'New Product');
+  const spec = await call('GET', '/briefs/' + r.j.id + '/export/spec?asset=social-post-1'); assert.equal(spec.j.strategy.product.name, 'New Product');
+});
+
+// ---- Fix 1 of the Dec 24 test: author text is checked against the client's approved rules
+const tagOf = (user, name) => (new RegExp('(#\\w+) \\| ' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))).exec(user)[1];
+test('a banned word in what a person wrote is shown on save, blocks review, and goes on with a reason that travels with the brief', async () => {
+  const hit = Object.assign(brief(), { title: 'Bulletproof denial control', objective: 'Win with bulletproofing claims. Not unbulletproof.', doNot: 'Never say bulletproof.' });
+  const made = await call('POST', '/briefs', hit); assert.equal(made.s, 200, made.t); const id = made.j.id;
+  assert.equal(made.j.warnings.length, 2, 'the title and the objective, not the do-not field and not a longer word');
+  assert.deepEqual(made.j.warnings.map(w => w.phrase).sort(), ['Bulletproof', 'bulletproofing'].sort());
+  assert.ok(made.j.warnings.every(w => w.kind === 'banned_word' && /^#/.test(w.entry) && w.rev && w.message.includes('bans the word "Bulletproof"')));
+  const stop = await call('POST', '/briefs/' + id + '/submit'); assert.equal(stop.s, 409); assert.equal(stop.j.unresolved.length, 2); assert.equal((await call('GET', '/briefs/' + id)).j.status, 'draft');
+  const short = await call('POST', '/briefs/' + id + '/submit', { overrides: stop.j.unresolved.map(u => ({ key: u.key, reason: 'no' })) }); assert.equal(short.s, 400);
+  const part = await call('POST', '/briefs/' + id + '/submit', { overrides: [{ key: stop.j.unresolved[0].key, reason: 'The product name contains it.' }] }); assert.equal(part.s, 409); assert.equal(part.j.unresolved.length, 1, 'one reason does not cover two hits');
+  const ok = await call('POST', '/briefs/' + id + '/submit', { overrides: stop.j.unresolved.map(u => ({ key: u.key, reason: 'Quoted from the pilot agreement.' })) }); assert.equal(ok.s, 200, ok.t); assert.equal(ok.j.status, 'in_review');
+  assert.equal(ok.j.exceptions.length, 2); assert.equal(ok.j.exceptions[0].by, 'a@x.com'); assert.ok(ok.j.exceptions[0].at);
+  const again = (await call('GET', '/briefs/' + id)).j; assert.ok(again.warnings.every(w => w.overridden && w.reason === 'Quoted from the pilot agreement.'));
+  const approved = await call('POST', '/briefs/' + id + '/review', { decision: 'approve' }); assert.equal(approved.s, 200, approved.t);
+  const spec = (await call('GET', '/briefs/' + id + '/export/spec?asset=social-post-1')).j; assert.equal(spec.constraints.overrides.length, 2);
+  assert.deepEqual(Object.keys(spec.constraints.overrides[0]).sort(), ['at', 'by', 'entry', 'field', 'kind', 'phrase', 'reason', 'rev', 'rule']);
+  const doc = (await call('GET', '/briefs/' + id + '/export/document')).t; assert.match(doc, /Exceptions to brand rules/); assert.match(doc, /Quoted from the pilot agreement/);
+  // removing the word removes its exception; an exception for one asset does not travel in another asset's spec
+  const fixed = await call('PUT', '/briefs/' + id, Object.assign({}, again, { title: 'Denial control', status: undefined })); assert.equal(fixed.s, 200, fixed.t);
+  assert.equal(fixed.j.exceptions.length, 1); assert.equal(fixed.j.exceptions[0].phrase, 'bulletproofing'); assert.equal(fixed.j.warnings.length, 1);
+});
+test('Not to say rules are judged by the model, a hit is kept only if the rule and the exact words are real, and the reading is reused until the text changes', async () => {
+  let calls = 0, say;
+  judge = async req => { calls++; return JSON.stringify(say(req.user)); };
+  const text = Object.assign(brief(), { title: 'Denial Shield paid ads', objective: 'Win switchers from Bastionware. We guarantee you will win every appeal.' });
+  say = u => ({ hits: [
+    { rule: tagOf(u, 'Guaranteeing payer outcomes'), field: 'brief.objective', phrase: 'we guarantee you will win every appeal', why: 'It promises a result.' },
+    { rule: tagOf(u, 'Naming a competitor in paid ads'), field: 'brief.objective', phrase: 'words that are not in the text', why: 'made up' },
+    { rule: '#nope9', field: 'brief.objective', phrase: 'Bastionware', why: 'no such rule' },
+    { rule: tagOf(u, 'Naming a competitor in paid ads'), field: 'brief.nowhere', phrase: 'Bastionware', why: 'no such field' }] });
+  const id = (await call('POST', '/briefs', text)).j.id; assert.equal(calls, 0, 'saving never calls the model');
+  const stop = await call('POST', '/briefs/' + id + '/submit'); assert.equal(stop.s, 409, stop.t); assert.equal(calls, 1);
+  assert.equal(stop.j.unresolved.length, 1); assert.equal(stop.j.unresolved[0].kind, 'not_to_say'); assert.equal(stop.j.unresolved[0].phrase, 'we guarantee you will win every appeal');
+  assert.match(stop.j.unresolved[0].message, /Guaranteeing payer outcomes/);
+  const ok = await call('POST', '/briefs/' + id + '/submit', { overrides: [{ key: stop.j.unresolved[0].key, reason: 'Legal reviewed this line.' }] }); assert.equal(ok.s, 200, ok.t); assert.equal(calls, 1, 'asking again with a reason reuses the reading');
+  assert.equal((await call('POST', '/briefs/' + id + '/review', { decision: 'approve' })).s, 200); assert.equal(calls, 1, 'approving reuses it too');
+  assert.equal(ok.j.ruleCheck, undefined, 'the cached reading is not sent to the screen');
+  // a changed text is read again, and an exception does not carry over to words that are no longer there
+  const cur = (await call('GET', '/briefs/' + id)).j; say = () => ({ hits: [] });
+  const edited = await call('PUT', '/briefs/' + id, Object.assign({}, cur, { objective: 'Win switchers by showing the appeal rate.' })); assert.equal(edited.s, 200); assert.equal(edited.j.exceptions, undefined);
+  assert.equal((await call('POST', '/briefs/' + id + '/submit')).s, 200); assert.equal(calls, 2);
+  assert.ok((await workspace('ca').modelCalls()).some(c => c.trigger === 'brief_rules'), 'the check is logged like any model call');
+});
+test('when the Not to say rules cannot be checked the brief is not sent or approved, and the words scan still runs without a model', async () => {
+  const id = (await call('POST', '/briefs', brief())).j.id;
+  judge = async () => { throw new Error('model down'); }; let r = await call('POST', '/briefs/' + id + '/submit'); assert.equal(r.s, 502); assert.equal((await call('GET', '/briefs/' + id)).j.status, 'draft');
+  judge = async () => 'not json at all'; r = await call('POST', '/briefs/' + id + '/submit'); assert.equal(r.s, 502);
+  judge = async () => JSON.stringify({ hits: [] }); r = await call('POST', '/briefs/' + id + '/submit'); assert.equal(r.s, 200);
+  judge = async () => { throw new Error('model down'); }; r = await call('POST', '/briefs/' + id + '/review', { decision: 'approve' }); assert.equal(r.s, 200, 'the same text was already read, so no new call is needed');
+  const cb = await call('POST', '/briefs', { title: 'Be known', type: 'brand_awareness', offering: { id: 'company' }, objective: 'Be known.', keyMessages: [], cta: { action: 'Read more', pointsTo: null }, assets: [{ kind: 'email', title: 'Note', visibility: 'public' }] }, 'b@x.com', 'cb');
+  assert.equal(cb.s, 200, cb.t); assert.equal((await call('POST', '/briefs/' + cb.j.id + '/submit', {}, 'b@x.com', 'cb')).s, 409, 'it still needs a key message, but no model call was needed to say so');
+  judge = async () => JSON.stringify({ hits: [] });
+});
+test('asset ids say what the asset is and never what its title says; older title ids are renamed and every reference follows', async () => {
+  const t = Object.assign(brief(), { cta: { action: 'Open the post', pointsTo: { kind: 'asset', value: 'posts' } }, assets: [
+    { id: 'a1', kind: 'social_post', title: 'Guarantee a clean exam!' }, { id: 'a2', kind: 'social_post', title: 'Second' }, { id: 'posts', kind: 'email', title: 'Revolutionary email' }, { id: 'battlecard', kind: 'battlecard', title: 'Card' }],
+    internalInputs: [{ text: 'Only for the card', approvedFor: ['battlecard'] }] });
+  const r = await call('POST', '/briefs', t); assert.equal(r.s, 200, r.t);
+  assert.deepEqual(r.j.assets.map(a => a.id), ['social-post-1', 'social-post-2', 'email-1', 'battlecard-1']);
+  assert.deepEqual(r.j.cta.pointsTo, { kind: 'asset', value: 'email-1' }); assert.deepEqual(r.j.internalInputs[0].approvedFor, ['battlecard-1']);
+  const again = await call('PUT', '/briefs/' + r.j.id, r.j); assert.deepEqual(again.j.assets.map(a => a.id), ['social-post-1', 'social-post-2', 'email-1', 'battlecard-1'], 'a neutral id is kept, so references do not move on every save');
+  const dup = await call('POST', '/briefs', Object.assign(brief(), { assets: [{ id: 'email-1', kind: 'email', title: 'A' }, { id: 'email-1', kind: 'email', title: 'B' }], internalInputs: [] })); assert.deepEqual(dup.j.assets.map(a => a.id), ['email-1', 'email-2']);
 });
