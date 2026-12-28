@@ -34,7 +34,7 @@ const call = async (method, p, b, who = 'a@x.com', client = 'ca') => { const c =
 const draft = (b, who, client) => call('POST', '/briefs/draft', Object.assign({ request: 'Plan a launch of New Product to hospital finance leaders: email, a deck and a battlecard.', answer: 'Lead with the denial rate result. (Proof / Numbers)', history: [] }, b), who, client);
 const good = () => ({ title: 'New Product launch to hospital finance leaders', type: 'product_launch', offering: 'New Product', objective: 'Get finance leaders to evaluate New Product.',
   proposition: { text: 'Finance leaders can see which denials are avoidable.', reasonToBelieve: tags['narrative.positioning:approved'] },
-  keyMessages: [tags['narrative.positioning:approved']], proof: [tags['proof.numbers:approved']], cta: { action: 'Book a walkthrough', pointsTo: { kind: 'link', value: 'https://example.com/demo' } }, doNot: '',
+  keyMessages: [tags['narrative.positioning:approved']], proof: [tags['proof.numbers:approved']], cta: { action: 'Book a walkthrough', pointsTo: { kind: 'link', value: 'https://brindle.health/demo', final: true } }, doNot: '',
   audience: { who: [], event: '' }, anchor: null,
   assets: [{ kind: 'email', title: 'Launch email', visibility: 'public', done: 'Under 150 words' }, { kind: 'slide_deck', title: 'Customer deck', visibility: 'customer', done: 'Up to 12 slides' }, { kind: 'battlecard', title: 'Battlecard', visibility: 'internal', done: '1 page' }],
   assumptions: ['The audience is finance leaders, from the request.'], open: ['Say who the audience is in the harness.'] });

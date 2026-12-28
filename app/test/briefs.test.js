@@ -34,7 +34,7 @@ const call = async (method, p, b, who = 'a@x.com', client = 'ca') => { const c =
   const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch (e) {} return { s: r.status, j, t, h: r.headers }; };
 const brief = () => ({ title: 'Denial Shield launch', type: 'product_launch', offering: { id: 'p.o2' }, objective: 'Get hospital leaders to evaluate Denial Shield.',
   proposition: { text: 'Hospital leaders can see which denials are avoidable.', reasonToBelieve: tags['narrative.positioning:approved'] },
-  keyMessages: [tags['narrative.positioning:approved']], proof: [tags['proof.numbers:approved']], cta: { action: 'Book a walkthrough', pointsTo: { kind: 'link', value: 'https://example.com/demo' } },
+  keyMessages: [tags['narrative.positioning:approved']], proof: [tags['proof.numbers:approved']], cta: { action: 'Book a walkthrough', pointsTo: { kind: 'link', value: 'https://brindle.health/demo', final: true } },
   doNot: 'Do not mention pricing.', audience: { who: [], event: 'Budgets are set in January.' }, anchor: { title: 'Product demo video', kind: 'video' },
   assets: [{ id: 'posts', kind: 'social_post', title: 'LinkedIn posts', visibility: 'public' }, { id: 'battlecard', kind: 'battlecard', title: 'Battlecard', visibility: 'internal' }],
   linked: [{ title: 'Pilot report', note: 'Source for the proof figures.' }], internalInputs: [{ text: 'INTERNAL-SECRET where we win and where they win.', approvedFor: ['battlecard'] }] });
@@ -365,4 +365,25 @@ test('a brief needs one thing to say and a reason to believe picked from its own
   assert.equal(spec.strategy.proposition.text, body.proposition.text); assert.equal(spec.strategy.proposition.reason_to_believe.entry, body.proposition.reasonToBelieve); assert.equal(spec.strategy.proposition.reason_to_believe.rev, spec.strategy.key_messages[0].rev, 'the reason carries the revision the spec cites');
   assert.match(spec.strategy.proposition.instruction, /write your own copy/); assert.deepEqual(spec.strategy.key_messages.map(k => k.order), [1]);
   const doc = (await (await fetch(base + '/api/clients/ca/briefs/' + id + '/export/document', { headers: { cookie: await cookie('a@x.com') } })).text()); assert.ok(doc.includes('The one thing to say') && doc.includes('Hospital leaders can see which denials are avoidable.'));
+});
+
+test('a placeholder link cannot be approved on a public or customer-facing asset: the link says whether it is final, a placeholder cannot be marked final, and the spec and document say so', async () => {
+  const link = (value, final) => ({ action: 'Book a walkthrough', pointsTo: { kind: 'link', value, final } });
+  const mk = over => Object.assign(brief(), over);
+  // not final: it can go to review, it cannot be approved
+  const a = await call('POST', '/briefs', mk({ title: 'Placeholder link', cta: link('https://brindle.health/demo', false) })); assert.equal(a.s, 200, a.t); assert.ok(!a.j.cta.pointsTo.final);
+  assert.equal((await call('POST', '/briefs/' + a.j.id + '/submit')).s, 200);
+  const stop = await call('POST', '/briefs/' + a.j.id + '/review', { decision: 'approve' }); assert.equal(stop.s, 409); assert.ok(stop.j.missing.some(m => /final link/.test(m)), JSON.stringify(stop.j));
+  const spec0 = (await call('GET', '/briefs/' + a.j.id + '/export/spec?asset=' + a.j.assets[0].id)).j; assert.deepEqual(spec0.strategy.cta.points_to, { kind: 'link', value: 'https://brindle.health/demo', final: false });
+  const doc0 = await (await fetch(base + '/api/clients/ca/briefs/' + a.j.id + '/export/document', { headers: { cookie: await cookie('a@x.com') } })).text(); assert.ok(doc0.includes('placeholder, not final'));
+  // marked final: it can be approved, and the spec says so
+  const edit = await call('PUT', '/briefs/' + a.j.id, Object.assign({}, a.j, { status: undefined, cta: link('https://brindle.health/demo', true) })); assert.equal(edit.s, 200, edit.t); assert.equal(edit.j.cta.pointsTo.final, true);
+  assert.equal((await call('POST', '/briefs/' + a.j.id + '/submit')).s, 200); const ok = await call('POST', '/briefs/' + a.j.id + '/review', { decision: 'approve' }); assert.equal(ok.s, 200, ok.t);
+  assert.equal((await call('GET', '/briefs/' + a.j.id + '/export/spec?asset=' + a.j.assets[0].id)).j.strategy.cta.points_to.final, true);
+  // a placeholder cannot be marked final
+  for (const bad of ['https://example.com/demo', 'http://localhost:3000/x', 'https://brindle.health/TBD', 'https://brindle.health/<your-link>']) assert.equal((await call('POST', '/briefs', mk({ cta: link(bad, true) }))).s, 400, bad);
+  // a changed link needs to be confirmed again in the form (the form clears the flag); the API keeps what it is given
+  // internal-only assets do not need a final link
+  const internal = await call('POST', '/briefs', mk({ title: 'Internal only', assets: [{ id: 'battlecard', kind: 'battlecard', title: 'Battlecard', visibility: 'internal' }], cta: link('https://brindle.health/demo', false) })); assert.equal(internal.s, 200, internal.t);
+  assert.equal((await call('POST', '/briefs/' + internal.j.id + '/submit')).s, 200); assert.equal((await call('POST', '/briefs/' + internal.j.id + '/review', { decision: 'approve' })).s, 200);
 });

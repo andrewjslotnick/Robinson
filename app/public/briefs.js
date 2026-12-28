@@ -130,6 +130,11 @@
         field === 'keyMessages' && tags.length > 1 ? h('div', { class: 'mv' }, [['\u2191', -1, 'Move up'], ['\u2193', 1, 'Move down']].map(function (m) { var i = tags.indexOf(t), j = i + m[1]; return h('button', { class: 'x', type: 'button', 'aria-label': m[2] + ': ' + t, disabled: j < 0 || j >= tags.length, onclick: function () { edit(function () { var n = tags.slice(); n.splice(j, 0, n.splice(i, 1)[0]); setTags(n); }); render(); } }, m[0]); })) : null,
         h('button', { class: 'x', type: 'button', 'aria-label': 'Remove ' + t, onclick: function () { edit(function () { setTags(tags.filter(function (x) { return x !== t; })); }); render(); } }, '×')); }),
       h('button', { class: 'pill sm', type: 'button', onclick: function () { pickEntries(tags, function (n) { edit(function () { setTags(n); }); render(); }, field); } }, tags.length ? 'Change ' + label.toLowerCase() : BF.FIELDS[field].choose)); }
+  // A link is a placeholder until the author says it is the real one. Public and customer-facing assets cannot be approved with a placeholder.
+  function linkFinal(f) {
+    var pt = f.cta.pointsTo; if (!pt || pt.kind !== 'link' || !pt.value) return null; var open = f.assets.some(function (a) { return a.visibility !== 'internal'; });
+    return h('label', { class: 'chk', style: 'display:flex;gap:8px;align-items:center;margin-top:8px' }, h('input', { type: 'checkbox', checked: !!pt.final, 'aria-label': 'This is the real link', onchange: function (e) { edit(function () { pt.final = e.target.checked; }); render(); } }),
+      h('span', null, 'This is the real link', open ? h('span', { class: 'cap', style: 'display:block;margin:2px 0 0' }, pt.final ? 'Agents will treat it as final.' : 'Until it is ticked, this brief cannot be approved: it has public or customer-facing assets.') : h('span', { class: 'cap', style: 'display:block;margin:2px 0 0' }, 'Agents are told whether the link is final.'))); }
   // The one argument every asset makes. The reason to believe is picked from this brief's own key messages and proof, never typed.
   function proposition(f) {
     f.proposition = f.proposition || { text: '', reasonToBelieve: null }; var p = f.proposition, pool = f.keyMessages.concat(f.proof).filter(function (t, i, a) { return a.indexOf(t) === i; });
@@ -146,7 +151,7 @@
     var pt = f.cta.pointsTo || { kind: 'link', value: '' };
     var target = pt.kind === 'asset' ? sel(f.assets.reduce(function (o, a) { o[a.id] = a.title; return o; }, { '': 'Choose an asset' }), pt.value, function (v) { f.cta.pointsTo = v ? { kind: 'asset', value: v } : null; }, 'Asset')
       : pt.kind === 'entry' ? sel(S.approved.filter(function (e) { return BF.fits('cta', e.input) || e.tag === pt.value; }).reduce(function (o, e) { o[e.tag] = (e.name || e.wording).slice(0, 70) + ' (' + labelOf(e) + ')'; return o; }, { '': S.approved.some(function (e) { return BF.fits('cta', e.input); }) ? 'Choose a call to action or contact' : 'No call to action or contact is approved yet' }), pt.value, function (v) { f.cta.pointsTo = v ? { kind: 'entry', value: v } : null; }, 'Call to action or contact entry')
-      : fld(pt.value, function (v) { f.cta.pointsTo = v ? { kind: 'link', value: v } : null; }, 'https://');
+      : (function () { var l = fld(pt.value, function (v) { f.cta.pointsTo = v ? { kind: 'link', value: v, final: false } : null; }, 'https://'); l.addEventListener('change', function () { render(); }); return l; })();
     var launch = f.type === 'product_launch';
     var prod = sel(S.offerList.reduce(function (o, x) { o[x.id] = x.name; return o; }, launch ? { '': 'Choose the product being launched' } : { '': 'Choose a product', company: 'Company-wide (no single product)' }), f.offering && (!launch || f.offering.id !== 'company') ? f.offering.id : '', function (v) { f.offering = v ? { id: v, name: v === 'company' ? 'Company-wide' : S.offers[v] } : null; }, 'Product');
     return h('div', { class: 'card' }, h('h2', null, 'Strategy'),
@@ -158,7 +163,8 @@
       proposition(f),
       entryList(f.keyMessages, function (t) { f.keyMessages = t; }, 'Supporting key messages', 'keyMessages'), entryList(f.proof, function (t) { f.proof = t; }, 'Proof', 'proof'),
       h('div', { class: 'sec' }, h('p', { class: 'lab' }, 'Call to action'), fld(f.cta.action, function (v) { f.cta.action = v; }, 'The action, in the words you want used'),
-        h('div', { class: 'row', style: 'margin-top:8px' }, sel({ link: 'Sends them to a link', entry: 'Sends them to an approved call to action or contact', asset: 'Sends them to one of this brief\'s assets' }, pt.kind, function (v) { f.cta.pointsTo = { kind: v, value: '' }; }, 'Points to'), target)),
+        h('div', { class: 'row', style: 'margin-top:8px' }, sel({ link: 'Sends them to a link', entry: 'Sends them to an approved call to action or contact', asset: 'Sends them to one of this brief\'s assets' }, pt.kind, function (v) { f.cta.pointsTo = { kind: v, value: '' }; }, 'Points to'), target),
+        linkFinal(f)),
       h('div', { class: 'sec' }, h('p', { class: 'lab' }, 'Do not say · optional'), area(f.doNot, function (v) { f.doNot = v; }, 'Anything this brief must avoid, beyond the client wording rules')));
   }
   function audience(f) { return h('div', { class: 'card' }, h('h2', null, 'Audience'), entryList(f.audience.who, function (t) { f.audience.who = t; }, 'Who it is for', 'audience'),

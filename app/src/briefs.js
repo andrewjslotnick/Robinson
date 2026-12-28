@@ -29,6 +29,11 @@ const KINDS = { social_post: ['Social posts', 'Posts under 200 words, each ends 
   rep_training_note: ['Rep training note', '1 page, for the sales team only'], one_pager: ['One pager', '1 page'], video: ['Video', 'Up to 3 minutes, ends with the call to action'],
   landing_page: ['Landing page', '1 page with one call to action'], email: ['Email', 'Under 150 words, one call to action'], paid_ad: ['Paid ads', 'Within the channel limits, each ends with the call to action'], other: ['Other', ''] };
 const POINTS = ['entry', 'asset', 'link'];
+// A link an author has not replaced yet. Marking one of these final is refused, so a placeholder cannot be approved by ticking a box.
+const PLACEHOLDER = /(^|[/.@])(example\.(com|org|net)|localhost|127\.0\.0\.1)([/:?#]|$)|\.(invalid|test)([/:?#]|$)|\b(tbd|todo|placeholder|yourlink|your-link|xxx+)\b|[<>{}\[\]]/i;
+const isPlaceholder = v => PLACEHOLDER.test(String(v || ''));
+// Public or customer-facing assets are the ones a person outside the company clicks through from, so the link must be the real one before approval.
+const needsFinalLink = b => !!(b.cta && b.cta.pointsTo && b.cta.pointsTo.kind === 'link' && !b.cta.pointsTo.final && (b.assets || []).some(a => a.visibility !== 'internal'));
 // One order for conflicts, the same for every client and every brief. A brief that is clean when approved should leave few conflicts; this covers what an
 // override lets through and what a later change to the harness creates.
 const USE_VALUES = { verbatim: 'Use the wording exactly as written. Do not shorten, reorder or paraphrase it. If it does not fit the asset, leave it out and report that in open_questions.',
@@ -83,7 +88,8 @@ function clean(b, map, offs) {
   if (rtb && !map.has(rtb)) return err('The reason to believe can be only an approved entry.');
   if (rtb && !km.l.includes(rtb) && !pr.l.includes(rtb)) return err('The reason to believe must be one of the key messages or proof chosen for this brief.');
   const c = b.cta || {}, pk = c.pointsTo || {}, kind = POINTS.includes(pk.kind) ? pk.kind : 'link';
-  const cta = { action: nz(c.action).slice(0, 200), pointsTo: nz(pk.value) ? { kind, value: nz(pk.value).slice(0, 300) } : null };
+  const cta = { action: nz(c.action).slice(0, 200), pointsTo: nz(pk.value) ? Object.assign({ kind, value: nz(pk.value).slice(0, 300) }, kind === 'link' && pk.final === true ? { final: true } : {}) : null };
+  if (cta.pointsTo && cta.pointsTo.final && isPlaceholder(cta.pointsTo.value)) return err('That link looks like a placeholder (an example address, a to-do word or brackets). Mark a link final only when it is the real one.');
   if (cta.pointsTo && kind === 'entry' && !map.has(cta.pointsTo.value)) return err('The call to action can point only to an approved entry.');
   const assets = cleanList(b.assets, 20, a => { if (!a || typeof a !== 'object') return null; const k = KINDS[a.kind] ? a.kind : 'other', t = nz(a.title).slice(0, 140);
     if (!t) return null; const fields = {}; for (const f of BF.ASSET_FIELDS[k] || []) if (nz(a.fields && a.fields[f[0]])) fields[f[0]] = nz(a.fields[f[0]]).slice(0, 200);
@@ -102,11 +108,12 @@ function clean(b, map, offs) {
   if (internalInputs === null) return err('Each internal input needs text and at least one asset in this brief that it is approved for.');
   return { value: { title, type, offering, objective, proposition, keyMessages: km.l, proof: pr.l, competitors: cp.l, cta, doNot, audience: Object.assign({ who: who.l, event }, Object.keys(eventInfo).length ? { eventInfo } : {}), anchor, assets, linked, internalInputs } };
 }
-function missing(b, map) { // map: the approved entries, so a client with an ideal customer must pick one
+function missing(b, map, forApproval) { // map: the approved entries, so a client with an ideal customer must pick one
   const m = []; if (!b.offering) m.push(b.type === 'product_launch' ? 'the product being launched' : 'a product, or company-wide'); if (!b.objective) m.push('a business objective'); if (b.type === 'competitive_response' && !(b.competitors || []).length) m.push('the rivals this responds to'); if (!b.keyMessages.length) m.push('at least one key message');
   if (!nz(b.proposition && b.proposition.text)) m.push('the one thing to say'); else if (!b.proposition.reasonToBelieve) m.push('a reason to believe for the one thing to say');
   if (map && !b.audience.who.length && [...map.values()].some(e => e.input === 'audience.icp')) m.push('who it is for');
   if (!b.cta.action) m.push('a call to action');
+  if (forApproval && needsFinalLink(b)) m.push('a final link for the call to action (tick "This is the real link" once it is)');
   if (!b.assets.length) m.push('at least one asset to make'); if (b.assets.some(a => !a.done)) m.push('a done condition for every asset'); return m;
 }
 const push = (b, who, action, note) => { b.history = (b.history || []).concat([{ at: new Date().toISOString(), by: who, action, note: note || undefined }]).slice(-50); };
@@ -154,7 +161,7 @@ async function review(ws, who, id, d, opts) {
     b.status = 'draft'; b.review = { decision: 'changes', by: who, at, note }; b.updatedAt = at; push(b, who, 'changes requested', note); await ws.put('briefs', id, b); return { status: 200, body: await withWarnings(ws, b, view(b, map)) };
   }
   if (d.decision !== 'approve') return bad('Decision must be approve or changes.');
-  const m = missing(b, map); if (m.length) return bad('The brief needs ' + m.join(', ') + '.', 409, { missing: m });
+  const m = missing(b, map, true); if (m.length) return bad('The brief needs ' + m.join(', ') + '.', 409, { missing: m });
   const gone = tagsOf(b).filter(t => !map.has(t)); if (gone.length) return bad('These cited entries are no longer approved: ' + gone.join(', ') + '. Edit the brief first.', 409, { gone });
   const stop = await gate(ws, who, id, b, d, opts); if (stop) return stop;
   b.builtOn = {}; tagsOf(b).forEach(t => { b.builtOn[t] = { rev: map.get(t).rev, approvedAt: map.get(t).approvedAt }; });
@@ -180,7 +187,7 @@ async function documentHtml(ws, who, id, q, origin) {
   const voiceSum = guide.voice.find(x => x.section === 'Voice summary'), list = a => a.map(esc).join(', ');
   const brandRows = (voiceSum ? row('Voice', '<p class="c">' + esc(voiceSum.wording) + '</p>') : '') + (guide.banned.length ? row('Words we avoid', '<p class="c">' + list(guide.banned.map(x => x.word)) + '</p>') : '') + (guide.preferred.length ? row('Preferred terms', '<p class="c">' + list(guide.preferred.map(x => x.use + (x.instead_of ? ' (instead of ' + x.instead_of.join(', ') + ')' : ''))) + '</p>') : '') + (guide.notToSay.length ? row('Never say', guide.notToSay.map(x => '<p class="c" style="margin-bottom:4px">' + esc(x.name) + '</p>').join('')) : '');
   const open = v.assets.filter(a => a.visibility !== 'internal'), pt = b.cta.pointsTo && !(b.cta.pointsTo.kind === 'asset' && (b.assets.find(a => a.id === b.cta.pointsTo.value) || {}).visibility === 'internal') ? b.cta.pointsTo : null;
-  const ptText = pt ? (pt.kind === 'entry' ? (map.get(pt.value) ? map.get(pt.value).name || map.get(pt.value).wording : '') : pt.kind === 'asset' ? (b.assets.find(a => a.id === pt.value) || {}).title : pt.value) : '';
+  const ptText = pt ? (pt.kind === 'entry' ? (map.get(pt.value) ? map.get(pt.value).name || map.get(pt.value).wording : '') : pt.kind === 'asset' ? (b.assets.find(a => a.id === pt.value) || {}).title : pt.value + (pt.final ? '' : ' (placeholder, not final)')) : '';
   const html = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(b.title) + ' · Brief</title><style>'
     + '*{box-sizing:border-box}body{margin:0;background:#fff;color:#000;font:400 16px/24px "Inter Tight",system-ui,-apple-system,"Segoe UI",sans-serif}.pg{max-width:760px;margin:0 auto;padding:56px 24px 64px}'
     + '.top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 16px;align-items:center}.lab,.l{font:600 12px/16px "Inter Tight",system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#6c6c70;margin:0}'
@@ -230,7 +237,7 @@ async function specFor(ws, who, id, q, origin) {
     agent_may: ['draft pieces'], agent_may_not: ['publish', 'edit this brief', 'use internal inputs outside the assets they are approved for'],
     reason_not_ready: ready ? undefined : 'The brief is ' + STATE[v.status].toLowerCase() + '. Agents may read it and may not start.',
     strategy: { product, objective: { kind: 'author_instruction', type: b.type, text: b.objective }, proposition: nz(b.proposition && b.proposition.text) ? { kind: 'author_instruction', text: b.proposition.text, reason_to_believe: b.proposition.reasonToBelieve ? fact(b.proposition.reasonToBelieve) : null, instruction: PROPOSITION_NOTE } : undefined, key_messages: b.keyMessages.map((t, i) => Object.assign({ order: i + 1 }, fact(t))), proof: b.proof.map(proofFact), competitors: (b.competitors || []).length ? b.competitors.map(fact) : undefined,
-      cta: { kind: 'author_instruction', action: b.cta.action, points_to: b.cta.pointsTo ? (b.cta.pointsTo.kind === 'entry' ? { entry: b.cta.pointsTo.value } : b.cta.pointsTo) : null } },
+      cta: { kind: 'author_instruction', action: b.cta.action, points_to: b.cta.pointsTo ? (b.cta.pointsTo.kind === 'link' ? { kind: 'link', value: b.cta.pointsTo.value, final: !!b.cta.pointsTo.final } : b.cta.pointsTo.kind === 'entry' ? { kind: 'entry', entry: b.cta.pointsTo.value, final: true } : { kind: 'asset', value: b.cta.pointsTo.value, final: true }) : null } },
     audience: { who: b.audience.who.map(fact), compelling_event: b.audience.event || b.audience.eventInfo ? Object.assign({ kind: 'author_instruction', text: b.audience.event || null }, b.audience.eventInfo ? { details: b.audience.eventInfo } : {}) : null },
     constraints: { must: rules.resultsDisclaimer ? ['attach the approved results disclaimer to any piece that cites a result: ' + rules.resultsDisclaimer] : [], must_not: [...new Set(rules.never.concat(guide.notToSay.map(x => x.name).filter(Boolean)))],
       must_not_note: 'must_not is a flat copy of banned_words, not_to_say and the avoided words, for tools that read one list. The entries with ids and revs are in banned_words and not_to_say.',

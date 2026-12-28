@@ -105,6 +105,8 @@ Open: the first output to ship (brand context pack versus brief); whether the fi
 
 ## Deployed versions (production, newest first)
 
+- (pending) Fix 6 (final link): `final` on the call to action link, Approve held on public or customer-facing assets until it is true, placeholders cannot be marked final, spec `points_to` carries `final`, document marks a non-final link. 168 tests; browser check. Not deployed. Existing briefs with a real link need the box ticked before their next approval.
+
 - `015525f` Fixes 12, 13 and 14 (production since Dec 28, `dpl_7yUTp1svBbEttg9wcYQeKjCrQt7r`; rollback target `dpl_7irQwcM5EXhyV9CBNsi4r7ajdtDg`). Checked on production, signed out: the served brief form has the one-thing-to-say field and the use selector, the field list has `defaultUse`, the briefs and entry-use routes answer 401 and the version check route answers 404 for an unknown token. Not checked on production: a signed-in brief, an export, or any model call. Details of each fix follow. Fix 12: `strategy.proposition` (the one thing to say plus a reason to believe picked from the brief's own entries) and numbered `key_messages`; required before review; checked like any author field; the form, the people document and Draft a brief carry it. 167 tests; browser check. Existing briefs have no proposition and will need one at their next review.
 
 - Fix 14: `use` (verbatim or may adapt) on every cited entry in the spec, with defaults by entry kind and a per-entry selector in the brief form. 166 tests; browser check of the selector. The spec carries `use_values` explaining each value..
