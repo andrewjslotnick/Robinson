@@ -141,6 +141,8 @@ async function review(ws, who, id, d, opts) {
 const STATE = { draft: 'Draft', in_review: 'In review', approved: 'Approved', out_of_date: 'Out of date' };
 const DOT = { draft: '#8e8e93', in_review: '#ff9f0a', approved: '#34c759', out_of_date: '#ff453a' };
 function entryHtml(e) { return '<p class="t">' + esc(e.name || e.wording) + '</p>' + (e.name && e.wording ? '<p class="c">' + esc(e.wording) + '</p>' : ''); }
+// The deliverable as one line for the people document, in the field order of the asset's type.
+const deliverableLine = a => { const out = (BF.ASSET_FIELDS[a.kind] || []).filter(f => nz(a.fields && a.fields[f[0]])).map(f => f[1] + ': ' + nz(a.fields[f[0]])); return out.length ? '<br>' + esc(out.join('. ') + '.') : ''; };
 async function documentHtml(ws, who, id, q, origin) {
   const b = await load(ws, id); if (!b) return bad('No such brief.', 404);
   const map = await approvedMap(ws), v = view(b, map), co = ((await ws.get('meta', 'client')) || {}).name || ws.clientId, now = new Date();
@@ -169,7 +171,7 @@ async function documentHtml(ws, who, id, q, origin) {
     + row('Call to action', '<p class="t">' + esc(b.cta.action) + '</p>' + (ptText ? '<p class="c">Points to: ' + esc(ptText) + '</p>' : '')) + (b.doNot ? row('Do not say', '<p class="c">' + esc(b.doNot) + '</p>') : '')
     + '<h2>Audience</h2>' + row('Who it is for', ents(b.audience.who)) + (b.audience.event || b.audience.eventInfo ? row('Compelling event', (b.audience.event ? '<p class="c">' + esc(b.audience.event) + '</p>' : '') + (b.audience.eventInfo ? '<p class="c">' + Object.keys(b.audience.eventInfo).map(k => esc(k[0].toUpperCase() + k.slice(1)) + ': ' + esc(b.audience.eventInfo[k])).join('. ') + '</p>' : '')) : '')
     + '<h2>Execution</h2>' + (b.anchor ? row('Anchor asset', '<p class="t">' + esc(b.anchor.title) + '</p>' + (b.anchor.kind ? '<p class="c">' + esc(b.anchor.kind) + '</p>' : '')) : '')
-    + row('Assets to make', open.map(a => '<div class="tr"><span class="a">' + esc(a.title) + '</span><span class="b">' + esc(VIS[a.visibility]) + '</span><span class="d">' + esc(a.done) + '</span></div>').join('') + '<p class="c" style="margin-top:10px">' + esc(ruleLine) + '</p>')
+    + row('Assets to make', open.map(a => '<div class="tr"><span class="a">' + esc(a.title) + '</span><span class="b">' + esc(VIS[a.visibility]) + '</span><span class="d">' + esc(a.done) + deliverableLine(a) + '</span></div>').join('') + '<p class="c" style="margin-top:10px">' + esc(ruleLine) + '</p>')
     + (b.linked.length ? row('Linked material', b.linked.map(x => '<p class="t">' + esc(x.title) + '</p>' + (x.note ? '<p class="c">' + esc(x.note) + '</p>' : '')).join('')) : '')
     + (brandRows ? '<h2>Voice and rules</h2>' + brandRows : '') + '<h2>Look</h2>' + look
     + (b.exceptions && b.exceptions.length ? '<h2>Exceptions to brand rules</h2>' + row('Approved with a reason', b.exceptions.map(o => '<p class="t">' + esc(o.label) + ': "' + esc(o.phrase) + '"</p><p class="c">' + (o.entry ? 'Rule ' + esc(o.entry) + ': ' : '') + esc(o.rule) + '. Reason: ' + esc(o.reason) + ' (' + esc(o.by) + ', ' + day(o.at) + ')</p>').join('')) : '')
@@ -193,6 +195,8 @@ async function specFor(ws, who, id, q, origin) {
   const instruction = 'Before starting and before submitting, call this URL. If stale is true, or the version or any entry rev differs from this spec, stop and report. If you cannot reach it, say so and stop.', returns = '{brief, version, status, may_start, stale, entries: [{entry, rev}]}';
   let checkCurrent = { url: null, method: 'GET', returns, instruction, note: 'A working link is added when the spec is exported.' };
   if (q.get('download') === '1') { const t = await checklink.issue(ws.clientId, b.id, await checkState(ws, b.id)); checkCurrent = { url: String(origin || '').replace(/\/$/, '') + '/check/' + t.token, method: 'GET', returns, instruction, expires: t.expires }; }
+  // Stored values are read through the current field list, so a field that was removed from a type never reaches an agent.
+  const deliverable = {}; for (const f of BF.ASSET_FIELDS[a.kind] || []) if (nz(a.fields && a.fields[f[0]])) deliverable[f[0]] = nz(a.fields[f[0]]);
   const rules = await brandRules(ws), guide = await brandGuidance(ws), others = b.assets.filter(x => x.id !== a.id).map(x => x.id).concat(['anything shared outside the company']), ready = v.status === 'approved';
   const spec = {
     robinson_brief_spec: 1, brief: b.id, title: b.title, version: b.version, status: v.status, may_start: ready, as_of: new Date().toISOString(), for_asset: a.id,
@@ -211,7 +215,7 @@ async function specFor(ws, who, id, q, origin) {
     look: Object.keys(guide.look).length ? guide.look : undefined,
     look_note: Object.keys(guide.look).length ? undefined : 'No look entries are approved for ' + (((await ws.get('meta', 'client')) || {}).name || ws.clientId) + ' yet. Use neutral styling and do not invent colors, fonts or a logo.',
     approval: ready ? { by: b.approvedBy, at: b.approvedAt, self_approved: !!b.createdBy && b.approvedBy === b.createdBy } : undefined,
-    asset: Object.assign({ id: a.id, kind: a.kind, visibility: a.visibility, title: a.title, done: a.done }, a.fields ? { fields: a.fields } : {}), anchor: b.anchor,
+    asset: Object.assign({ id: a.id, kind: a.kind, visibility: a.visibility, title: a.title }, Object.keys(deliverable).length ? { deliverable } : {}, { done: a.done }), anchor: b.anchor,
     internal_inputs: b.internalInputs.filter(x => x.approvedFor.includes(a.id)).map(x => ({ kind: 'author_instruction', label: 'INTERNAL ONLY', approved_for: x.approvedFor, not_approved_for: others, text: x.text })),
     returns: { per_piece: ['text', 'entries_used', 'constraints_checked', 'open_questions'], mark_output: a.visibility === 'internal' || b.internalInputs.some(x => x.approvedFor.includes(a.id)) ? 'internal only' : undefined, submit_as: 'draft piece linked to this brief' }
   };

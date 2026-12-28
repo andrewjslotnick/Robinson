@@ -57,10 +57,16 @@
   function guide() { return Object.keys(FIELDS).map(function (f) { var x = FIELDS[f].byType && FIELDS[f].byType.brand_awareness; return '- ' + f + ': ' + FIELDS[f].from.map(function (k) { return LABEL[k]; }).join(', ') + (x ? ' (for a brand awareness brief, also: ' + x.map(function (k) { return LABEL[k]; }).join(', ') + ')' : ''); }).join('\n'); }
   // Extra fields per asset type, shared by the screen and the server. Each is [key, label, placeholder].
   var ASSET_FIELDS = {
-    email: [['subject', 'Subject line', 'Optional'], ['preview', 'Preview text', ''], ['sender', 'Sender name and title', ''], ['list', 'Audience list', 'Who receives it'], ['footer', 'Footer rules', '']],
-    paid_ad: [['channel', 'Channel', 'LinkedIn, Meta, Google'], ['variants', 'Number of variants', ''], ['format', 'Format', 'Image, video, text'], ['limits', 'Field limits', 'Headline and body lengths'], ['image', 'Image direction', '']],
-    social_post: [['count', 'Number of posts or slides', ''], ['size', 'Size', 'For example 1080x1350'], ['cta_each', 'Call to action on each', 'Yes or no']],
-    one_pager: [['size', 'Page size', ''], ['medium', 'Print or digital', ''], ['sections', 'Required sections', '']]
+    // The deliverable only: what is being made, in what format and size. Never a field the writer fills (no subject line, preview text, headline or image direction).
+    email: [['sender', 'Sender name and role', ''], ['format', 'Format', 'Plain text or HTML'], ['footer', 'Required footer elements', 'For example unsubscribe link and address']],
+    paid_ad: [['channel', 'Channel', 'LinkedIn, Meta or Google'], ['variants', 'Number of variants', ''], ['format', 'Format', 'Image, video or text'], ['size', 'Image size', 'For example 1200x627'],
+      ['limits', 'Field limits', 'Say what each counts: headline or body, characters or words, link included or not']],
+    social_post: [['channel', 'Channel', ''], ['count', 'Number of posts or slides', ''], ['size', 'Size', 'For example 1080x1350'],
+      ['limits', 'Field limits', 'Say what each counts: per post or per slide, body or caption, characters or words, link included or not']],
+    one_pager: [['size', 'Page size', 'For example US Letter'], ['medium', 'Print or digital', '']],
+    video: [['format', 'Format', ''], ['length', 'Length', ''], ['size', 'Size or aspect ratio', '']],
+    slide_deck: [['format', 'Format', 'For example PowerPoint or PDF'], ['length', 'Number of slides', ''], ['size', 'Slide size', 'For example 16:9']],
+    landing_page: [['format', 'Format', ''], ['length', 'Length or number of sections', ''], ['size', 'Page width or breakpoints', '']]
   };
   return { ASSET_FIELDS: ASSET_FIELDS, plain: plain, parts: parts, FIELDS: FIELDS, LABEL: LABEL, kind: kind, fits: fits, allows: allows, ownerOf: ownerOf, isOffer: isOffer, label: label, labelFor: labelFor, offerOf: offerOf, order: order, guide: guide };
 });

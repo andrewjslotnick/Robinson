@@ -252,7 +252,7 @@ test('a brief carries what an agent needs: the product, the look, event details,
   const cd = (b, p = '/briefs', m = 'POST') => call(m, p, b, 'd@x.com', 'cn');
   const mk = over => Object.assign({ title: 'Nettle Review launch', type: 'product_launch', offering: { id: 'p.o1' }, objective: 'Get groups to try the review queue.', keyMessages: [tag('narrative.positioning')], proof: [tag('proof.numbers')],
     cta: { action: 'Book a demo', pointsTo: null }, audience: { who: [], event: 'Spring conference.', eventInfo: { name: 'RevCon', dates: 'Apr 6 to 8', venue: 'Austin', booth: '214' } },
-    assets: [{ kind: 'email', title: 'Launch email', fields: { subject: 'Fewer surprises', sender: 'Ana, Head of Product', bogus: 'dropped' } }, { kind: 'paid_ad', title: 'LinkedIn ads', fields: { channel: 'LinkedIn', variants: '3' } }] }, over);
+    assets: [{ kind: 'email', title: 'Launch email', fields: { subject: 'Fewer surprises', preview: 'Never kept', sender: 'Ana, Head of Product', format: 'HTML', bogus: 'dropped' } }, { kind: 'paid_ad', title: 'LinkedIn ads', fields: { channel: 'LinkedIn', variants: '3', image: 'A hospital hallway' } }] }, over);
   // Fix 5: a client with an approved ideal customer must choose one before review
   let r = await cd(mk()); assert.equal(r.s, 200, r.t); const id = r.j.id;
   const stop = await cd({}, '/briefs/' + id + '/submit'); assert.equal(stop.s, 409, stop.t); assert.ok(stop.j.missing.includes('who it is for'), JSON.stringify(stop.j.missing));
@@ -260,7 +260,7 @@ test('a brief carries what an agent needs: the product, the look, event details,
   r = await cd(mk({ audience: { who: [tag('audience.icp')], event: 'Spring conference.', eventInfo: { name: 'RevCon' } } })); const warn = r.j.warnings.filter(w => w.kind === 'audience_mismatch');
   assert.equal(warn.length, 1); assert.match(warn[0].message, /speaks to "Payer contracting leads"/);
   // Fix 6: asset fields are kept per type and unknown ones dropped; email defaults to customer-facing; paid ads are a type
-  const a = r.j.assets; assert.equal(a[0].visibility, 'customer'); assert.deepEqual(a[0].fields, { subject: 'Fewer surprises', sender: 'Ana, Head of Product' }); assert.equal(a[1].kind, 'paid_ad'); assert.deepEqual(a[1].fields, { channel: 'LinkedIn', variants: '3' });
+  const a = r.j.assets; assert.equal(a[0].visibility, 'customer'); assert.deepEqual(a[0].fields, { sender: 'Ana, Head of Product', format: 'HTML' }, 'copy fields (subject, preview) and unknown ones are not kept'); assert.equal(a[1].kind, 'paid_ad'); assert.deepEqual(a[1].fields, { channel: 'LinkedIn', variants: '3' });
   assert.deepEqual(r.j.audience.eventInfo, { name: 'RevCon' });
   // competitive response is a type and needs the rivals it responds to
   assert.equal((await cd(mk({ type: 'competitive_response', competitors: [] }))).s, 200);
@@ -275,7 +275,10 @@ test('a brief carries what an agent needs: the product, the look, event details,
   assert.equal(spec.look.colors[0].hex, '#1F4D3A'); assert.equal(spec.look_note, undefined);
   assert.equal(spec.strategy.product.name, 'Nettle Review'); assert.match(spec.strategy.product.details[0].wording, /review queue/); assert.deepEqual(spec.strategy.product.details.map(d => d.part), ['Offer description']);
   assert.match(spec.strategy.proof[0].wording, /Customers: 160/); assert.equal(spec.audience.compelling_event.details.venue, 'Austin');
-  assert.deepEqual(spec.asset.fields, { subject: 'Fewer surprises', sender: 'Ana, Head of Product' }); assert.equal(spec.approval.by, 'd@x.com'); assert.equal(spec.approval.self_approved, true);
+  assert.deepEqual(spec.asset.deliverable, { sender: 'Ana, Head of Product', format: 'HTML' }); assert.equal(spec.asset.fields, undefined); assert.ok(!JSON.stringify(spec).includes('Never kept') && !JSON.stringify(spec).includes('A hospital hallway'), 'no copy field reaches the spec');
+  // a brief saved before the fields were limited still exports only the current fields
+  const stored = await ws.get('briefs', good.j.id); stored.assets[0].fields = Object.assign({}, stored.assets[0].fields, { subject: 'Old subject line', preview: 'Old preview' }); await ws.put('briefs', good.j.id, stored);
+  const again = (await cd(null, '/briefs/' + good.j.id + '/export/spec?asset=email-1', 'GET')).j; assert.deepEqual(again.asset.deliverable, { sender: 'Ana, Head of Product', format: 'HTML' }); assert.ok(!JSON.stringify(again).includes('Old subject line')); assert.equal(spec.approval.by, 'd@x.com'); assert.equal(spec.approval.self_approved, true);
   const doc = (await cd(null, '/briefs/' + good.j.id + '/export/document', 'GET')).t; assert.match(doc, /Forest/); assert.match(doc, /Approved by the author/); assert.match(doc, /RevCon/); assert.ok(!doc.includes('Who it is for</p><p class="c">None'));
   // a client with no look entries is told so, rather than left to guess
   const other = await call('POST', '/briefs', { title: 'Story', type: 'brand_awareness', offering: { id: 'company' }, objective: 'Be known.', keyMessages: [tags['narrative.positioning:approved']], proof: [], cta: { action: 'Book a demo', pointsTo: null }, audience: { who: [] }, assets: [{ kind: 'email', title: 'Email' }] }, 'a@x.com', 'ca');
