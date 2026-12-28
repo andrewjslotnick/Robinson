@@ -31,6 +31,8 @@ const KINDS = { social_post: ['Social posts', 'Posts under 200 words, each ends 
 const POINTS = ['entry', 'asset', 'link'];
 // One order for conflicts, the same for every client and every brief. A brief that is clean when approved should leave few conflicts; this covers what an
 // override lets through and what a later change to the harness creates.
+const USE_VALUES = { verbatim: 'Use the wording exactly as written. Do not shorten, reorder or paraphrase it. If it does not fit the asset, leave it out and report that in open_questions.',
+  may_adapt: 'You may shorten the wording or change its person, tense or order to fit the asset. Keep the meaning and keep every figure, name and date exactly as written.' };
 const PRECEDENCE = ['guardrails', 'voice', 'approved_facts', 'author_instructions'];
 const ON_CONFLICT = 'When two items conflict, the one earlier in precedence wins. Follow the higher item, leave the lower one out, and report the conflict in open_questions. '
   + 'guardrails are constraints.not_to_say. voice is constraints.banned_words, preferred_terms and voice. approved_facts are the key messages, proof, audience and product. '
@@ -218,7 +220,7 @@ async function specFor(ws, who, id, q, origin) {
   const rules = await brandRules(ws), guide = await brandGuidance(ws), others = b.assets.filter(x => x.id !== a.id).map(x => x.id).concat(['anything shared outside the company']), ready = v.status === 'approved';
   const spec = {
     robinson_brief_spec: 1, brief: b.id, title: b.title, version: b.version, status: v.status, may_start: ready, as_of: new Date().toISOString(), for_asset: a.id,
-    check_current: checkCurrent, precedence: PRECEDENCE, on_conflict: ON_CONFLICT,
+    check_current: checkCurrent, precedence: PRECEDENCE, on_conflict: ON_CONFLICT, use_values: USE_VALUES,
     agent_may: ['draft pieces'], agent_may_not: ['publish', 'edit this brief', 'use internal inputs outside the assets they are approved for'],
     reason_not_ready: ready ? undefined : 'The brief is ' + STATE[v.status].toLowerCase() + '. Agents may read it and may not start.',
     strategy: { product, objective: { kind: 'author_instruction', type: b.type, text: b.objective }, key_messages: b.keyMessages.map(fact), proof: b.proof.map(proofFact), competitors: (b.competitors || []).length ? b.competitors.map(fact) : undefined,

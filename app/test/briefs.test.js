@@ -324,7 +324,7 @@ test('every spec carries the same rule order for conflicts, whatever the client 
   const draft = await call('POST', '/briefs', brief()); assert.equal(draft.s, 200, draft.t);
   const a = (await call('GET', '/briefs/' + draft.j.id + '/export/spec?asset=' + draft.j.assets[0].id)).j;
   assert.deepEqual(a.precedence, ['guardrails', 'voice', 'approved_facts', 'author_instructions']); assert.match(a.on_conflict, /earlier in precedence wins/); assert.match(a.on_conflict, /open_questions/);
-  assert.match(a.on_conflict, /constraints\.not_to_say/); assert.match(a.on_conflict, /meet the rest and report the gap/); assert.match(a.on_conflict, /does not change the order/);
+  assert.match(a.on_conflict, /constraints\.not_to_say/); assert.match(a.on_conflict, /meet the rest and report the gap/); assert.match(a.on_conflict, /does not change the order/); assert.deepEqual(Object.keys(a.use_values), ['verbatim', 'may_adapt']); assert.match(a.use_values.verbatim, /exactly as written/); assert.match(a.use_values.may_adapt, /every figure/);
   // a second client, a different brief: the same words, so an agent reads one rule everywhere
   await auth.grant('e@x.com', 'cp'); const w2 = workspace('cp'); await w2.put('meta', 'client', { name: 'Plain Co' }); await new Promise(r => setTimeout(r, 200));
   const other = await call('POST', '/briefs', { title: 'Story', type: 'brand_awareness', offering: { id: 'company' }, objective: 'Be known.', keyMessages: [], proof: [], cta: { action: 'Book a demo', pointsTo: null }, audience: { who: [] }, assets: [{ kind: 'email', title: 'Email' }] }, 'e@x.com', 'cp');
