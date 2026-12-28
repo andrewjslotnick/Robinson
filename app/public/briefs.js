@@ -95,16 +95,16 @@
   // The brief breaks a brand rule. The person fixes the wording, or gives a reason for each hit and goes on. The reasons are kept with the brief.
   function exceptions(hits, msg, done, go) {
     var boxes = hits.map(function (x) { return h('textarea', { class: 'fld', 'aria-label': 'Reason for ' + x.phrase, placeholder: 'Why this wording is acceptable here', rows: '2' }); }), err = h('p', { class: 'cap', style: 'color:#b3261e' }), w;
-    w = dlg('This brief breaks a brand rule', h('div', null, h('p', { class: 'cap' }, msg), hits.map(function (x, i) { return h('div', { style: 'margin:12px 0' }, h('p', { style: 'margin:0 0 6px;font-weight:600' }, x.message), boxes[i]); }), err),
+    w = dlg('Check this brief before it goes on', h('div', null, h('p', { class: 'cap' }, msg), hits.map(function (x, i) { return h('div', { style: 'margin:12px 0' }, h('p', { style: 'margin:0 0 6px;font-weight:600' }, x.message), boxes[i]); }), err),
       h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { class: 'pill pri', type: 'button', onclick: function () {
         var list = []; for (var i = 0; i < hits.length; i++) { var v = boxes[i].value.trim(); if (v.length < 5) { err.textContent = 'Give a reason of at least 5 characters for each one.'; boxes[i].focus(); return; } list.push({ key: hits[i].key, reason: v }); }
         w.remove(); done(list); } }, go), h('button', { class: 'pill', type: 'button', onclick: function () { w.remove(); } }, 'Fix the wording'))); boxes[0].focus(); }
   function rulesCard(b) {
     var open = (b.warnings || []).filter(function (x) { return !x.overridden; }), done = b.exceptions || [];
-    return h('div', { class: 'banner warn' }, h('b', null, open.length ? 'Wording that breaks ' + S.name + '\'s brand rules' : 'Exceptions to ' + S.name + '\'s brand rules'),
+    return h('div', { class: 'banner warn' }, h('b', null, open.length ? 'Check before review' : 'Exceptions, with reasons'),
       open.map(function (x) { return h('div', { style: 'margin-top:6px' }, x.message); }),
       open.length ? h('div', { class: 'cap', style: 'margin:8px 0 0' }, 'You can save with this. Sending for review needs each one fixed, or a reason for it. Reasons go to the agents with the brief.') : null,
-      done.map(function (x) { return h('div', { class: 'cap', style: 'margin:6px 0 0' }, x.label + ': "' + x.phrase + '". Rule ' + x.entry + ': ' + x.rule + '. Reason: ' + x.reason + ' (' + x.by + ')'); })); }
+      done.map(function (x) { return h('div', { class: 'cap', style: 'margin:6px 0 0' }, x.label + ': "' + x.phrase + '". ' + (x.entry ? 'Rule ' + x.entry + ': ' : '') + x.rule + '. Reason: ' + x.reason + ' (' + x.by + ')'); })); }
   var withSave = function (fn) { return function () { if (S.busy) return; S.busy = true; (S.dirty || !S.cur ? save() : Promise.resolve(S.cur)).then(function (b) { S.busy = false; if (b) fn(); }).catch(function () { S.busy = false; }); }; };
   function download(name, blob) { var u = URL.createObjectURL(blob), a = h('a', { href: u, download: name }); document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 4000); }
   // The asset the agent spec is for: the one chosen on the For agents tab, else the first. A brief built in this visit has none chosen yet, and a saved asset can be renamed.

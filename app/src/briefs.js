@@ -103,7 +103,7 @@ async function gate(ws, who, id, b, d, opts) {
   const r = await rulesMod.check(ws, b, who, opts); if (r.error) return bad(r.error, 502);
   const x = rulesMod.applyExceptions(b, r.hits, d && d.overrides, who); if (x.error) return bad(x.error);
   await ws.put('briefs', id, b); // keeps the model's reading and the reasons, so asking again gives the same answer
-  if (x.unresolved.length) return bad('This brief breaks ' + x.unresolved.length + ' of ' + 'this client\'s brand rules. Fix the wording, or give a reason for each exception.', 409, { unresolved: x.unresolved });
+  if (x.unresolved.length) return bad('This brief has ' + x.unresolved.length + (x.unresolved.length === 1 ? ' thing' : ' things') + ' to fix or explain before it goes on. Fix the wording, or give a reason for each.', 409, { unresolved: x.unresolved });
   return null;
 }
 async function submit(ws, who, id, d, opts) {
@@ -161,7 +161,7 @@ async function documentHtml(ws, who, id, q, origin) {
     + '<h2>Execution</h2>' + (b.anchor ? row('Anchor asset', '<p class="t">' + esc(b.anchor.title) + '</p>' + (b.anchor.kind ? '<p class="c">' + esc(b.anchor.kind) + '</p>' : '')) : '')
     + row('Assets to make', open.map(a => '<div class="tr"><span class="a">' + esc(a.title) + '</span><span class="b">' + esc(VIS[a.visibility]) + '</span><span class="d">' + esc(a.done) + '</span></div>').join('') + '<p class="c" style="margin-top:10px">' + esc(ruleLine) + '</p>')
     + (b.linked.length ? row('Linked material', b.linked.map(x => '<p class="t">' + esc(x.title) + '</p>' + (x.note ? '<p class="c">' + esc(x.note) + '</p>' : '')).join('')) : '')
-    + (b.exceptions && b.exceptions.length ? '<h2>Exceptions to brand rules</h2>' + row('Approved with a reason', b.exceptions.map(o => '<p class="t">' + esc(o.label) + ': "' + esc(o.phrase) + '"</p><p class="c">Rule ' + esc(o.entry) + ': ' + esc(o.rule) + '. Reason: ' + esc(o.reason) + ' (' + esc(o.by) + ', ' + day(o.at) + ')</p>').join('')) : '')
+    + (b.exceptions && b.exceptions.length ? '<h2>Exceptions to brand rules</h2>' + row('Approved with a reason', b.exceptions.map(o => '<p class="t">' + esc(o.label) + ': "' + esc(o.phrase) + '"</p><p class="c">' + (o.entry ? 'Rule ' + esc(o.entry) + ': ' : '') + esc(o.rule) + '. Reason: ' + esc(o.reason) + ' (' + esc(o.by) + ', ' + day(o.at) + ')</p>').join('')) : '')
     + '<div class="ft"><div><p class="lab">Exported</p><p>' + day(now) + '</p></div><div><p class="lab">Exported by</p><p>' + esc(who || '') + '</p></div></div></div>'
     + (q.get('print') === '1' ? '<script>addEventListener("load",function(){setTimeout(function(){print()},300)})</script>' : '') + '</body></html>';
   return { status: 200, html, body: null };

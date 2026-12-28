@@ -205,3 +205,36 @@ test('asset ids say what the asset is and never what its title says; older title
   const again = await call('PUT', '/briefs/' + r.j.id, r.j); assert.deepEqual(again.j.assets.map(a => a.id), ['social-post-1', 'social-post-2', 'email-1', 'battlecard-1'], 'a neutral id is kept, so references do not move on every save');
   const dup = await call('POST', '/briefs', Object.assign(brief(), { assets: [{ id: 'email-1', kind: 'email', title: 'A' }, { id: 'email-1', kind: 'email', title: 'B' }], internalInputs: [] })); assert.deepEqual(dup.j.assets.map(a => a.id), ['email-1', 'email-2']);
 });
+
+// ---- Fix 2 of the Dec 24 test: figures and product names that nothing approved supports
+test('figures and product names the author typed are flagged when no approved entry backs them, and go on with a reason like any other hit', async () => {
+  await auth.grant('c@x.com', 'cm'); const ws = workspace('cm'); await ws.put('meta', 'client', { name: 'Brindle Co' });
+  await ws.put('offerings', 'o1', { name: 'Brindle Shield', seq: 1 }); await ws.put('offerings', 'o2', { name: 'Brindle Old', seq: 2, retired: true });
+  RobRecords.buildRecords({ 'narrative.positioning': E('narrative.positioning', [{ name: 'Fewer denials', description: 'Cuts denial rates by 30% for hospital billing teams.' }]),
+    'proof.numbers': E('proof.numbers', [{ name: 'Initial denial rate fell from 11.4% to 8.2% across the pilot sites', description: 'Measures first-pass denials. Period: 2026.' }]) }, {}).records.forEach(r => ws.put('records', String(r.tag).replace(/^#/, ''), r));
+  await new Promise(r => setTimeout(r, 400)); const recs = await ws.records(), tag = k => recs.find(r => r.legacy && r.legacy.key === k && r.status === 'approved').tag;
+  const mk = over => Object.assign({ title: 'Brindle Shield launch email', type: 'brand_awareness', offering: { id: 'company' }, objective: 'Be known.', keyMessages: [], proof: [], cta: { action: 'Book a demo', pointsTo: null },
+    audience: { who: [], event: 'Fiscal 2027 budgets, January 2027.' }, assets: [{ kind: 'email', title: 'Launch email' }] }, over), cc = (b, p = '/briefs', m = 'POST') => call(m, p, b, 'c@x.com', 'cm');
+  // figures: a percent and an amount nothing carries are flagged; the one the proof carries is not; years, counts of words and format limits are not read
+  let r = await cc(mk({ objective: 'Cut denials by 40% and recover $2M, as the pilot did (8.2%) in 2026.', title: 'Win in 60 days', proof: [tag('proof.numbers')] })); assert.equal(r.s, 200, r.t);
+  const kinds = r.j.warnings.map(w => w.kind + ':' + w.phrase).sort(); assert.deepEqual(kinds, ['unsupported_figure:$2M', 'unsupported_figure:40%', 'unsupported_figure:60 days'].sort());
+  assert.match(r.j.warnings.find(w => w.phrase === '40%').message, /No approved entry carries that figure/);
+  // a key message and the chosen proof that state different percentages
+  r = await cc(mk({ keyMessages: [tag('narrative.positioning')], proof: [tag('proof.numbers')] })); const mm = r.j.warnings.filter(w => w.kind === 'figure_mismatch');
+  assert.equal(mm.length, 1); assert.equal(mm[0].phrase, '30% vs 11.4%'); assert.match(mm[0].message, /If they measure different things/);
+  assert.equal((await cc(mk({ keyMessages: [tag('narrative.positioning')] }))).j.warnings.length, 0, 'with no proof chosen there is nothing to disagree with');
+  // product names: an unknown one is flagged; the company, a current offering, a retired one and a title-cased title are not
+  r = await cc(mk({ title: 'Launch Brindle Edge now', objective: 'Brindle Co and Brindle Shield help. Brindle Old is retired. Brindle Launch Email is a title.', assets: [{ kind: 'email', title: 'Brindle Edge Launch Email' }] }));
+  assert.deepEqual(r.j.warnings.map(w => w.kind + ':' + w.field + ':' + w.phrase).sort(), ['unknown_product:asset.email-1.title:Brindle Edge', 'unknown_product:brief.title:Brindle Edge']);
+  assert.match(r.j.warnings[0].message, /is not an offering for Brindle Co/);
+  // they stop review like any hit, go on with reasons, and the reasons travel
+  const id = (await cc(mk({ objective: 'Cut denials by 40%.', keyMessages: [tag('narrative.positioning')], proof: [tag('proof.numbers')], cta: { action: 'Book a demo', pointsTo: null } }))).j.id;
+  const stop = await cc({}, '/briefs/' + id + '/submit'); assert.equal(stop.s, 409, stop.t); assert.deepEqual(stop.j.unresolved.map(u => u.kind).sort(), ['figure_mismatch', 'unsupported_figure']);
+  const ok = await cc({ overrides: stop.j.unresolved.map(u => ({ key: u.key, reason: 'The 40% is from the signed pilot report.' })) }, '/briefs/' + id + '/submit'); assert.equal(ok.s, 200, ok.t);
+  assert.equal((await cc({ decision: 'approve' }, '/briefs/' + id + '/review')).s, 200);
+  const spec = (await cc(null, '/briefs/' + id + '/export/spec?asset=email-1', 'GET')).j; assert.equal(spec.constraints.overrides.length, 2); assert.ok(spec.constraints.overrides.every(o => o.reason.includes('signed pilot report')));
+  const doc = (await cc(null, '/briefs/' + id + '/export/document', 'GET')).t; assert.match(doc, /No approved entry carries this figure\. Reason: The 40% is from the signed pilot report/); assert.ok(!doc.includes('Rule :'));
+  // an edit that removes the figure drops its exception; the mismatch exception stays while the same two entries are cited
+  const cur = (await cc(null, '/briefs/' + id, 'GET')).j; const fixed = await cc(Object.assign({}, cur, { objective: 'Cut denials with a plan.' }), '/briefs/' + id, 'PUT');
+  assert.equal(fixed.s, 200); assert.deepEqual(fixed.j.exceptions.map(o => o.kind), ['figure_mismatch']);
+});
