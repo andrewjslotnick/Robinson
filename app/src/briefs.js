@@ -20,6 +20,14 @@ const KINDS = { social_post: ['Social posts', 'Posts under 200 words, each ends 
   rep_training_note: ['Rep training note', '1 page, for the sales team only'], one_pager: ['One pager', '1 page'], video: ['Video', 'Up to 3 minutes, ends with the call to action'],
   landing_page: ['Landing page', '1 page with one call to action'], email: ['Email', 'Under 150 words, one call to action'], paid_ad: ['Paid ads', 'Within the channel limits, each ends with the call to action'], other: ['Other', ''] };
 const POINTS = ['entry', 'asset', 'link'];
+// One order for conflicts, the same for every client and every brief. A brief that is clean when approved should leave few conflicts; this covers what an
+// override lets through and what a later change to the harness creates.
+const PRECEDENCE = ['guardrails', 'voice', 'approved_facts', 'author_instructions'];
+const ON_CONFLICT = 'When two items conflict, the one earlier in precedence wins. Follow the higher item, leave the lower one out, and report the conflict in open_questions. '
+  + 'guardrails are constraints.not_to_say. voice is constraints.banned_words, preferred_terms and voice. approved_facts are the key messages, proof, audience and product. '
+  + 'author_instructions are the objective, the proposition, titles, the call to action and anything the author wrote in the brief. '
+  + 'When a rule cannot be met because data is missing, for example a voice rule to lead with the number when no proof is chosen, meet the rest and report the gap in open_questions. '
+  + 'An entry in constraints.overrides records that the author saw a conflict and kept the text. It does not change the order: follow the higher item, and report the conflict with the author\'s reason.';
 const NEUTRAL = new RegExp('^(' + Object.keys(KINDS).map(k => k.replace(/_/g, '-')).join('|') + ')-\\d+$');
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const day = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }); };
@@ -200,7 +208,7 @@ async function specFor(ws, who, id, q, origin) {
   const rules = await brandRules(ws), guide = await brandGuidance(ws), others = b.assets.filter(x => x.id !== a.id).map(x => x.id).concat(['anything shared outside the company']), ready = v.status === 'approved';
   const spec = {
     robinson_brief_spec: 1, brief: b.id, title: b.title, version: b.version, status: v.status, may_start: ready, as_of: new Date().toISOString(), for_asset: a.id,
-    check_current: checkCurrent,
+    check_current: checkCurrent, precedence: PRECEDENCE, on_conflict: ON_CONFLICT,
     agent_may: ['draft pieces'], agent_may_not: ['publish', 'edit this brief', 'use internal inputs outside the assets they are approved for'],
     reason_not_ready: ready ? undefined : 'The brief is ' + STATE[v.status].toLowerCase() + '. Agents may read it and may not start.',
     strategy: { product, objective: { kind: 'author_instruction', type: b.type, text: b.objective }, key_messages: b.keyMessages.map(fact), proof: b.proof.map(proofFact), competitors: (b.competitors || []).length ? b.competitors.map(fact) : undefined,

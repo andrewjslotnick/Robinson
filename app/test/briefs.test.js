@@ -319,3 +319,15 @@ test('an exported spec carries a version check anyone can call: ids and revision
   const lim = [], t0 = Date.now(); for (let i = 0; i < 40; i++) lim.push((await fetch(base + '/check/' + 'B'.repeat(22), { headers: { 'x-forwarded-for': '203.0.113.9' } })).status);
   assert.ok(lim.includes(429), 'more than 30 calls a minute from one address are refused'); assert.ok(lim[0] === 404);
 });
+
+test('every spec carries the same rule order for conflicts, whatever the client or the state of the brief', async () => {
+  const draft = await call('POST', '/briefs', brief()); assert.equal(draft.s, 200, draft.t);
+  const a = (await call('GET', '/briefs/' + draft.j.id + '/export/spec?asset=' + draft.j.assets[0].id)).j;
+  assert.deepEqual(a.precedence, ['guardrails', 'voice', 'approved_facts', 'author_instructions']); assert.match(a.on_conflict, /earlier in precedence wins/); assert.match(a.on_conflict, /open_questions/);
+  assert.match(a.on_conflict, /constraints\.not_to_say/); assert.match(a.on_conflict, /meet the rest and report the gap/); assert.match(a.on_conflict, /does not change the order/);
+  // a second client, a different brief: the same words, so an agent reads one rule everywhere
+  await auth.grant('e@x.com', 'cp'); const w2 = workspace('cp'); await w2.put('meta', 'client', { name: 'Plain Co' }); await new Promise(r => setTimeout(r, 200));
+  const other = await call('POST', '/briefs', { title: 'Story', type: 'brand_awareness', offering: { id: 'company' }, objective: 'Be known.', keyMessages: [], proof: [], cta: { action: 'Book a demo', pointsTo: null }, audience: { who: [] }, assets: [{ kind: 'email', title: 'Email' }] }, 'e@x.com', 'cp');
+  assert.equal(other.s, 200, other.t); const b = (await call('GET', '/briefs/' + other.j.id + '/export/spec?asset=email-1', null, 'e@x.com', 'cp')).j;
+  assert.deepEqual(b.precedence, a.precedence); assert.equal(b.on_conflict, a.on_conflict);
+});
