@@ -161,6 +161,17 @@ module.exports = [
   { name: "The run report names the offerings it added", screen: true,
     from: "R.proposed.length?h('div',{class:'note'},'New entries proposed: '",
     to: "(R.offers&&R.offers.length?h('div',{class:'note'},'Offerings added from the sources: '+R.offers.join(', ')+'. Their inputs were read in the same run. An offering added by mistake can be retired on the Offerings page.'):null),    R.proposed.length?h('div',{class:'note'},'New entries proposed: '" },
+  // Fix 15 of the Dec 28 brief revision: reference pieces, a Look input. Each one is a finished piece (a link), its asset type and channel, whether it worked, and why.
+  // The asset types are the brief's own list (public/brief_fields.js), so a brief can match a piece to an asset. Source reading skips it: a reference is chosen by a person.
+  { name: 'Look gains Reference pieces', screen: true,
+    from: "  L('look.graphics','Graphics','Which patterns, textures, illustrations and chart styles are on brand?'",
+    to: "  Object.assign(L('look.references','Reference pieces','Which finished pieces show what good looks like, and which missed?','One entry per finished piece. The name is the piece, such as Q3 webinar carousel. The description has one line per field, written as Result, Asset type, Channel, Link, Why, then Notes. Result is Approved or Missed. A missed piece is kept with the reason it missed. A person approves each one.','reference piece','new'),{noRead:true,nph:'The piece, such as Q3 webinar carousel',fields:[{k:'Result',single:true,groups:[{g:'',o:['Approved','Missed']}]},{k:'Asset type',single:true,groups:[{g:'',o:" + JSON.stringify(require('../public/brief_fields').REF_TYPES.map(t => t[1])) + "}]},{k:'Channel',ph:'Where it ran, such as LinkedIn'},{k:'Link',ph:'Where the finished piece can be opened'},{k:'Why',ph:'Why it works, or why it missed'},{k:'Notes',ph:'Anything else that helps'}]}),\n  L('look.graphics','Graphics','Which patterns, textures, illustrations and chart styles are on brand?'" },
+  { name: 'Reference pieces has its own labels', screen: true,
+    from: "'look.graphics':['Graphic','Where it is used, an example and what is banned'",
+    to: "'look.references':['Piece','Result, asset type, channel, link and why','The piece, such as Q3 webinar carousel','The result, asset type, channel, link and why.'],\n'look.graphics':['Graphic','Where it is used, an example and what is banned'" },
+  { name: 'Source reading skips inputs that a person chooses', screen: true,
+    from: "var tg=[];c.inputs.forEach(function(i){var e=S.entries[i.key];if(e&&e.pending)skipRev.push(i.key);else tg.push(i);});",
+    to: "var tg=[];c.inputs.forEach(function(i){if(i.noRead)return;var e=S.entries[i.key];if(e&&e.pending)skipRev.push(i.key);else tg.push(i);});" },
   { name: "A run keeps reading offering sections after the first save (inputs are matched by key, not by object)", screen: true,
     from: "g.tg.indexOf(inp)<0",
     to: "!g.tg.some(function(t){return t.key===inp.key;})" },

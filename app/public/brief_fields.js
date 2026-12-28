@@ -17,7 +17,7 @@
     'offer.features': 'Features', 'offer.builtfor': 'Who it was built for', 'messaging.offer': 'Offer messaging',
     'offer.proof': 'Proof', 'offer.delivery': 'How it is delivered', 'offer.keywords': 'Keywords', 'offer.competitors': 'Competitors', 'offer.diff': 'What sets it apart',
     'voice.summary': 'Voice summary', 'voice.words': 'Words', 'voice.principles': 'Principles', 'voice.tone': 'Tone by context', 'voice.mechanics': 'Mechanics', 'voice.hashtags': 'Hashtags', 'voice.samples': 'Writing samples',
-    'competitors.set': 'Comparison set', 'diff.set': 'What a rival could not say', 'off.never': 'Not to say', 'off.results': 'Results disclaimer'
+    'competitors.set': 'Comparison set', 'diff.set': 'What a rival could not say', 'off.never': 'Not to say', 'off.results': 'Results disclaimer', 'look.references': 'Reference pieces'
   };
   // A part with no plain name here is named from its last word, never shown as a path.
   function plain(k) { return LABEL[k] || String(k || 'Entry').split('.').pop().replace(/^./, function (c) { return c.toUpperCase(); }); }
@@ -31,6 +31,9 @@
       from: ['audience.icp'] },
     competitors: { title: 'Comparison set', choose: 'Choose who this responds to', question: 'Which rivals does this brief respond to? Their approved strengths and weaknesses go with the brief.',
       from: ['competitors.set'] },
+    // Finished pieces that show what good looks like for an asset type (and at most one that missed). Chosen per brief; the spec hands an agent the ones for its own asset type.
+    references: { title: 'Reference pieces', choose: 'Choose reference pieces', question: 'Finished pieces that show what good looks like for the assets in this brief, and at most one that missed. An agent matches their structure, length and treatment, not their words.',
+      from: ['look.references'] },
     cta: { title: 'Call to action', choose: 'Choose a call to action', question: 'Which approved call to action or contact should the reader be sent to?',
       from: ['narrative.cta', 'narrative.contact'] }
   };
@@ -58,7 +61,7 @@
   function defaultUse(input, name) { return VERBATIM.indexOf(kind(input)) > -1 || /\b(tagline|boilerplate|slogan|disclaimer|descriptor line|sign-off)\b/i.test(String(name || '')) ? 'verbatim' : 'may_adapt'; }
   function order(field, input, type) { var i = parts(field, type).indexOf(kind(input)); return i < 0 ? 999 : i; }
   // One line per field for a prompt: which harness inputs it may cite.
-  function guide() { return Object.keys(FIELDS).map(function (f) { var x = FIELDS[f].byType && FIELDS[f].byType.brand_awareness; return '- ' + f + ': ' + FIELDS[f].from.map(function (k) { return LABEL[k]; }).join(', ') + (x ? ' (for a brand awareness brief, also: ' + x.map(function (k) { return LABEL[k]; }).join(', ') + ')' : ''); }).join('\n'); }
+  function guide() { return Object.keys(FIELDS).filter(function (f) { return f !== 'references'; }).map(function (f) { var x = FIELDS[f].byType && FIELDS[f].byType.brand_awareness; return '- ' + f + ': ' + FIELDS[f].from.map(function (k) { return LABEL[k]; }).join(', ') + (x ? ' (for a brand awareness brief, also: ' + x.map(function (k) { return LABEL[k]; }).join(', ') + ')' : ''); }).join('\n'); }
   // Extra fields per asset type, shared by the screen and the server. Each is [key, label, placeholder].
   var ASSET_FIELDS = {
     // The deliverable only: what is being made, in what format and size. Never a field the writer fills (no subject line, preview text, headline or image direction).
@@ -72,5 +75,24 @@
     slide_deck: [['format', 'Format', 'For example PowerPoint or PDF'], ['length', 'Number of slides', ''], ['size', 'Slide size', 'For example 16:9']],
     landing_page: [['format', 'Format', ''], ['length', 'Length or number of sections', ''], ['size', 'Page width or breakpoints', '']]
   };
-  return { defaultUse: defaultUse, ASSET_FIELDS: ASSET_FIELDS, plain: plain, parts: parts, FIELDS: FIELDS, LABEL: LABEL, kind: kind, fits: fits, allows: allows, ownerOf: ownerOf, isOffer: isOffer, label: label, labelFor: labelFor, offerOf: offerOf, order: order, guide: guide };
+  // Reference pieces. The harness names an asset type in plain words; a brief names it by kind. One list ties the two together.
+  var REF_TYPES = [['social_post', 'Social post'], ['slide_deck', 'Slide deck'], ['battlecard', 'Battlecard'], ['rep_training_note', 'Rep training note'], ['one_pager', 'One pager'], ['video', 'Video'], ['landing_page', 'Landing page'], ['email', 'Email'], ['paid_ad', 'Paid ad'], ['other', 'Other']];
+  function refType(kind) { for (var i = 0; i < REF_TYPES.length; i++) if (REF_TYPES[i][0] === kind) return REF_TYPES[i][1]; return ''; }
+  // "Field: value" lines in an entry's wording, first one of each key wins.
+  function lines(w) { var out = {}; String(w || '').split('\n').forEach(function (l) { var i = l.indexOf(':'); if (i > 0) { var k = l.slice(0, i).trim(), v = l.slice(i + 1).trim(); if (k && !(k in out)) out[k] = v; } }); return out; }
+  // A reference piece entry read as data. Result says approved or missed; anything but Missed counts as approved.
+  function refOf(e) { var f = lines(e.wording), t = String(f['Asset type'] || '').trim().toLowerCase(), kind = '';
+    for (var i = 0; i < REF_TYPES.length; i++) if (REF_TYPES[i][1].toLowerCase() === t) kind = REF_TYPES[i][0];
+    return { kind: /^miss/i.test(f.Result || '') ? 'miss' : 'approved', assetKind: kind, assetType: f['Asset type'] || '', channel: f.Channel || '', link: f.Link || '', why: f.Why || '' }; }
+  // Up to 3 approved pieces for each asset kind in the brief and at most one that missed, never more than 12 in all. entries are approved entries with input and wording.
+  function suggestRefs(entries, kinds, have) {
+    var out = [], taken = {}, missUsed = (have || []).some(function (t) { var e = entries.filter(function (x) { return x.tag === t; })[0]; return e && refOf(e).kind === 'miss'; });
+    (have || []).forEach(function (t) { taken[t] = true; });
+    var refs = entries.filter(function (e) { return kind(e.input) === 'look.references'; });
+    (kinds || []).filter(function (k, i, a) { return a.indexOf(k) === i; }).forEach(function (k) {
+      var mine = refs.filter(function (e) { return refOf(e).assetKind === k && !taken[e.tag]; }), have3 = refs.filter(function (e) { return taken[e.tag] && refOf(e).assetKind === k && refOf(e).kind === 'approved'; }).length;
+      mine.filter(function (e) { return refOf(e).kind === 'approved'; }).slice(0, Math.max(0, 3 - have3)).forEach(function (e) { taken[e.tag] = true; out.push(e.tag); });
+      if (!missUsed) { var miss = mine.filter(function (e) { return refOf(e).kind === 'miss' && !taken[e.tag]; })[0]; if (miss) { taken[miss.tag] = true; missUsed = true; out.push(miss.tag); } } });
+    return out.slice(0, Math.max(0, 12 - (have || []).length)); }
+  return { REF_TYPES: REF_TYPES, refType: refType, refOf: refOf, lines: lines, suggestRefs: suggestRefs, defaultUse: defaultUse, ASSET_FIELDS: ASSET_FIELDS, plain: plain, parts: parts, FIELDS: FIELDS, LABEL: LABEL, kind: kind, fits: fits, allows: allows, ownerOf: ownerOf, isOffer: isOffer, label: label, labelFor: labelFor, offerOf: offerOf, order: order, guide: guide };
 });

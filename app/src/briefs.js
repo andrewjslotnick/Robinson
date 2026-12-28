@@ -38,6 +38,7 @@ const needsFinalLink = b => !!(b.cta && b.cta.pointsTo && b.cta.pointsTo.kind ==
 // override lets through and what a later change to the harness creates.
 const USE_VALUES = { verbatim: 'Use the wording exactly as written. Do not shorten, reorder or paraphrase it. If it does not fit the asset, leave it out and report that in open_questions.',
   may_adapt: 'You may shorten the wording or change its person, tense or order to fit the asset. Keep the meaning and keep every figure, name and date exactly as written.' };
+const REFERENCE_USE = 'Use these to match structure, length and treatment. Do not copy their wording. A piece marked miss shows what to avoid. They are examples, not rules: the rules and approved facts above win.';
 const PROPOSITION_NOTE = 'This is the one argument every asset in this brief makes. It states the idea, not a headline: write your own copy. Back it with reason_to_believe. The key_messages are supporting points, in order.';
 const PRECEDENCE = ['guardrails', 'voice', 'approved_facts', 'author_instructions'];
 const ON_CONFLICT = 'When two items conflict, the one earlier in precedence wins. Follow the higher item, leave the lower one out, and report the conflict in open_questions. '
@@ -48,7 +49,7 @@ const ON_CONFLICT = 'When two items conflict, the one earlier in precedence wins
 const NEUTRAL = new RegExp('^(' + Object.keys(KINDS).map(k => k.replace(/_/g, '-')).join('|') + ')-\\d+$');
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const day = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }); };
-const tagsOf = b => [...new Set([].concat(b.keyMessages, b.proof, b.competitors || [], b.audience.who, b.cta.pointsTo && b.cta.pointsTo.kind === 'entry' ? [b.cta.pointsTo.value] : []).filter(Boolean))];
+const tagsOf = b => [...new Set([].concat(b.keyMessages, b.proof, b.competitors || [], b.references || [], b.audience.who, b.cta.pointsTo && b.cta.pointsTo.kind === 'entry' ? [b.cta.pointsTo.value] : []).filter(Boolean))];
 
 // Which cited entries changed since this brief was approved.
 function changedSince(b, map) {
@@ -87,6 +88,9 @@ function clean(b, map, offs) {
   const pp = b.proposition || {}, rtb = nz(pp.reasonToBelieve), proposition = { text: nz(pp.text).slice(0, 300), reasonToBelieve: rtb || null };
   if (rtb && !map.has(rtb)) return err('The reason to believe can be only an approved entry.');
   if (rtb && !km.l.includes(rtb) && !pr.l.includes(rtb)) return err('The reason to believe must be one of the key messages or proof chosen for this brief.');
+  // Reference pieces: approved finished pieces from the harness, at most 12. A person picks them; they are never typed.
+  const rf = tags(b.references, 'Reference pieces'); if (rf.error) return rf; if (rf.l.length > 12) return err('Reference pieces: up to 12.');
+  if (rf.l.some(t => map.get(t).input !== 'look.references')) return err('Reference pieces can cite only approved reference pieces.');
   const c = b.cta || {}, pk = c.pointsTo || {}, kind = POINTS.includes(pk.kind) ? pk.kind : 'link';
   const cta = { action: nz(c.action).slice(0, 200), pointsTo: nz(pk.value) ? Object.assign({ kind, value: nz(pk.value).slice(0, 300) }, kind === 'link' && pk.final === true ? { final: true } : {}) : null };
   if (cta.pointsTo && cta.pointsTo.final && isPlaceholder(cta.pointsTo.value)) return err('That link looks like a placeholder (an example address, a to-do word or brackets). Mark a link final only when it is the real one.');
@@ -106,7 +110,7 @@ function clean(b, map, offs) {
   const internalInputs = cleanList(b.internalInputs, 10, x => { const t = nz(x && x.text).slice(0, 1500); if (!t) return undefined;
     const af = [...new Set((Array.isArray(x.approvedFor) ? x.approvedFor : []).map(nz).filter(Boolean).map(y => idMap[y] || y))]; if (!af.length || !af.every(id => assets.some(a => a.id === id))) return null; return { text: t, approvedFor: af }; });
   if (internalInputs === null) return err('Each internal input needs text and at least one asset in this brief that it is approved for.');
-  return { value: { title, type, offering, objective, proposition, keyMessages: km.l, proof: pr.l, competitors: cp.l, cta, doNot, audience: Object.assign({ who: who.l, event }, Object.keys(eventInfo).length ? { eventInfo } : {}), anchor, assets, linked, internalInputs } };
+  return { value: { title, type, offering, objective, proposition, keyMessages: km.l, proof: pr.l, references: rf.l, competitors: cp.l, cta, doNot, audience: Object.assign({ who: who.l, event }, Object.keys(eventInfo).length ? { eventInfo } : {}), anchor, assets, linked, internalInputs } };
 }
 function missing(b, map, forApproval) { // map: the approved entries, so a client with an ideal customer must pick one
   const m = []; if (!b.offering) m.push(b.type === 'product_launch' ? 'the product being launched' : 'a product, or company-wide'); if (!b.objective) m.push('a business objective'); if (b.type === 'competitive_response' && !(b.competitors || []).length) m.push('the rivals this responds to'); if (!b.keyMessages.length) m.push('at least one key message');
@@ -199,7 +203,7 @@ async function documentHtml(ws, who, id, q, origin) {
     + '</style></head><body><div class="pg"><div class="top"><p class="lab">' + esc(co) + ' · Brief</p><span class="st"><span class="dot" style="background:' + DOT[v.status] + '"></span>' + STATE[v.status] + '</span></div>'
     + '<h1>' + esc(b.title) + '</h1><p class="sub">' + esc(TYPES[b.type]) + (b.version ? '. Version ' + b.version + '.' : '.') + (v.selfApproved ? ' Approved by the author.' : '') + '</p>'
     + '<p class="ctx"><b>Agent context</b>For AI tools reading this page: this is ' + (b.version ? 'version ' + b.version : 'an unapproved draft') + ' as of ' + day(now) + ', and a saved copy does not update. Check the current version in Robinson before relying on it: ' + esc(origin + '/briefs?c=' + encodeURIComponent(ws.clientId) + '#' + id) + '</p>'
-    + '<h2>Strategy</h2>' + (b.offering ? row('Product', '<p class="t">' + esc(b.offering.name) + '</p>') : '') + row('Business objective', '<p class="t">' + esc(TYPES[b.type]) + '</p><p class="c">' + esc(b.objective) + '</p>') + (b.type === 'competitive_response' ? row('Responding to', ents(b.competitors || [])) : '') + (nz(b.proposition && b.proposition.text) ? row('The one thing to say', '<p class="t">' + esc(b.proposition.text) + '</p>' + (b.proposition.reasonToBelieve ? '<p class="c" style="margin-top:8px">Reason to believe</p>' + ents([b.proposition.reasonToBelieve]) : '')) : '') + row('Supporting messages', ents(b.keyMessages)) + row('Proof', ents(b.proof))
+    + '<h2>Strategy</h2>' + (b.offering ? row('Product', '<p class="t">' + esc(b.offering.name) + '</p>') : '') + row('Business objective', '<p class="t">' + esc(TYPES[b.type]) + '</p><p class="c">' + esc(b.objective) + '</p>') + (b.type === 'competitive_response' ? row('Responding to', ents(b.competitors || [])) : '') + (nz(b.proposition && b.proposition.text) ? row('The one thing to say', '<p class="t">' + esc(b.proposition.text) + '</p>' + (b.proposition.reasonToBelieve ? '<p class="c" style="margin-top:8px">Reason to believe</p>' + ents([b.proposition.reasonToBelieve]) : '')) : '') + row('Supporting messages', ents(b.keyMessages)) + row('Proof', ents(b.proof)) + ((b.references || []).length ? row('Reference pieces', ents(b.references)) : '')
     + row('Call to action', '<p class="t">' + esc(b.cta.action) + '</p>' + (ptText ? '<p class="c">Points to: ' + esc(ptText) + '</p>' : '')) + (b.doNot ? row('Do not say', '<p class="c">' + esc(b.doNot) + '</p>') : '')
     + '<h2>Audience</h2>' + row('Who it is for', ents(b.audience.who)) + (b.audience.event || b.audience.eventInfo ? row('Compelling event', (b.audience.event ? '<p class="c">' + esc(b.audience.event) + '</p>' : '') + (b.audience.eventInfo ? '<p class="c">' + Object.keys(b.audience.eventInfo).map(k => esc(k[0].toUpperCase() + k.slice(1)) + ': ' + esc(b.audience.eventInfo[k])).join('. ') + '</p>' : '')) : '')
     + '<h2>Execution</h2>' + (b.anchor ? row('Anchor asset', '<p class="t">' + esc(b.anchor.title) + '</p>' + (b.anchor.kind ? '<p class="c">' + esc(b.anchor.kind) + '</p>' : '')) : '')
@@ -230,6 +234,10 @@ async function specFor(ws, who, id, q, origin) {
   if (q.get('download') === '1') { const t = await checklink.issue(ws.clientId, b.id, await checkState(ws, b.id)); checkCurrent = { url: String(origin || '').replace(/\/$/, '') + '/check/' + t.token, method: 'GET', returns, instruction, expires: t.expires }; }
   // Stored values are read through the current field list, so a field that was removed from a type never reaches an agent.
   const deliverable = {}; for (const f of BF.ASSET_FIELDS[a.kind] || []) if (nz(a.fields && a.fields[f[0]])) deliverable[f[0]] = nz(a.fields[f[0]]);
+  // The reference pieces for this asset's type. When there are none the spec says why, so an agent does not guess.
+  const refs = (b.references || []).map(t => map.get(t)).filter(e => e && BF.refOf(e).assetKind === a.kind).map(e => { const r = BF.refOf(e); return Object.assign({ kind: r.kind, entry: e.tag, rev: e.rev, name: e.name, asset_type: r.assetType }, r.channel ? { channel: r.channel } : {}, r.link ? { link: r.link } : {}, r.why ? { why: r.why } : {}); });
+  const tname = (BF.refType(a.kind) || 'asset').toLowerCase(), cname = ((await ws.get('meta', 'client')) || {}).name || ws.clientId;
+  const refNote = [...map.values()].some(e => e.input === 'look.references' && BF.refOf(e).assetKind === a.kind && BF.refOf(e).kind === 'approved') ? 'No reference piece was chosen for this ' + tname + ' in the brief.' : 'No approved ' + tname + ' examples for ' + cname + ' yet.';
   const rules = await brandRules(ws), guide = await brandGuidance(ws), others = b.assets.filter(x => x.id !== a.id).map(x => x.id).concat(['anything shared outside the company']), ready = v.status === 'approved';
   const spec = {
     robinson_brief_spec: 1, brief: b.id, title: b.title, version: b.version, status: v.status, may_start: ready, as_of: new Date().toISOString(), for_asset: a.id,
@@ -246,6 +254,7 @@ async function specFor(ws, who, id, q, origin) {
       do_not_say: b.doNot ? { kind: 'author_instruction', text: b.doNot } : null,
       overrides: (b.exceptions || []).filter(o => !o.field.startsWith('asset.') || o.field.startsWith('asset.' + a.id + '.')).map(o => ({ kind: 'author_exception', entry: o.entry, rev: o.rev, rule: o.rule, field: o.label, phrase: o.phrase, reason: o.reason, by: o.by, at: o.at })) },
     look: Object.keys(guide.look).length ? guide.look : undefined,
+    references: refs.length ? refs : undefined, reference_use: refs.length ? REFERENCE_USE : undefined, reference_note: refs.length ? undefined : refNote,
     look_note: Object.keys(guide.look).length ? undefined : 'No look entries are approved for ' + (((await ws.get('meta', 'client')) || {}).name || ws.clientId) + ' yet. Use neutral styling and do not invent colors, fonts or a logo.',
     approval: ready ? { by: b.approvedBy, at: b.approvedAt, self_approved: !!b.createdBy && b.approvedBy === b.createdBy } : undefined,
     asset: Object.assign({ id: a.id, kind: a.kind, visibility: a.visibility, title: a.title }, Object.keys(deliverable).length ? { deliverable } : {}, { done: a.done }), anchor: b.anchor,

@@ -14,7 +14,12 @@ const entries = {
   'voice.words': E('voice.words', [{ name: 'Denied claims', description: 'Type: Preferred term\nWrite instead: Denied claims\nReplaces: Revenue leakage, claim friction' }, { name: 'Bulletproof', description: 'Type: Banned word\nWrite instead: Reliable' }]),
   'voice.summary': E('voice.summary', 'Plain and exact. Talk like a billing director, not a software vendor.'),
   'off.never': E('off.never', [{ name: 'Naming a competitor in paid ads', description: 'Reason: Legal advised against comparative paid claims.' }, { name: 'Guaranteeing payer outcomes', description: 'Reason: No outcome can be guaranteed.' }]),
-  'off.results': E('off.results', [{ name: 'Results disclaimer', description: 'Wording: Results vary with your data and systems.' }])
+  'off.results': E('off.results', [{ name: 'Results disclaimer', description: 'Wording: Results vary with your data and systems.' }]),
+  'look.references': E('look.references', [
+    { name: 'Q3 launch email', description: 'Result: Approved\nAsset type: Email\nChannel: Newsletter\nLink: https://brindle.health/q3-email\nWhy: One idea, one link, 120 words' },
+    { name: 'Spring email', description: 'Result: Approved\nAsset type: Email\nWhy: A clear first line' },
+    { name: 'Denied-claims carousel', description: 'Result: Approved\nAsset type: Social post\nChannel: LinkedIn\nLink: https://brindle.health/carousel\nWhy: Six slides, one idea each' },
+    { name: 'Long email that missed', description: 'Result: Missed\nAsset type: Email\nWhy: Too long, three asks' }])
 };
 let judge = async () => JSON.stringify({ hits: [] }); // what the stand-in model answers when a brief is checked against the Not to say rules
 test.before(async () => {
@@ -386,4 +391,42 @@ test('a placeholder link cannot be approved on a public or customer-facing asset
   // internal-only assets do not need a final link
   const internal = await call('POST', '/briefs', mk({ title: 'Internal only', assets: [{ id: 'battlecard', kind: 'battlecard', title: 'Battlecard', visibility: 'internal' }], cta: link('https://brindle.health/demo', false) })); assert.equal(internal.s, 200, internal.t);
   assert.equal((await call('POST', '/briefs/' + internal.j.id + '/submit')).s, 200); assert.equal((await call('POST', '/briefs/' + internal.j.id + '/review', { decision: 'approve' })).s, 200);
+});
+
+test('reference pieces: a brief cites approved ones, the spec gives each asset the pieces of its own type, and says why when there are none', async () => {
+  const BF = require('../public/brief_fields'), recs = (await workspace('ca').records()).filter(r => r.status === 'approved' && r.legacy && r.legacy.key === 'look.references');
+  const by = n => recs.find(r => r.name === n).tag; const q3 = by('Q3 launch email'), spring = by('Spring email'), car = by('Denied-claims carousel'), miss = by('Long email that missed');
+  assert.equal(recs.length, 4, 'four reference pieces are approved');
+  // read as data
+  const approved = (await call('GET', '/records')).j.filter(r => r.status === 'approved').map(r => ({ tag: r.tag, input: r.legacy && r.legacy.key, name: r.name, wording: String(r.wording || '').replace(/^Wording: /, '') }));
+  const ro = BF.refOf(approved.find(e => e.tag === q3)); assert.deepEqual(ro, { kind: 'approved', assetKind: 'email', assetType: 'Email', channel: 'Newsletter', link: 'https://brindle.health/q3-email', why: 'One idea, one link, 120 words' });
+  assert.equal(BF.refOf(approved.find(e => e.tag === miss)).kind, 'miss');
+  // suggestions: up to 3 approved per asset kind and at most one miss
+  const sug = BF.suggestRefs(approved, ['email', 'social_post', 'email'], []); assert.deepEqual(new Set(sug), new Set([q3, spring, car, miss])); assert.equal(sug.length, 4);
+  assert.deepEqual(BF.suggestRefs(approved, ['battlecard'], []), [], 'no battlecard reference exists');
+  assert.ok(!BF.suggestRefs(approved, ['email'], [q3, miss]).includes(miss), 'no second miss, no repeats');
+  // a brief may cite only approved reference pieces
+  assert.equal((await call('POST', '/briefs', Object.assign(brief(), { references: [tags['narrative.positioning:approved']] }))).s, 400, 'positioning is not a reference piece');
+  assert.equal((await call('POST', '/briefs', Object.assign(brief(), { references: ['#nope1'] }))).s, 400);
+  const body = Object.assign(brief(), { title: 'With references', internalInputs: [], references: [q3, miss, car], assets: [{ id: 'email-1', kind: 'email', title: 'Launch email', visibility: 'customer' }, { id: 'social-post-1', kind: 'social_post', title: 'Posts', visibility: 'public' }, { id: 'battlecard-1', kind: 'battlecard', title: 'Battlecard', visibility: 'internal' }] });
+  const made = await call('POST', '/briefs', body); assert.equal(made.s, 200, made.t); assert.deepEqual(made.j.references, [q3, miss, car]);
+  const spec = async a => (await call('GET', '/briefs/' + made.j.id + '/export/spec?asset=' + a)).j;
+  const em = await spec('email-1'); assert.deepEqual(em.references.map(r => [r.kind, r.entry]), [['approved', q3], ['miss', miss]]);
+  assert.deepEqual(em.references[0], { kind: 'approved', entry: q3, rev: em.references[0].rev, name: 'Q3 launch email', asset_type: 'Email', channel: 'Newsletter', link: 'https://brindle.health/q3-email', why: 'One idea, one link, 120 words' });
+  assert.match(em.reference_use, /Do not copy their wording/); assert.equal(em.reference_note, undefined);
+  const so = await spec('social-post-1'); assert.deepEqual(so.references.map(r => r.entry), [car]);
+  const bc = await spec('battlecard-1'); assert.equal(bc.references, undefined); assert.equal(bc.reference_note, 'No approved battlecard examples for Client A yet.');
+  // pieces exist for the type but the author chose none for it: the note says so
+  const some = await call('POST', '/briefs', Object.assign(brief(), { title: 'No email reference', internalInputs: [], references: [car], assets: [{ id: 'email-1', kind: 'email', title: 'Email', visibility: 'customer' }] }));
+  assert.equal((await call('GET', '/briefs/' + some.j.id + '/export/spec?asset=email-1')).j.reference_note, 'No reference piece was chosen for this email in the brief.');
+  // the document lists them, and a change to one makes the brief out of date like any cited entry
+  const doc = await (await fetch(base + '/api/clients/ca/briefs/' + made.j.id + '/export/document', { headers: { cookie: await cookie('a@x.com') } })).text(); assert.ok(doc.includes('Reference pieces') && doc.includes('Q3 launch email'));
+  assert.ok(JSON.stringify((await call('GET', '/briefs/' + made.j.id)).j.cited).includes(q3), 'the reference is among the cited entries');
+});
+
+test('the prototype page offers the same asset types for a reference piece as the brief uses, and source reading leaves reference pieces to a person', () => {
+  const BF = require('../public/brief_fields'), html = fs.readFileSync(path.join(__dirname, '../public/proto.html'), 'utf8');
+  assert.ok(html.includes(JSON.stringify(BF.REF_TYPES.map(t => t[1]))), 'proto.html lists the brief asset types; run node scripts/sync_proto.js');
+  assert.ok(html.includes("L('look.references'") && html.includes('noRead:true') && html.includes('if(i.noRead)return;'));
+  assert.equal(BF.guide().includes('Reference pieces'), false, 'the draft prompt does not ask the model to pick reference pieces');
 });

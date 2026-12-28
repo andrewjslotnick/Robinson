@@ -18,7 +18,7 @@
     .then(function (r) { if (r.status === 401) { location.replace('/signin?next=' + encodeURIComponent(location.pathname + location.search + location.hash)); throw new Error('signed out'); }
       return r.text().then(function (t) { var j = null; try { j = JSON.parse(t); } catch (e) {} return { s: r.status, j: j, t: t, r: r }; }); }); }
   var say = function (m) { S.msg = m; render(); };
-  var blank = function () { return { title: '', type: 'product_launch', offering: null, objective: '', proposition: { text: '', reasonToBelieve: null }, keyMessages: [], proof: [], competitors: [], cta: { action: '', pointsTo: null }, doNot: '', audience: { who: [], event: '' }, anchor: null, assets: [], linked: [], internalInputs: [] }; };
+  var blank = function () { return { title: '', type: 'product_launch', offering: null, objective: '', proposition: { text: '', reasonToBelieve: null }, keyMessages: [], proof: [], references: [], competitors: [], cta: { action: '', pointsTo: null }, doNot: '', audience: { who: [], event: '' }, anchor: null, assets: [], linked: [], internalInputs: [] }; };
   var INTERNAL_KINDS = ['battlecard', 'rep_training_note'];
   var RULE_INPUTS = ['voice.summary', 'voice.principles', 'voice.tone', 'voice.mechanics', 'voice.words', 'off.never'];
   var ruleLine = function () { var n = S.approved.filter(function (e) { return RULE_INPUTS.indexOf(e.input) > -1; }).length, d = S.approved.some(function (e) { return e.input === 'off.results'; });
@@ -181,6 +181,8 @@
         fld(f.anchor && f.anchor.kind, function (v) { if (f.anchor) f.anchor.kind = v; }, 'Kind, for example video'))),
       h('div', { class: 'sec' }, h('p', { class: 'lab' }, 'Assets to make'), rows, h('button', { class: 'pill sm', type: 'button', onclick: function () { edit(function () { f.assets.push({ id: 'a' + (Date.now() % 1e6) + f.assets.length, kind: 'social_post', title: '', visibility: 'public', done: KINDS.social_post[1] }); }); render(); } }, 'Add an asset'),
         h('p', { class: 'cap' }, 'Done conditions start from the asset type and can be edited. ' + ruleLine())),
+      h('div', null, entryList(f.references || [], function (t) { f.references = t; }, 'Reference pieces', 'references'),
+        h('button', { class: 'pill sm', type: 'button', style: 'margin-top:8px', onclick: function () { var add = BF.suggestRefs(S.approved, f.assets.map(function (a) { return a.kind; }), f.references || []); if (!add.length) { say('No more approved reference pieces fit the assets in this brief.'); return; } edit(function () { f.references = (f.references || []).concat(add); }); render(); } }, 'Add suggested pieces')),
       h('div', { class: 'sec' }, h('p', { class: 'lab' }, 'Linked material · optional'), f.linked.map(function (l, i) { return h('div', { class: 'row', style: 'margin-bottom:8px' }, fld(l.title, function (v) { l.title = v; }, 'Existing material'), fld(l.note, function (v) { l.note = v; }, 'What it is for'),
         h('button', { class: 'x', type: 'button', 'aria-label': 'Remove', onclick: function () { edit(function () { f.linked.splice(i, 1); }); render(); } }, '×')); }),
         h('button', { class: 'pill sm', type: 'button', onclick: function () { edit(function () { f.linked.push({ title: '', note: '' }); }); render(); } }, 'Add linked material'))); }
