@@ -45,11 +45,11 @@
       S.briefs = x[1].j || []; var c = (x[2] || []).filter(function (c) { return c.id === S.cid; })[0]; S.name = c && c.data && c.data.name || S.cid; });
   }
   function route() {
-    var id = decodeURIComponent((location.hash || '').slice(1)); S.menu = false; S.msg = ''; S.tried = false; S.tab = 'brief'; S.spec = null;
+    var id = decodeURIComponent((location.hash || '').slice(1)); S.menu = false; S.msg = ''; S.tried = false; S.tab = 'brief'; S.spec = null; S.rt = { data: null, paste: '', asset: '', note: '', draft: {} };
     if (!id) { S.cur = null; S.f = null; S.dirty = false; return render(); }
     if (id === 'new') { S.cur = null; S.f = blank(); S.f.type = S.offerList.length ? 'product_launch' : 'brand_awareness'; if (!S.offerList.length) S.f.offering = { id: 'company', name: 'Company-wide' }; S.dirty = false; return render(); }
     api('GET', '/briefs/' + encodeURIComponent(id)).then(function (r) { if (r.s !== 200) { S.msg = (r.j && r.j.error) || 'No such brief.'; S.cur = null; S.f = null; return render(); }
-      S.cur = r.j; S.f = copyOf(r.j); S.dirty = false; S.asset = (r.j.assets[0] || {}).id || ''; render(); });
+      S.cur = r.j; S.f = copyOf(r.j); S.dirty = false; S.asset = (r.j.assets[0] || {}).id || ''; render(); loadReturns(); });
   }
   window.addEventListener('hashchange', route);
 
@@ -208,6 +208,50 @@
           h('button', { class: 'pill sm', type: 'button', style: 'margin-top:8px', onclick: function () { edit(function () { f.internalInputs.splice(i, 1); }); render(); } }, 'Remove this input')); }),
       h('button', { class: 'pill sm', type: 'button', onclick: function () { edit(function () { f.internalInputs.push({ text: '', approvedFor: [] }); }); render(); } }, 'Add an internal input'),
       h('p', { class: 'cap' }, 'Written by the author and approved with the brief, for the assets above only. Not on the shared document, and not in the spec for any other asset. Everyone signed in to this client can see it here.')); }
+  // ---- returned pieces: what an agent handed back, and its open questions
+  function loadReturns() { if (!S.cur) return; var id = S.cur.id; api('GET', '/briefs/' + encodeURIComponent(id) + '/returns').then(function (r) { if (S.cur && S.cur.id === id && r.s === 200) { S.rt.data = r.j; render(); } }); }
+  var RT_STATE = { pending: 'waiting for approval', approved: 'approved', rejected: 'not approved', retired: 'retired', gone: 'no longer in the harness' };
+  function rtSay(m) { S.rt.note = m; render(); }
+  function rtPost(path, body, ok) { return api('POST', '/briefs/' + encodeURIComponent(S.cur.id) + '/returns' + path, body).then(function (r) {
+    if (r.s === 409 && r.j && r.j.blocked) { // the conflict check held a brand answer: show why, and send it on only with a reason
+      var why = (r.j.checks || []).map(function (c) { var k = c.check || {}, m = k.model && k.model.reason ? k.model.reason : ''; return (m ? m + ' ' : '') + (k.code || []).map(function (x) { return x.message || x.rule || ''; }).filter(Boolean).join(' '); }).filter(Boolean).join(' ');
+      ask('The conflict check held this answer', 'Why send it for approval anyway?' + (why ? ' (' + why.slice(0, 200) + ')' : ''), 'Send for approval', function (reason) { rtPost(path, Object.assign({}, body, { acknowledge: reason }), ok); }); return; }
+    if (r.s !== 200) { rtSay((r.j && r.j.error) || 'Not done.'); return; } S.rt.note = ok || ''; loadReturns(); }); }
+  function rtQuestion(rt, q) {
+    var base = h('div', { class: 'rq' }, h('p', { style: 'margin:0 0 6px;font-weight:600' }, q.text));
+    if (q.status === 'answered_before') return h('div', { class: 'rq' }, h('p', { style: 'margin:0 0 4px;font-weight:600' }, q.text), h('p', { class: 'cap', style: 'margin:0' }, 'Already answered for this client (' + (q.via || 'earlier') + '): entry ' + q.entry + (q.entryStatus ? ', ' + (RT_STATE[q.entryStatus] || q.entryStatus) : '') + '.'));
+    if (q.status === 'dismissed') return h('div', { class: 'rq' }, h('p', { style: 'margin:0 0 4px;font-weight:600' }, q.text), h('p', { class: 'cap', style: 'margin:0' }, 'Set aside' + (q.reason ? ': ' + q.reason : '') + '.'));
+    if (q.status === 'answered') return h('div', { class: 'rq' }, h('p', { style: 'margin:0 0 4px;font-weight:600' }, q.text), h('p', { style: 'margin:0 0 4px' }, q.answer),
+      h('p', { class: 'cap', style: 'margin:0' }, q.scope === 'piece' ? 'Answered about this piece. It stays on this brief.' : 'Answered about the brand and proposed as ' + (q.targetLabel || 'an entry') + (q.entry ? ' (' + q.entry + ', ' + (RT_STATE[q.entryStatus] || q.entryStatus || 'waiting for approval') + ')' : '') + '. A person approves it in the harness.'));
+    var key = rt.id + ':' + q.id, d = S.rt.draft[key] = S.rt.draft[key] || { scope: q.hint || 'piece', answer: '', target: '' };
+    var tgt = h('select', { class: 'fld', 'aria-label': 'Where it belongs in the harness', onchange: function (e) { d.target = e.target.value; } }, h('option', { value: '' }, 'Choose where it belongs'), ((S.rt.data && S.rt.data.targets) || []).map(function (t) { return h('option', { value: t.key }, t.label); })); tgt.value = d.target;
+    var tgtBox = h('div', { style: 'margin-top:8px' }, tgt);
+    var scope = h('select', { class: 'fld', 'aria-label': 'This answer is about', onchange: function (e) { d.scope = e.target.value; tgtBox.style.display = d.scope === 'brand' ? '' : 'none'; hint.textContent = d.scope === 'brand' ? 'It will be proposed as a harness entry. Nothing is approved until a person approves it there.' : 'It stays on this brief and is not added to the harness.'; } }, h('option', { value: 'piece' }, 'About this piece'), h('option', { value: 'brand' }, 'About the brand')); scope.value = d.scope;
+    var hint = h('p', { class: 'cap', style: 'margin:6px 0 0' }, d.scope === 'brand' ? 'It will be proposed as a harness entry. Nothing is approved until a person approves it there.' : 'It stays on this brief and is not added to the harness.'); tgtBox.style.display = d.scope === 'brand' ? '' : 'none';
+    var box = h('textarea', { class: 'fld', rows: '2', 'aria-label': 'Your answer', placeholder: 'Your answer', oninput: function (e) { d.answer = e.target.value; } }); box.value = d.answer;
+    base.appendChild(h('div', { class: 'row', style: 'gap:12px;align-items:flex-start' }, h('div', { style: 'flex:1' }, box, hint), h('div', { style: 'min-width:220px' }, scope, tgtBox)));
+    base.appendChild(h('div', { class: 'row', style: 'margin-top:8px;gap:8px' }, h('button', { class: 'pill pri sm', type: 'button', onclick: function () { rtPost('/' + encodeURIComponent(rt.id) + '/questions/' + q.id, { scope: d.scope, answer: d.answer, target: d.target }, d.scope === 'brand' ? 'Proposed as a harness entry. Approve it in the harness when you are ready.' : 'Saved.'); } }, 'Save answer'),
+      h('button', { class: 'pill sm', type: 'button', onclick: function () { rtPost('/' + encodeURIComponent(rt.id) + '/questions/' + q.id, { scope: 'dismiss' }, 'Set aside.'); } }, 'Not a question')));
+    return base; }
+  function returnsTab() {
+    var D = S.rt.data, box = h('textarea', { class: 'fld', rows: '5', 'aria-label': 'What the agent returned', placeholder: 'Paste what the agent returned: a JSON object with text, entries_used, constraints_checked and open_questions', oninput: function (e) { S.rt.paste = e.target.value; } }); box.value = S.rt.paste;
+    var as = {}; S.cur.assets.forEach(function (a) { as[a.id] = a.title; }); var pick = h('select', { class: 'fld', 'aria-label': 'Asset it is for', onchange: function (e) { S.rt.asset = e.target.value; } }, S.cur.assets.map(function (a) { return h('option', { value: a.id }, a.title); })); pick.value = S.rt.asset || S.asset || (S.cur.assets[0] || {}).id;
+    var wrap = h('div', null, h('div', { class: 'card' }, h('h2', null, 'Returned pieces'),
+      h('p', { class: 'cap', style: 'margin:0 0 12px' }, 'When an agent finishes a piece from this brief\'s spec, paste what it returned. Robinson keeps the piece and what it says it checked, and lists its open questions so you answer each once. An answer about this piece stays on the brief. An answer about the brand is proposed as a harness entry, and a person approves it there.'),
+      box, h('div', { class: 'row', style: 'margin-top:8px;gap:8px' }, pick, h('button', { class: 'pill pri', type: 'button', onclick: function () { var j; try { j = JSON.parse(S.rt.paste); } catch (e) { rtSay('That is not JSON. Paste the object the agent returned.'); return; } if (!j || typeof j !== 'object' || Array.isArray(j)) { rtSay('Paste one JSON object.'); return; }
+        S.rt.paste = ''; rtPost('', Object.assign({}, j, { asset: j.asset || j.for_asset || pick.value }), 'Added.'); } }, 'Add returned piece'))));
+    if (S.rt.note) wrap.insertBefore(h('div', { class: 'banner', role: 'status' }, S.rt.note), wrap.firstChild);
+    if (!D) { wrap.appendChild(h('p', { class: 'cap' }, 'Loading.')); return wrap; }
+    if (!D.returns.length) wrap.appendChild(h('p', { class: 'cap' }, 'Nothing has been returned for this brief yet.'));
+    D.returns.forEach(function (rt) {
+      wrap.appendChild(h('div', { class: 'card' }, h('div', { class: 'bar' }, h('div', null, h('h2', { style: 'margin:0 0 4px' }, rt.title), h('p', { class: 'cap', style: 'margin:0' }, (as[rt.asset] || rt.assetTitle) + ' · ' + rt.by + ' · ' + new Date(rt.at).toLocaleString() + ' · ' + (rt.briefVersion ? 'brief version ' + rt.briefVersion : 'brief still a draft') + (rt.briefMoved ? ' (the brief has changed since)' : ''))),
+        rt.questions.some(function (q) { return q.status === 'answered'; }) ? null : h('div', { class: 'acts' }, h('button', { class: 'pill sm', type: 'button', onclick: function () { api('DELETE', '/briefs/' + encodeURIComponent(S.cur.id) + '/returns/' + encodeURIComponent(rt.id)).then(function (r) { if (r.s === 200) loadReturns(); else rtSay((r.j && r.j.error) || 'Not removed.'); }); } }, 'Remove'))),
+        h('details', { style: 'margin:12px 0' }, h('summary', { style: 'cursor:pointer;font-weight:600' }, 'The piece'), h('pre', { class: 'spec', style: 'margin-top:8px' }, rt.text)),
+        rt.entriesUsed.length ? h('div', { class: 'sec' }, h('p', { class: 'lab' }, 'Entries it says it used'), h('div', { class: 'chips' }, rt.entriesUsed.map(function (e) { return h('span', { class: 'ch', style: 'cursor:default' }, e.entry + (e.inBrief ? '' : ' (not cited by this brief)')); }))) : null,
+        rt.constraintsChecked.length ? h('div', { class: 'sec' }, h('p', { class: 'lab' }, 'What it says it checked'), rt.constraintsChecked.map(function (c) { return h('p', { class: 'cap', style: 'margin:0 0 4px' }, c.check + (c.result ? ': ' + c.result : '') + (c.note ? '. ' + c.note : '')); })) : null,
+        h('div', { class: 'sec' }, h('p', { class: 'lab' }, rt.questions.length ? 'Open questions' : 'No open questions'), rt.questions.map(function (q) { return rtQuestion(rt, q); }))));
+    });
+    return wrap; }
   function agents() {
     if (!S.cur) return h('div', { class: 'card' }, h('p', { class: 'cap' }, 'Save the brief to see its spec for agents.'));
     var as = S.cur.assets; S.asset = pickAsset(); if (!S.spec && S.asset) loadSpec();
@@ -253,8 +297,10 @@
     if (st === 'draft') { wrap.appendChild(h('div', { id: 'ready', role: 'status' })); paintReady(); }
     if (b && ((b.warnings && b.warnings.some(function (x) { return !x.overridden; })) || (b.exceptions && b.exceptions.length))) wrap.appendChild(rulesCard(b));
     if (b && st === 'draft' && b.draftNotes) wrap.appendChild(draftCard(b.draftNotes));
-    wrap.appendChild(h('div', { class: 'tabs', role: 'tablist' }, h('button', { class: 'tab' + (S.tab === 'brief' ? ' on' : ''), type: 'button', role: 'tab', onclick: function () { S.tab = 'brief'; render(); } }, 'Brief'), h('button', { class: 'tab' + (S.tab === 'agents' ? ' on' : ''), type: 'button', role: 'tab', onclick: function () { S.tab = 'agents'; render(); } }, 'For agents')));
+    wrap.appendChild(h('div', { class: 'tabs', role: 'tablist' }, h('button', { class: 'tab' + (S.tab === 'brief' ? ' on' : ''), type: 'button', role: 'tab', onclick: function () { S.tab = 'brief'; render(); } }, 'Brief'), h('button', { class: 'tab' + (S.tab === 'agents' ? ' on' : ''), type: 'button', role: 'tab', onclick: function () { S.tab = 'agents'; render(); } }, 'For agents'),
+      saved ? h('button', { class: 'tab' + (S.tab === 'returns' ? ' on' : ''), type: 'button', role: 'tab', onclick: function () { S.tab = 'returns'; loadReturns(); render(); } }, 'Returned pieces' + (S.rt && S.rt.data && S.rt.data.open ? ' (' + S.rt.data.open + ' open)' : '')) : null));
     if (S.tab === 'agents') { wrap.appendChild(agents()); return; }
+    if (S.tab === 'returns' && saved) { wrap.appendChild(returnsTab()); return; }
     wrap.appendChild(strategy(f)); wrap.appendChild(audience(f)); wrap.appendChild(execution(f)); wrap.appendChild(internal(f));
     if (b && b.history && b.history.length) wrap.appendChild(h('div', { class: 'hist' }, b.history.slice(-6).reverse().map(function (x) { return h('div', null, new Date(x.at).toLocaleString() + ' · ' + x.by + ' · ' + x.action + (x.note ? ' (' + x.note + ')' : '')); })));
   }

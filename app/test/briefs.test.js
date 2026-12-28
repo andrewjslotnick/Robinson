@@ -448,3 +448,80 @@ test('the readiness list is one function: what the server refuses Send for revie
   // a launch aimed at the whole company is still a gap
   assert.ok(BF.gaps({ type: 'product_launch', offering: { id: 'company' }, objective: 'x', keyMessages: ['#a'], proposition: { text: 'y', reasonToBelieve: '#a' }, cta: { action: 'z' }, audience: { who: [] }, assets: [{ title: 't', done: 'd' }] }, false, false).includes('the product being launched'));
 });
+
+test('returned pieces: open questions reach the author, a brand answer becomes a proposed entry that a person approves, and a repeat is marked, not raised again', async () => {
+  const ws = workspace('ca'), clear = async () => JSON.stringify({ verdict: 'none', against: [], confidence: 'high', reason: 'fake' }), was = judge; judge = clear;
+  try {
+    const made = await call('POST', '/briefs', Object.assign(brief(), { title: 'Returns test' })); assert.equal(made.s, 200, made.t); const bid = made.j.id, R = '/briefs/' + bid + '/returns', POSTS = made.j.assets[0].id, CARD = made.j.assets[1].id;
+    // the spec tells an agent how to hand its piece back
+    const spec = (await call('GET', '/briefs/' + bid + '/export/spec?asset=' + POSTS + '')).j; assert.match(spec.returns.submit_as, /open_questions/); assert.match(spec.returns.submit_as, /"about"/);
+    // a piece needs an asset of this brief and some text
+    assert.equal((await call('POST', R, { asset: 'nope', text: 'x' })).s, 400); assert.equal((await call('POST', R, { asset: POSTS, text: '  ' })).s, 400); assert.equal((await call('POST', R, 'not json')).s, 400);
+    const sent1 = await call('POST', R, { for_asset: POSTS, title: 'Draft posts', text: 'Denied claims fall when billing sees them first.', entries_used: [tags['narrative.positioning:approved'], '#ghost9'],
+      constraints_checked: [{ rule: 'No banned words', result: 'passed' }, { constraint: 'No competitor names', passed: false, note: 'Named one in post 2' }, 'Results disclaimer attached'],
+      open_questions: ['What is Brindle Shield?', { question: 'Which sender name goes on it?', about: 'piece' }, 'what is brindle shield', '   '] });
+    assert.equal(sent1.s, 200, sent1.t); const r1 = sent1.j;
+    assert.equal(r1.asset, POSTS); assert.equal(r1.questions.length, 2, 'blank and repeated questions are dropped'); assert.deepEqual(r1.questions.map(q => [q.id, q.status, q.hint]), [['q1', 'open', ''], ['q2', 'open', 'piece']]);
+    assert.deepEqual(r1.entriesUsed.map(e => [e.entry, e.inBrief]), [[tags['narrative.positioning:approved'], true], ['#ghost9', false]], 'an entry the brief does not cite is marked');
+    assert.deepEqual(r1.constraintsChecked, [{ check: 'No banned words', result: 'passed' }, { check: 'No competitor names', result: 'failed', note: 'Named one in post 2' }, { check: 'Results disclaimer attached' }], 'what the agent checked is kept with the piece');
+    const lst = (await call('GET', R)).j; assert.equal(lst.open, 2); assert.equal(lst.returns.length, 1); assert.ok(lst.targets.some(t => t.key === 'audience.questions') && lst.targets.some(t => t.key === 'p.o2.questions' && /New Product/.test(t.label)));
+    assert.equal(((await call('GET', '/briefs/' + (await call('POST', '/briefs', Object.assign(brief(), { title: 'Other brief' }))).j.id + '/returns')).j.returns).length, 0, 'returns belong to their own brief');
+    // about this piece: the answer stays on the brief, and is final
+    const pa = await call('POST', R + '/' + r1.id + '/questions/q2', { scope: 'piece', answer: 'Use the support desk name.' }); assert.equal(pa.s, 200); const q2 = pa.j.questions[1]; assert.deepEqual([q2.status, q2.scope, q2.answer, q2.by], ['answered', 'piece', 'Use the support desk name.', 'a@x.com']);
+    assert.equal((await call('POST', R + '/' + r1.id + '/questions/q2', { scope: 'piece', answer: 'Another answer.' })).s, 409, 'each question is answered once');
+    // about the brand: needs words and a place, then waits for approval
+    assert.equal((await call('POST', R + '/' + r1.id + '/questions/q1', { scope: 'brand', answer: 'ok' })).s, 400); assert.equal((await call('POST', R + '/' + r1.id + '/questions/q1', { scope: 'brand', answer: 'Brindle Shield is the denial prevention product.', target: 'proof.numbers' })).s, 400, 'only the listed places take an answer');
+    const before = (await ws.records()).length;
+    const ba = await call('POST', R + '/' + r1.id + '/questions/q1', { scope: 'brand', answer: 'Brindle Shield is the denial prevention product.', target: 'p.o2.questions' }); assert.equal(ba.s, 200, ba.t);
+    const q1 = ba.j.questions[0]; assert.deepEqual([q1.status, q1.scope, q1.target, q1.targetLabel], ['answered', 'brand', 'p.o2.questions', 'New Product: Questions']); assert.ok(q1.entry, 'the proposed entry is named'); assert.equal(q1.entryStatus, 'pending');
+    const rec = (await ws.records()).find(r => r.tag === q1.entry); assert.equal(rec.status, 'pending', 'nothing is approved by answering'); assert.equal(rec.name, 'What is Brindle Shield?'); assert.match(rec.wording, /denial prevention product/); assert.equal((await ws.records()).length, before + 1);
+    // the same question from another agent is marked, with the entry that answers it, instead of being raised again
+    const again = (await call('POST', R, { asset: CARD, text: 'Battlecard draft.', open_questions: ['What is Brindle Shield?', 'Who signs the email?'] })).j;
+    assert.deepEqual(again.questions.map(q => [q.status, q.entry || null, q.via || null]), [['answered_before', q1.entry, 'earlier answer'], ['open', null, null]]);
+    assert.equal((await call('GET', R)).j.open, 1, 'both of the first piece\'s questions are answered; of the second, the repeat is settled and one is open');
+    // approving the entry is the normal harness path; once approved, a repeat points at an approved entry
+    await ws.put('records', String(rec.tag).replace(/^#/, ''), Object.assign({}, rec, { status: 'approved', approvedAt: new Date().toISOString() }));
+    assert.equal((await call('GET', R)).j.returns.find(x => x.id === r1.id).questions[0].entryStatus, 'approved');
+    // a flagged answer is held until a reason is given, and nothing is written meanwhile
+    judge = async () => JSON.stringify({ verdict: 'contradicts', against: [tags['narrative.positioning:approved']], confidence: 'high', reason: 'fake', quote_new: 'x', quote_stored: 'y' });
+    const n0 = (await ws.records()).length, held = await call('POST', R + '/' + again.id + '/questions/q2', { scope: 'brand', answer: 'The sales director signs it.', target: 'audience.questions' });
+    assert.equal(held.s, 409); assert.equal(held.j.blocked, true); assert.equal((await ws.records()).length, n0, 'nothing is written while held');
+    assert.equal(((await call('GET', R)).j.returns.find(x => x.id === again.id).questions[1]).status, 'open', 'the question stays open');
+    const ack = await call('POST', R + '/' + again.id + '/questions/q2', { scope: 'brand', answer: 'The sales director signs it.', target: 'audience.questions', acknowledge: 'Checked with sales; it is a different claim.' }); assert.equal(ack.s, 200, ack.t); assert.equal((await ws.records()).length, n0 + 1);
+    // not a real question
+    judge = clear; const more = (await call('POST', R, { asset: POSTS, text: 'More posts.', open_questions: ['Anything else?'] })).j;
+    const dis = await call('POST', R + '/' + more.id + '/questions/q1', { scope: 'dismiss', reason: 'Not a question.' }); assert.equal(dis.j.questions[0].status, 'dismissed');
+    assert.equal((await call('POST', R + '/' + more.id + '/questions/q1', { scope: 'nonsense' })).s, 409, 'a settled question cannot be reopened');
+    assert.equal((await call('POST', R + '/' + more.id + '/questions/q9', { scope: 'piece', answer: 'x y z' })).s, 404);
+    // a piece with answers stays; one without can be removed
+    assert.equal((await call('DELETE', R + '/' + r1.id)).s, 409); const fresh = (await call('POST', R, { asset: POSTS, text: 'Pasted by mistake.' })).j; assert.equal((await call('DELETE', R + '/' + fresh.id)).s, 200);
+    // another client's member cannot reach it
+    assert.equal((await call('GET', R, null, 'b@x.com')).s, 403);
+    // the entry log records who answered what
+    const log = (await call('GET', '/log')).j; assert.ok(log.some(l => l.action === 'return-question-answered' && l.entry === q1.entry && l.by === 'a@x.com'));
+  } finally { judge = was; }
+});
+
+test('a brand answer is added as one new pending record and touches nothing approved, even where approvals differ item to item', async () => {
+  const { plan } = require('../src/returns'), RR = require('../logic/records'), now = '2026-12-28T10:00:00Z';
+  await require('../src/seed').seed('ghseed', path.join(__dirname, '../seed/grain_house_data')); const all = await workspace('ghseed').all('records'), snapshot = JSON.stringify(all);
+  const key = 'narrative.descriptions', item = { name: 'What is Product Marketing?', description: 'It turns approved facts into campaigns.' };
+  // Grain House's descriptions list has a pending list that leaves one approved item out, and each approved item carries its own approval details.
+  // Appending through the whole-list merge used to turn the new item into an edit of the Copyright notice and rewrite the others' approvals.
+  const live = all.filter(r => r.legacy && r.legacy.key === key && r.status === 'approved'); assert.ok(live.length >= 5 && live.some(r => r.legacy.pend) && live.some(r => !r.legacy.pend), 'the seed has the awkward shape this guards');
+  const one = plan(all, key, item, 'a@x.com', now); assert.ok(one.record && !one.error, one.error);
+  assert.deepEqual([one.record.status, one.record.name, one.record.wording, one.record.legacy.key, one.record.legacy.liveIdx == null, typeof one.record.legacy.pendPos], ['pending', item.name, item.description, key, true, 'number']);
+  assert.ok(!all.some(r => r.tag === one.record.tag), 'a new tag'); assert.equal(JSON.stringify(all), snapshot, 'planning writes nothing');
+  // a person approving it later works on that record alone
+  const ap = RR.approveRecord(all.concat([one.record]), one.record.tag, 'a@x.com', now, '2027-06-28'); assert.ok(ap.changed && ap.changed.length === 1 && ap.changed[0].status === 'approved' && ap.changed[0].legacy.liveIdx === live.length);
+  // the same question as an item already there adds nothing
+  assert.match(plan(all, key, { name: live[0].name, description: 'x' }, 'a@x.com', now).error, /already/);
+  // a second answer in the same list gets its own tag and its own place after the first
+  const two = plan(all.concat([one.record]), key, { name: 'Who is it for?', description: 'Small teams.' }, 'a@x.com', now); assert.ok(two.record, two.error);
+  assert.notEqual(two.record.tag, one.record.tag); assert.ok(two.record.legacy.pendPos > one.record.legacy.pendPos);
+  // a staged change on an approved item does not stop an answer, and is not touched
+  const staged = JSON.parse(JSON.stringify(all)); const t = staged.find(r => r.legacy && r.legacy.key === key && r.status === 'approved'); t.legacy.pend = { state: 'change', pos: 0, item: { name: t.name, wording: 'Something else.' } };
+  const withStaged = plan(staged, key, item, 'a@x.com', now); assert.ok(withStaged.record, withStaged.error);
+  // lists that hold no items yet work too
+  const empty = plan([], 'audience.questions', item, 'a@x.com', now); assert.ok(empty.record, empty.error); assert.equal(empty.record.legacy.key, 'audience.questions');
+});

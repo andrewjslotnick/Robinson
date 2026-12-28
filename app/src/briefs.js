@@ -8,7 +8,7 @@ const crypto = require('crypto');
 const { approvedMap, brandRules, brandGuidance, guidanceCount, slug } = require('./exports');
 const rulesMod = require('./brief_rules');
 const BF = require('../public/brief_fields');
-const checklink = require('./checklink');
+const checklink = require('./checklink'), returns = require('./returns');
 // Whether an agent may reword an approved entry. Stored apart from the entry (meta, one row per entry) so rebuilding records never loses it.
 const USES = ['verbatim', 'may_adapt'], useId = tag => 'use-' + String(tag).replace(/^#/, '');
 async function usesOf(ws) { const m = new Map(); for (const d of await ws.docs('meta')) if (String(d.id).startsWith('use-') && d.data && USES.includes(d.data.use)) m.set(d.data.tag, d.data.use); return m; }
@@ -254,7 +254,7 @@ async function specFor(ws, who, id, q, origin) {
     approval: ready ? { by: b.approvedBy, at: b.approvedAt, self_approved: !!b.createdBy && b.approvedBy === b.createdBy } : undefined,
     asset: Object.assign({ id: a.id, kind: a.kind, visibility: a.visibility, title: a.title }, Object.keys(deliverable).length ? { deliverable } : {}, { done: a.done }), anchor: b.anchor,
     internal_inputs: b.internalInputs.filter(x => x.approvedFor.includes(a.id)).map(x => ({ kind: 'author_instruction', label: 'INTERNAL ONLY', approved_for: x.approvedFor, not_approved_for: others, text: x.text })),
-    returns: { per_piece: ['text', 'entries_used', 'constraints_checked', 'open_questions'], mark_output: a.visibility === 'internal' || b.internalInputs.some(x => x.approvedFor.includes(a.id)) ? 'internal only' : undefined, submit_as: 'draft piece linked to this brief' }
+    returns: { per_piece: ['text', 'entries_used', 'constraints_checked', 'open_questions'], mark_output: a.visibility === 'internal' || b.internalInputs.some(x => x.approvedFor.includes(a.id)) ? 'internal only' : undefined, submit_as: 'Return one JSON object with text, entries_used, constraints_checked and open_questions, and give it to the brief author, who adds it to this brief in Robinson. Ask a question only when this spec does not answer it, and mark each as about the piece or about the brand: {"question": "...", "about": "piece" | "brand"}.' }
   };
   if (q.get('download') === '1') await ws.put('meta', 'export-' + Date.now().toString(36) + '-' + crypto.randomBytes(2).toString('hex'), { kind: 'brief-spec', at: spec.as_of, by: who, brief: id, asset: a.id }); // previewing is not an export
   return { status: 200, body: JSON.parse(JSON.stringify(spec)), download: slug(b.title) + '-' + a.id + '-spec.json' };
@@ -265,6 +265,7 @@ async function handle(ws, who, method, parts, d, q, origin, opts) { // parts: pa
   const id = parts[0] && decodeURIComponent(parts[0]), act = parts[1];
   if (!id) return method === 'GET' ? list(ws) : method === 'POST' ? create(ws, who, d) : bad('method not allowed', 405);
   if (!act) return method === 'GET' ? get(ws, id) : method === 'PUT' ? edit(ws, who, id, d) : bad('method not allowed', 405);
+  if (act === 'returns') { const b = await load(ws, id); if (!b) return bad('No such brief.', 404); return returns.handle(ws, who, b, method, parts.slice(2), d, opts, { offerings }); }
   if (method === 'POST' && act === 'submit') return submit(ws, who, id, d, opts);
   if (method === 'POST' && act === 'review') return review(ws, who, id, d, opts);
   if (method === 'GET' && act === 'export' && parts[2] === 'document') return documentHtml(ws, who, id, q, origin);
