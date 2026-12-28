@@ -18,14 +18,15 @@
     .then(function (r) { if (r.status === 401) { location.replace('/signin?next=' + encodeURIComponent(location.pathname + location.search + location.hash)); throw new Error('signed out'); }
       return r.text().then(function (t) { var j = null; try { j = JSON.parse(t); } catch (e) {} return { s: r.status, j: j, t: t, r: r }; }); }); }
   var say = function (m) { S.msg = m; render(); };
-  var blank = function () { return { title: '', type: 'product_launch', offering: null, objective: '', keyMessages: [], proof: [], competitors: [], cta: { action: '', pointsTo: null }, doNot: '', audience: { who: [], event: '' }, anchor: null, assets: [], linked: [], internalInputs: [] }; };
+  var blank = function () { return { title: '', type: 'product_launch', offering: null, objective: '', proposition: { text: '', reasonToBelieve: null }, keyMessages: [], proof: [], competitors: [], cta: { action: '', pointsTo: null }, doNot: '', audience: { who: [], event: '' }, anchor: null, assets: [], linked: [], internalInputs: [] }; };
   var INTERNAL_KINDS = ['battlecard', 'rep_training_note'];
   var RULE_INPUTS = ['voice.summary', 'voice.principles', 'voice.tone', 'voice.mechanics', 'voice.words', 'off.never'];
   var ruleLine = function () { var n = S.approved.filter(function (e) { return RULE_INPUTS.indexOf(e.input) > -1; }).length, d = S.approved.some(function (e) { return e.input === 'off.results'; });
     return n ? n + ' approved voice and compliance ' + (n === 1 ? 'entry' : 'entries') + ' for ' + S.name + (d ? ' and its results disclaimer' : '') + ' apply to every asset.' : d ? 'The approved results disclaimer for ' + S.name + ' applies to every asset. No voice or compliance entries are approved yet.' : 'No voice or compliance entries are approved for ' + S.name + ' yet, so no wording rules apply.'; };
   var copyOf = function (b) { var f = JSON.parse(JSON.stringify(b)); ['id', 'status', 'storedStatus', 'changed', 'cited', 'version', 'history', 'review', 'builtOn', 'createdAt', 'createdBy', 'updatedAt', 'approvedAt', 'approvedBy'].forEach(function (k) { delete f[k]; }); return f; };
   var entry = function (t) { return S.approved.filter(function (e) { return e.tag === t; })[0] || (S.cur && S.cur.cited && S.cur.cited[t] && Object.assign({ tag: t }, S.cur.cited[t])) || { tag: t, name: t, wording: '' }; };
-  var edit = function (fn) { fn(); S.dirty = true; S.msg = ''; };
+  // The reason to believe must stay one of the brief's own key messages or proof, so it is cleared when the entry it points to is taken out.
+  var edit = function (fn) { fn(); var f = S.f, p = f && f.proposition; if (p && p.reasonToBelieve && f.keyMessages.indexOf(p.reasonToBelieve) < 0 && f.proof.indexOf(p.reasonToBelieve) < 0) p.reasonToBelieve = null; S.dirty = true; S.msg = ''; };
 
   // ---- load
   function boot() {
@@ -126,8 +127,16 @@
     return h('div', { class: 'sec' }, h('p', { class: 'lab' }, label), field ? h('p', { class: 'cap', style: 'margin:0 0 8px' }, BF.FIELDS[field].question) : null, tags.map(function (t) { var e = entry(t);
       return h('div', { class: 'ent' }, h('div', null, h('b', null, e.name || e.wording), h('div', { class: 'm' }, (e.input ? labelOf(e) + (field && BF.fits(field, e.input, scope().type) && !BF.allows(field, e, scope()) ? ' (not this brief\'s product)' : '') + (e.name && e.wording ? '. ' : '') : '') + (e.name && e.wording ? e.wording.slice(0, 200) : '')) ),
         h('div', { class: 'use' }, useSel(e)),
+        field === 'keyMessages' && tags.length > 1 ? h('div', { class: 'mv' }, [['\u2191', -1, 'Move up'], ['\u2193', 1, 'Move down']].map(function (m) { var i = tags.indexOf(t), j = i + m[1]; return h('button', { class: 'x', type: 'button', 'aria-label': m[2] + ': ' + t, disabled: j < 0 || j >= tags.length, onclick: function () { edit(function () { var n = tags.slice(); n.splice(j, 0, n.splice(i, 1)[0]); setTags(n); }); render(); } }, m[0]); })) : null,
         h('button', { class: 'x', type: 'button', 'aria-label': 'Remove ' + t, onclick: function () { edit(function () { setTags(tags.filter(function (x) { return x !== t; })); }); render(); } }, '×')); }),
       h('button', { class: 'pill sm', type: 'button', onclick: function () { pickEntries(tags, function (n) { edit(function () { setTags(n); }); render(); }, field); } }, tags.length ? 'Change ' + label.toLowerCase() : BF.FIELDS[field].choose)); }
+  // The one argument every asset makes. The reason to believe is picked from this brief's own key messages and proof, never typed.
+  function proposition(f) {
+    f.proposition = f.proposition || { text: '', reasonToBelieve: null }; var p = f.proposition, pool = f.keyMessages.concat(f.proof).filter(function (t, i, a) { return a.indexOf(t) === i; });
+    var s = h('select', { class: 'fld', 'aria-label': 'Reason to believe', onchange: function (e) { edit(function () { p.reasonToBelieve = e.target.value || null; }); render(); } }, [h('option', { value: '' }, pool.length ? 'Choose the entry that backs it' : 'Choose key messages or proof first')].concat(pool.map(function (t) { var e = entry(t); return h('option', { value: t }, (e.name || e.wording || t).slice(0, 90)); })));
+    s.value = p.reasonToBelieve || ''; if (!pool.length) s.disabled = true;
+    return h('div', { class: 'sec' }, h('p', { class: 'lab' }, 'The one thing to say'), h('p', { class: 'cap', style: 'margin:0 0 8px' }, 'One sentence in plain words: the idea every asset makes, not the headline. The writer still writes the copy.'),
+      area(p.text, function (v) { p.text = v; }, 'For example: reviews now take weeks, not quarters'), h('p', { class: 'lab', style: 'margin-top:12px' }, 'Reason to believe'), s); }
   function sel(opts, v, on, label) { var s = h('select', { class: 'fld', 'aria-label': label, onchange: function (e) { edit(function () { on(e.target.value); }); render(); } }, Object.keys(opts).map(function (k) { return h('option', { value: k }, Array.isArray(opts[k]) ? opts[k][0] : opts[k]); })); s.value = v; return s; }
 
   // A product with nothing approved under it gives agents nothing to go on.
@@ -146,7 +155,8 @@
         noEntries(f),
         area(f.objective, function (v) { f.objective = v; }, 'What this should achieve for the business')),
       f.type === 'competitive_response' ? entryList(f.competitors || [], function (t) { f.competitors = t; }, 'Comparison set', 'competitors') : null,
-      entryList(f.keyMessages, function (t) { f.keyMessages = t; }, 'Key messages', 'keyMessages'), entryList(f.proof, function (t) { f.proof = t; }, 'Proof', 'proof'),
+      proposition(f),
+      entryList(f.keyMessages, function (t) { f.keyMessages = t; }, 'Supporting key messages', 'keyMessages'), entryList(f.proof, function (t) { f.proof = t; }, 'Proof', 'proof'),
       h('div', { class: 'sec' }, h('p', { class: 'lab' }, 'Call to action'), fld(f.cta.action, function (v) { f.cta.action = v; }, 'The action, in the words you want used'),
         h('div', { class: 'row', style: 'margin-top:8px' }, sel({ link: 'Sends them to a link', entry: 'Sends them to an approved call to action or contact', asset: 'Sends them to one of this brief\'s assets' }, pt.kind, function (v) { f.cta.pointsTo = { kind: v, value: '' }; }, 'Points to'), target)),
       h('div', { class: 'sec' }, h('p', { class: 'lab' }, 'Do not say · optional'), area(f.doNot, function (v) { f.doNot = v; }, 'Anything this brief must avoid, beyond the client wording rules')));

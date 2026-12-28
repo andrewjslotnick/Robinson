@@ -70,7 +70,9 @@ async function draft(ws, who, b, opts) {
   const assets = (Array.isArray(j.assets) ? j.assets : []).filter(x => x && typeof x === 'object' && nz(x.title)).slice(0, 8)
     .map(x => ({ kind: briefs.KINDS[x.kind] ? x.kind : 'other', title: nz(x.title), visibility: briefs.VIS[x.visibility] ? x.visibility : briefs.INTERNAL_KINDS.includes(x.kind) ? 'internal' : 'public', done: nz(x.done) }));
   const request1 = request.slice(0, 200), title = nz(j.title).slice(0, 140) || 'Brief: ' + request1.slice(0, 80);
-  const value = { title, type, offering, objective: nz(j.objective), keyMessages: keep(j.keyMessages, 'key messages', 'keyMessages'), proof: keep(j.proof, 'proof', 'proof'), cta: { action: nz(c.action), pointsTo },
+  const km = keep(j.keyMessages, 'key messages', 'keyMessages'), pr = keep(j.proof, 'proof', 'proof'), pj = j.proposition && typeof j.proposition === 'object' ? j.proposition : {}, ptag = nz(pj.reasonToBelieve);
+  const proposition = { text: nz(pj.text).slice(0, 300), reasonToBelieve: km.concat(pr).includes(ptag) ? ptag : null };
+  const value = { title, type, offering, objective: nz(j.objective), proposition, keyMessages: km, proof: pr, cta: { action: nz(c.action), pointsTo },
     doNot: nz(j.doNot), audience: { who: keep(a.who, 'audience', 'audience'), event }, anchor, assets, linked: [], internalInputs: [] };
 
   // The model may not use a word the client bans. It is reported, not rewritten: a person decides what to do about it.

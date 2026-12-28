@@ -27,7 +27,7 @@ const SYSTEM = [
 function fields(b) {
   const out = [];
   const add = (key, label, text, claim) => { text = nz(text); if (text) out.push({ key, label, text, claim: !!claim }); };
-  add('brief.title', 'The brief title', b.title, 1); add('brief.objective', 'The business objective', b.objective, 1);
+  add('brief.title', 'The brief title', b.title, 1); add('brief.objective', 'The business objective', b.objective, 1); add('brief.proposition', 'The one thing to say', b.proposition && b.proposition.text, 1);
   add('brief.cta', 'The call to action', b.cta && b.cta.action, 1); add('brief.event', 'The compelling event', b.audience && b.audience.event, 1);
   add('brief.anchor', 'The anchor asset', b.anchor && b.anchor.title, 1);
   for (const a of b.assets || []) { add('asset.' + a.id + '.title', 'The title of asset "' + a.title + '"', a.title, 1); add('asset.' + a.id + '.done', 'The done condition of asset "' + a.title + '"', a.done); }

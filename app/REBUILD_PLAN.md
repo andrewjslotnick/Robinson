@@ -105,6 +105,8 @@ Open: the first output to ship (brand context pack versus brief); whether the fi
 
 ## Deployed versions (production, newest first)
 
+- (pending) Fix 12: `strategy.proposition` (the one thing to say plus a reason to believe picked from the brief's own entries) and numbered `key_messages`; required before review; checked like any author field; the form, the people document and Draft a brief carry it. 167 tests; browser check. Not deployed. Existing briefs have no proposition and will need one at their next review.
+
 - (pending) Fix 14: `use` (verbatim or may adapt) on every cited entry in the spec, with defaults by entry kind and a per-entry selector in the brief form. 166 tests; browser check of the selector. The spec carries `use_values` explaining each value. Not deployed.
 
 - (pending) Fix 13: `precedence` and `on_conflict` in every spec. 165 tests. Not deployed. Decided with Andrew on Dec 28: an override does not let an agent use the overridden text; the higher rule wins.

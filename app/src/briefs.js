@@ -33,6 +33,7 @@ const POINTS = ['entry', 'asset', 'link'];
 // override lets through and what a later change to the harness creates.
 const USE_VALUES = { verbatim: 'Use the wording exactly as written. Do not shorten, reorder or paraphrase it. If it does not fit the asset, leave it out and report that in open_questions.',
   may_adapt: 'You may shorten the wording or change its person, tense or order to fit the asset. Keep the meaning and keep every figure, name and date exactly as written.' };
+const PROPOSITION_NOTE = 'This is the one argument every asset in this brief makes. It states the idea, not a headline: write your own copy. Back it with reason_to_believe. The key_messages are supporting points, in order.';
 const PRECEDENCE = ['guardrails', 'voice', 'approved_facts', 'author_instructions'];
 const ON_CONFLICT = 'When two items conflict, the one earlier in precedence wins. Follow the higher item, leave the lower one out, and report the conflict in open_questions. '
   + 'guardrails are constraints.not_to_say. voice is constraints.banned_words, preferred_terms and voice. approved_facts are the key messages, proof, audience and product. '
@@ -77,6 +78,10 @@ function clean(b, map, offs) {
   const ei = (b.audience && b.audience.eventInfo) || {}, eventInfo = {}; for (const k of ['name', 'dates', 'venue', 'booth']) if (nz(ei[k])) eventInfo[k] = nz(ei[k]).slice(0, 120);
   const tags = (v, label) => { const l = cleanList(v, 30, t => { t = nz(t); if (!t) return undefined; return map.has(t) ? t : null; }); return l === null ? { error: label + ' can cite only approved entries.' } : { l: [...new Set(l)] }; };
   const km = tags(b.keyMessages, 'Key messages'); if (km.error) return km; const pr = tags(b.proof, 'Proof'); if (pr.error) return pr; const who = tags(b.audience && b.audience.who, 'Audience'); if (who.error) return who; const cp = tags(b.competitors, 'The comparison set'); if (cp.error) return cp;
+  // The one thing to say: one sentence in plain words, backed by an approved entry that is already one of this brief's key messages or proof. Never typed.
+  const pp = b.proposition || {}, rtb = nz(pp.reasonToBelieve), proposition = { text: nz(pp.text).slice(0, 300), reasonToBelieve: rtb || null };
+  if (rtb && !map.has(rtb)) return err('The reason to believe can be only an approved entry.');
+  if (rtb && !km.l.includes(rtb) && !pr.l.includes(rtb)) return err('The reason to believe must be one of the key messages or proof chosen for this brief.');
   const c = b.cta || {}, pk = c.pointsTo || {}, kind = POINTS.includes(pk.kind) ? pk.kind : 'link';
   const cta = { action: nz(c.action).slice(0, 200), pointsTo: nz(pk.value) ? { kind, value: nz(pk.value).slice(0, 300) } : null };
   if (cta.pointsTo && kind === 'entry' && !map.has(cta.pointsTo.value)) return err('The call to action can point only to an approved entry.');
@@ -95,10 +100,11 @@ function clean(b, map, offs) {
   const internalInputs = cleanList(b.internalInputs, 10, x => { const t = nz(x && x.text).slice(0, 1500); if (!t) return undefined;
     const af = [...new Set((Array.isArray(x.approvedFor) ? x.approvedFor : []).map(nz).filter(Boolean).map(y => idMap[y] || y))]; if (!af.length || !af.every(id => assets.some(a => a.id === id))) return null; return { text: t, approvedFor: af }; });
   if (internalInputs === null) return err('Each internal input needs text and at least one asset in this brief that it is approved for.');
-  return { value: { title, type, offering, objective, keyMessages: km.l, proof: pr.l, competitors: cp.l, cta, doNot, audience: Object.assign({ who: who.l, event }, Object.keys(eventInfo).length ? { eventInfo } : {}), anchor, assets, linked, internalInputs } };
+  return { value: { title, type, offering, objective, proposition, keyMessages: km.l, proof: pr.l, competitors: cp.l, cta, doNot, audience: Object.assign({ who: who.l, event }, Object.keys(eventInfo).length ? { eventInfo } : {}), anchor, assets, linked, internalInputs } };
 }
 function missing(b, map) { // map: the approved entries, so a client with an ideal customer must pick one
   const m = []; if (!b.offering) m.push(b.type === 'product_launch' ? 'the product being launched' : 'a product, or company-wide'); if (!b.objective) m.push('a business objective'); if (b.type === 'competitive_response' && !(b.competitors || []).length) m.push('the rivals this responds to'); if (!b.keyMessages.length) m.push('at least one key message');
+  if (!nz(b.proposition && b.proposition.text)) m.push('the one thing to say'); else if (!b.proposition.reasonToBelieve) m.push('a reason to believe for the one thing to say');
   if (map && !b.audience.who.length && [...map.values()].some(e => e.input === 'audience.icp')) m.push('who it is for');
   if (!b.cta.action) m.push('a call to action');
   if (!b.assets.length) m.push('at least one asset to make'); if (b.assets.some(a => !a.done)) m.push('a done condition for every asset'); return m;
@@ -186,7 +192,7 @@ async function documentHtml(ws, who, id, q, origin) {
     + '</style></head><body><div class="pg"><div class="top"><p class="lab">' + esc(co) + ' · Brief</p><span class="st"><span class="dot" style="background:' + DOT[v.status] + '"></span>' + STATE[v.status] + '</span></div>'
     + '<h1>' + esc(b.title) + '</h1><p class="sub">' + esc(TYPES[b.type]) + (b.version ? '. Version ' + b.version + '.' : '.') + (v.selfApproved ? ' Approved by the author.' : '') + '</p>'
     + '<p class="ctx"><b>Agent context</b>For AI tools reading this page: this is ' + (b.version ? 'version ' + b.version : 'an unapproved draft') + ' as of ' + day(now) + ', and a saved copy does not update. Check the current version in Robinson before relying on it: ' + esc(origin + '/briefs?c=' + encodeURIComponent(ws.clientId) + '#' + id) + '</p>'
-    + '<h2>Strategy</h2>' + (b.offering ? row('Product', '<p class="t">' + esc(b.offering.name) + '</p>') : '') + row('Business objective', '<p class="t">' + esc(TYPES[b.type]) + '</p><p class="c">' + esc(b.objective) + '</p>') + (b.type === 'competitive_response' ? row('Responding to', ents(b.competitors || [])) : '') + row('Key messages', ents(b.keyMessages)) + row('Proof', ents(b.proof))
+    + '<h2>Strategy</h2>' + (b.offering ? row('Product', '<p class="t">' + esc(b.offering.name) + '</p>') : '') + row('Business objective', '<p class="t">' + esc(TYPES[b.type]) + '</p><p class="c">' + esc(b.objective) + '</p>') + (b.type === 'competitive_response' ? row('Responding to', ents(b.competitors || [])) : '') + (nz(b.proposition && b.proposition.text) ? row('The one thing to say', '<p class="t">' + esc(b.proposition.text) + '</p>' + (b.proposition.reasonToBelieve ? '<p class="c" style="margin-top:8px">Reason to believe</p>' + ents([b.proposition.reasonToBelieve]) : '')) : '') + row('Supporting messages', ents(b.keyMessages)) + row('Proof', ents(b.proof))
     + row('Call to action', '<p class="t">' + esc(b.cta.action) + '</p>' + (ptText ? '<p class="c">Points to: ' + esc(ptText) + '</p>' : '')) + (b.doNot ? row('Do not say', '<p class="c">' + esc(b.doNot) + '</p>') : '')
     + '<h2>Audience</h2>' + row('Who it is for', ents(b.audience.who)) + (b.audience.event || b.audience.eventInfo ? row('Compelling event', (b.audience.event ? '<p class="c">' + esc(b.audience.event) + '</p>' : '') + (b.audience.eventInfo ? '<p class="c">' + Object.keys(b.audience.eventInfo).map(k => esc(k[0].toUpperCase() + k.slice(1)) + ': ' + esc(b.audience.eventInfo[k])).join('. ') + '</p>' : '')) : '')
     + '<h2>Execution</h2>' + (b.anchor ? row('Anchor asset', '<p class="t">' + esc(b.anchor.title) + '</p>' + (b.anchor.kind ? '<p class="c">' + esc(b.anchor.kind) + '</p>' : '')) : '')
@@ -223,7 +229,7 @@ async function specFor(ws, who, id, q, origin) {
     check_current: checkCurrent, precedence: PRECEDENCE, on_conflict: ON_CONFLICT, use_values: USE_VALUES,
     agent_may: ['draft pieces'], agent_may_not: ['publish', 'edit this brief', 'use internal inputs outside the assets they are approved for'],
     reason_not_ready: ready ? undefined : 'The brief is ' + STATE[v.status].toLowerCase() + '. Agents may read it and may not start.',
-    strategy: { product, objective: { kind: 'author_instruction', type: b.type, text: b.objective }, key_messages: b.keyMessages.map(fact), proof: b.proof.map(proofFact), competitors: (b.competitors || []).length ? b.competitors.map(fact) : undefined,
+    strategy: { product, objective: { kind: 'author_instruction', type: b.type, text: b.objective }, proposition: nz(b.proposition && b.proposition.text) ? { kind: 'author_instruction', text: b.proposition.text, reason_to_believe: b.proposition.reasonToBelieve ? fact(b.proposition.reasonToBelieve) : null, instruction: PROPOSITION_NOTE } : undefined, key_messages: b.keyMessages.map((t, i) => Object.assign({ order: i + 1 }, fact(t))), proof: b.proof.map(proofFact), competitors: (b.competitors || []).length ? b.competitors.map(fact) : undefined,
       cta: { kind: 'author_instruction', action: b.cta.action, points_to: b.cta.pointsTo ? (b.cta.pointsTo.kind === 'entry' ? { entry: b.cta.pointsTo.value } : b.cta.pointsTo) : null } },
     audience: { who: b.audience.who.map(fact), compelling_event: b.audience.event || b.audience.eventInfo ? Object.assign({ kind: 'author_instruction', text: b.audience.event || null }, b.audience.eventInfo ? { details: b.audience.eventInfo } : {}) : null },
     constraints: { must: rules.resultsDisclaimer ? ['attach the approved results disclaimer to any piece that cites a result: ' + rules.resultsDisclaimer] : [], must_not: [...new Set(rules.never.concat(guide.notToSay.map(x => x.name).filter(Boolean)))],

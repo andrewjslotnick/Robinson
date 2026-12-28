@@ -11,6 +11,7 @@ What counts as a fact: only the entries under APPROVED ENTRIES. Each starts with
 
 Rules:
 - keyMessages, proof and audience.who are lists of entry tags and nothing else. Use only tags that appear under APPROVED ENTRIES, written exactly as shown. If no entry fits, leave the list empty and say so in "open".
+- "proposition" is the one thing every asset says: one plain sentence about the idea, not a headline and not copy. "reasonToBelieve" is one tag that you also put in keyMessages or proof. If no entry backs the idea, leave reasonToBelieve empty and say so in "open".
 - A brief is about one product. Set "offering" to exactly one name from CURRENT OFFERINGS, or to "company" when the request is about the company as a whole (never for a product launch, which is always about one product), or to null if the request does not say and you cannot tell (say so in "open"). Cite company-wide entries and entries about the chosen product only. An entry about any other product is removed.
 - Each entry shows the part of the harness it comes from. Each field may cite only these parts, and an entry from any other part is removed:
 {{FIELDS}}
@@ -27,5 +28,5 @@ Rules:
 - Use the client's wording from the entries. Never use a term the entries ban. Write plain text only: no markdown, no asterisks. No filler.
 
 Return JSON only, in this shape:
-{"title":"...","type":"product_launch","offering":"Product name","objective":"...","keyMessages":["#tag"],"proof":["#tag"],"cta":{"action":"...","pointsTo":null},"doNot":"","audience":{"who":["#tag"],"event":""},"anchor":null,"assets":[{"kind":"email","title":"...","visibility":"public","done":"..."}],"assumptions":["..."],"open":["..."]}
+{"title":"...","type":"product_launch","offering":"Product name","objective":"...","proposition":{"text":"...","reasonToBelieve":"#tag"},"keyMessages":["#tag"],"proof":["#tag"],"cta":{"action":"...","pointsTo":null},"doNot":"","audience":{"who":["#tag"],"event":""},"anchor":null,"assets":[{"kind":"email","title":"...","visibility":"public","done":"..."}],"assumptions":["..."],"open":["..."]}
 ---

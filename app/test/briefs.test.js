@@ -33,6 +33,7 @@ const call = async (method, p, b, who = 'a@x.com', client = 'ca') => { const c =
   const r = await fetch(base + '/api/clients/' + client + p, { method, headers: { cookie: c, 'content-type': 'application/json' }, body: method === 'GET' ? undefined : JSON.stringify(b || {}) });
   const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch (e) {} return { s: r.status, j, t, h: r.headers }; };
 const brief = () => ({ title: 'Denial Shield launch', type: 'product_launch', offering: { id: 'p.o2' }, objective: 'Get hospital leaders to evaluate Denial Shield.',
+  proposition: { text: 'Hospital leaders can see which denials are avoidable.', reasonToBelieve: tags['narrative.positioning:approved'] },
   keyMessages: [tags['narrative.positioning:approved']], proof: [tags['proof.numbers:approved']], cta: { action: 'Book a walkthrough', pointsTo: { kind: 'link', value: 'https://example.com/demo' } },
   doNot: 'Do not mention pricing.', audience: { who: [], event: 'Budgets are set in January.' }, anchor: { title: 'Product demo video', kind: 'video' },
   assets: [{ id: 'posts', kind: 'social_post', title: 'LinkedIn posts', visibility: 'public' }, { id: 'battlecard', kind: 'battlecard', title: 'Battlecard', visibility: 'internal' }],
@@ -118,7 +119,7 @@ test('a battlecard or rep note is internal unless said otherwise, and a one-bloc
   assert.equal((await call('POST', '/briefs', mk('rep_training_note'))).j.assets[0].visibility, 'internal');
   assert.equal((await call('POST', '/briefs', mk('social_post'))).j.assets[0].visibility, 'public');
   assert.equal((await call('POST', '/briefs', mk('battlecard', 'public'))).j.assets[0].visibility, 'public', 'an explicit choice is kept');
-  const m = await call('POST', '/briefs', Object.assign(brief(), { internalInputs: [], keyMessages: [tags['purpose.mission:approved']] }));
+  const m = await call('POST', '/briefs', Object.assign(brief(), { internalInputs: [], keyMessages: [tags['purpose.mission:approved']], proposition: { text: 'We exist to make revenue visible.', reasonToBelieve: tags['purpose.mission:approved'] } }));
   assert.equal((await call('GET', '/briefs/' + m.j.id + '/export/spec?asset=social-post-1')).j.strategy.key_messages[0].name, 'Mission');
 });
 test('the Briefs page and its files are served, and the sidebar link is in the prototype', async () => {
@@ -228,7 +229,7 @@ test('figures and product names the author typed are flagged when no approved en
   assert.deepEqual(r.j.warnings.map(w => w.kind + ':' + w.field + ':' + w.phrase).sort(), ['unknown_product:asset.email-1.title:Brindle Edge', 'unknown_product:brief.title:Brindle Edge']);
   assert.match(r.j.warnings[0].message, /is not an offering for Brindle Co/);
   // they stop review like any hit, go on with reasons, and the reasons travel
-  const id = (await cc(mk({ objective: 'Cut denials by 40%.', keyMessages: [tag('narrative.positioning')], proof: [tag('proof.numbers')], cta: { action: 'Book a demo', pointsTo: null } }))).j.id;
+  const id = (await cc(mk({ objective: 'Cut denials by 40%.', proposition: { text: 'Brindle makes denials visible.', reasonToBelieve: tag('narrative.positioning') }, keyMessages: [tag('narrative.positioning')], proof: [tag('proof.numbers')], cta: { action: 'Book a demo', pointsTo: null } }))).j.id;
   const stop = await cc({}, '/briefs/' + id + '/submit'); assert.equal(stop.s, 409, stop.t); assert.deepEqual(stop.j.unresolved.map(u => u.kind).sort(), ['figure_mismatch', 'unsupported_figure']);
   const ok = await cc({ overrides: stop.j.unresolved.map(u => ({ key: u.key, reason: 'The 40% is from the signed pilot report.' })) }, '/briefs/' + id + '/submit'); assert.equal(ok.s, 200, ok.t);
   assert.equal((await cc({ decision: 'approve' }, '/briefs/' + id + '/review')).s, 200);
@@ -250,7 +251,7 @@ test('a brief carries what an agent needs: the product, the look, event details,
   }, {}).records.forEach(r => ws.put('records', String(r.tag).replace(/^#/, ''), r));
   await new Promise(r => setTimeout(r, 400)); const recs = await ws.records(), tag = k => recs.find(r => r.legacy && r.legacy.key === k && r.status === 'approved').tag;
   const cd = (b, p = '/briefs', m = 'POST') => call(m, p, b, 'd@x.com', 'cn');
-  const mk = over => Object.assign({ title: 'Nettle Review launch', type: 'product_launch', offering: { id: 'p.o1' }, objective: 'Get groups to try the review queue.', keyMessages: [tag('narrative.positioning')], proof: [tag('proof.numbers')],
+  const mk = over => Object.assign({ title: 'Nettle Review launch', type: 'product_launch', offering: { id: 'p.o1' }, objective: 'Get groups to try the review queue.', proposition: { text: 'Groups can try the review queue.', reasonToBelieve: tag('narrative.positioning') }, keyMessages: [tag('narrative.positioning')], proof: [tag('proof.numbers')],
     cta: { action: 'Book a demo', pointsTo: null }, audience: { who: [], event: 'Spring conference.', eventInfo: { name: 'RevCon', dates: 'Apr 6 to 8', venue: 'Austin', booth: '214' } },
     assets: [{ kind: 'email', title: 'Launch email', fields: { subject: 'Fewer surprises', preview: 'Never kept', sender: 'Ana, Head of Product', format: 'HTML', bogus: 'dropped' } }, { kind: 'paid_ad', title: 'LinkedIn ads', fields: { channel: 'LinkedIn', variants: '3', image: 'A hospital hallway' } }] }, over);
   // Fix 5: a client with an approved ideal customer must choose one before review
@@ -266,7 +267,7 @@ test('a brief carries what an agent needs: the product, the look, event details,
   assert.equal((await cd(mk({ type: 'competitive_response', competitors: [] }))).s, 200);
   const cr = await cd(mk({ type: 'competitive_response', competitors: [], audience: { who: [tag('audience.icp')] } })); const crStop = await cd({}, '/briefs/' + cr.j.id + '/submit'); assert.ok(crStop.j.missing.includes('the rivals this responds to'));
   // Fixes 3 and 4: the spec carries the approved look and the product's own entries; the document shows them
-  const ok = await cd(mk({ audience: { who: [tag('audience.icp')], event: 'Spring conference.', eventInfo: { name: 'RevCon', dates: 'Apr 6 to 8', venue: 'Austin', booth: '214' } }, keyMessages: [], proof: [tag('proof.numbers')] }));
+  const ok = await cd(mk({ proposition: { text: 'Groups can try the review queue.', reasonToBelieve: tag('proof.numbers') }, audience: { who: [tag('audience.icp')], event: 'Spring conference.', eventInfo: { name: 'RevCon', dates: 'Apr 6 to 8', venue: 'Austin', booth: '214' } }, keyMessages: [], proof: [tag('proof.numbers')] }));
   const sub = await cd({}, '/briefs/' + ok.j.id + '/submit'); assert.equal(sub.s, 409); assert.ok(sub.j.missing.includes('at least one key message') || sub.j.unresolved);
   const good = await cd(mk({ audience: { who: [tag('audience.icp')], event: 'Spring conference.', eventInfo: { name: 'RevCon', dates: 'Apr 6 to 8', venue: 'Austin', booth: '214' } } }));
   const sent1 = await cd({ overrides: (await cd({}, '/briefs/' + good.j.id + '/submit')).j.unresolved.map(u => ({ key: u.key, reason: 'Checked with sales; it also applies here.' })) }, '/briefs/' + good.j.id + '/submit'); assert.equal(sent1.s, 200, sent1.t);
@@ -344,4 +345,24 @@ test('every approved entry in a spec says whether an agent may reword it; a pers
   const s1 = await get(); const f1 = [].concat(s1.strategy.key_messages || [], s1.strategy.proof || []).find(f => f.entry === t); assert.equal(f1.use, flip, 'the spec reflects the change');
   assert.equal((await call('GET', '/briefs/entry-use')).j[t], flip);
   const log = (await workspace('ca').docs('meta')).filter(d => d.data && d.data.kind === 'entry-use'); assert.ok(log.some(d => d.data.tag === t && d.data.use === flip && d.data.by), 'the change is logged with who and when');
+});
+
+test('a brief needs one thing to say and a reason to believe picked from its own approved entries; the spec leads with it and numbers the supporting messages', async () => {
+  const body = brief(), id = (await call('POST', '/briefs', body)).j.id;
+  // blocked for review without one
+  const bare = await call('POST', '/briefs', Object.assign(brief(), { title: 'No proposition', proposition: { text: '', reasonToBelieve: null } })); assert.equal(bare.s, 200, bare.t);
+  let stop = await call('POST', '/briefs/' + bare.j.id + '/submit'); assert.equal(stop.s, 409); assert.ok(stop.j.missing.includes('the one thing to say'), JSON.stringify(stop.j.missing));
+  const noRtb = await call('POST', '/briefs', Object.assign(brief(), { title: 'No reason', proposition: { text: 'Denials are avoidable.', reasonToBelieve: null } })); stop = await call('POST', '/briefs/' + noRtb.j.id + '/submit'); assert.ok(stop.j.missing.includes('a reason to believe for the one thing to say'));
+  // the reason is an approved entry that is one of the brief's own key messages or proof; never typed
+  assert.equal((await call('POST', '/briefs', Object.assign(brief(), { proposition: { text: 'x.', reasonToBelieve: '#nope1' } }))).s, 400);
+  assert.equal((await call('POST', '/briefs', Object.assign(brief(), { proposition: { text: 'x.', reasonToBelieve: tags['purpose.mission:approved'] } }))).s, 400, 'an approved entry that is not in this brief');
+  assert.equal((await call('POST', '/briefs', Object.assign(brief(), { proposition: { text: 'x.', reasonToBelieve: tags['proof.numbers:approved'] } }))).s, 200, 'proof is allowed');
+  // the sentence is checked like any author field: a banned word in it is a hit
+  const ws = workspace('ca'); const gh = await call('POST', '/briefs', Object.assign(brief(), { title: 'Check me', proposition: { text: 'We cut denials by 73%.', reasonToBelieve: tags['narrative.positioning:approved'] } }));
+  assert.ok((gh.j.warnings || []).some(w => w.field === 'brief.proposition' && /73/.test(w.phrase || w.message || '')), 'an unsupported figure in the proposition is flagged: ' + JSON.stringify(gh.j.warnings));
+  // the spec
+  const spec = (await call('GET', '/briefs/' + id + '/export/spec?asset=' + (await call('GET', '/briefs/' + id)).j.assets[0].id)).j;
+  assert.equal(spec.strategy.proposition.text, body.proposition.text); assert.equal(spec.strategy.proposition.reason_to_believe.entry, body.proposition.reasonToBelieve); assert.equal(spec.strategy.proposition.reason_to_believe.rev, spec.strategy.key_messages[0].rev, 'the reason carries the revision the spec cites');
+  assert.match(spec.strategy.proposition.instruction, /write your own copy/); assert.deepEqual(spec.strategy.key_messages.map(k => k.order), [1]);
+  const doc = (await (await fetch(base + '/api/clients/ca/briefs/' + id + '/export/document', { headers: { cookie: await cookie('a@x.com') } })).text()); assert.ok(doc.includes('The one thing to say') && doc.includes('Hospital leaders can see which denials are avoidable.'));
 });
