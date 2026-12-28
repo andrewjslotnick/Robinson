@@ -15,16 +15,22 @@
     'audience.mind': 'State of mind', 'audience.channels': 'Information sources', 'audience.decisions': 'Past decisions', 'audience.questions': 'Buyer questions',
     'offer.description': 'Offer description', 'offer.category': 'Category', 'offer.questions': 'Search questions', 'offer.problem': 'The problem it solves',
     'offer.features': 'Features', 'offer.builtfor': 'Who it was built for', 'messaging.offer': 'Offer messaging',
-    'competitors.set': 'Comparison set', 'diff.set': 'What a rival could not say', 'off.never': 'Not to say'
+    'offer.proof': 'Proof', 'offer.delivery': 'How it is delivered', 'offer.keywords': 'Keywords', 'offer.competitors': 'Competitors', 'offer.diff': 'What sets it apart',
+    'voice.summary': 'Voice summary', 'voice.words': 'Words', 'voice.principles': 'Principles', 'voice.tone': 'Tone by context', 'voice.mechanics': 'Mechanics', 'voice.hashtags': 'Hashtags', 'voice.samples': 'Writing samples',
+    'competitors.set': 'Comparison set', 'diff.set': 'What a rival could not say', 'off.never': 'Not to say', 'off.results': 'Results disclaimer'
   };
+  // A part with no plain name here is named from its last word, never shown as a path.
+  function plain(k) { return LABEL[k] || String(k || 'Entry').split('.').pop().replace(/^./, function (c) { return c.toUpperCase(); }); }
   var FIELDS = {
     keyMessages: { title: 'Key messages', choose: 'Choose key messages', question: 'The claims to make: positioning, what only this company can say, and the product\'s own messaging.',
-      from: ['narrative.positioning', 'narrative.diff', 'diff.set', 'messaging.offer'],
-      byType: { brand_awareness: ['purpose.mission', 'purpose.vision', 'narrative.problem', 'narrative.how'] } },
+      from: ['narrative.positioning', 'purpose.mission', 'narrative.descriptions', 'narrative.diff', 'diff.set', 'messaging.offer'],
+      byType: { brand_awareness: ['purpose.vision', 'narrative.problem', 'narrative.how'] } },
     proof: { title: 'Proof', choose: 'Choose proof', question: 'What backs the message up? Approved numbers and customers that may be named.',
-      from: ['proof.numbers', 'proof.refs'] },
+      from: ['proof.numbers', 'proof.refs', 'offer.proof'] },
     audience: { title: 'Who it is for', choose: 'Choose who it is for', question: 'Which ideal customer is this written for?',
       from: ['audience.icp'] },
+    competitors: { title: 'Comparison set', choose: 'Choose who this responds to', question: 'Which rivals does this brief respond to? Their approved strengths and weaknesses go with the brief.',
+      from: ['competitors.set'] },
     cta: { title: 'Call to action', choose: 'Choose a call to action', question: 'Which approved call to action or contact should the reader be sent to?',
       from: ['narrative.cta', 'narrative.contact'] }
   };
@@ -34,7 +40,7 @@
   function fits(field, input, type) { return parts(field, type).indexOf(kind(input)) > -1; }
   // The offering an entry belongs to, when it is an offering entry and the name is known: offers is { 'p.<id>': 'Name' }.
   function offerOf(input, offers) { var m = /^(p\.[^.]+)\./.exec(input || ''); return m && offers && offers[m[1]] || ''; }
-  function label(input, offers) { var k = kind(input), l = LABEL[k] || input || 'Entry', o = offerOf(input, offers); return o ? o + ': ' + l : l; }
+  function label(input, offers) { var k = kind(input), l = plain(k), o = offerOf(input, offers); return o ? o + ': ' + l : l; }
   function isOffer(input) { var k = kind(input); return k === 'messaging.offer' || k.indexOf('offer.') === 0; }
   var norm = function (t) { return String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); };
   // The offering an entry is about, as 'p.<id>'; '' when it is about the company; 'unknown' for an older offering entry whose name is not a current offering (it is left out of scoped lists).
@@ -45,9 +51,16 @@
   // Company-level entries are available to every brief. An entry about one offering is available only when that offering is the brief's product.
   function allows(field, e, scope) { if (!fits(field, e.input, scope && scope.type)) return false; var o = ownerOf(e, scope && scope.offers); if (!o) return true; return !!scope && scope.offering === o; }
   // The input's plain name, led by the offering when the entry is about one.
-  function labelFor(e, offers) { var o = ownerOf(e, offers), l = LABEL[kind(e.input)] || e.input || 'Entry'; return o && offers && offers[o] ? offers[o] + ': ' + l : l; }
+  function labelFor(e, offers) { var o = ownerOf(e, offers), l = plain(kind(e.input)); return o && offers && offers[o] ? offers[o] + ': ' + l : l; }
   function order(field, input, type) { var i = parts(field, type).indexOf(kind(input)); return i < 0 ? 999 : i; }
   // One line per field for a prompt: which harness inputs it may cite.
   function guide() { return Object.keys(FIELDS).map(function (f) { var x = FIELDS[f].byType && FIELDS[f].byType.brand_awareness; return '- ' + f + ': ' + FIELDS[f].from.map(function (k) { return LABEL[k]; }).join(', ') + (x ? ' (for a brand awareness brief, also: ' + x.map(function (k) { return LABEL[k]; }).join(', ') + ')' : ''); }).join('\n'); }
-  return { parts: parts, FIELDS: FIELDS, LABEL: LABEL, kind: kind, fits: fits, allows: allows, ownerOf: ownerOf, isOffer: isOffer, label: label, labelFor: labelFor, offerOf: offerOf, order: order, guide: guide };
+  // Extra fields per asset type, shared by the screen and the server. Each is [key, label, placeholder].
+  var ASSET_FIELDS = {
+    email: [['subject', 'Subject line', 'Optional'], ['preview', 'Preview text', ''], ['sender', 'Sender name and title', ''], ['list', 'Audience list', 'Who receives it'], ['footer', 'Footer rules', '']],
+    paid_ad: [['channel', 'Channel', 'LinkedIn, Meta, Google'], ['variants', 'Number of variants', ''], ['format', 'Format', 'Image, video, text'], ['limits', 'Field limits', 'Headline and body lengths'], ['image', 'Image direction', '']],
+    social_post: [['count', 'Number of posts or slides', ''], ['size', 'Size', 'For example 1080x1350'], ['cta_each', 'Call to action on each', 'Yes or no']],
+    one_pager: [['size', 'Page size', ''], ['medium', 'Print or digital', ''], ['sections', 'Required sections', '']]
+  };
+  return { ASSET_FIELDS: ASSET_FIELDS, plain: plain, parts: parts, FIELDS: FIELDS, LABEL: LABEL, kind: kind, fits: fits, allows: allows, ownerOf: ownerOf, isOffer: isOffer, label: label, labelFor: labelFor, offerOf: offerOf, order: order, guide: guide };
 });

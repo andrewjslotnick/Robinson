@@ -9,6 +9,7 @@
 const crypto = require('crypto');
 const { brandGuidance, approvedMap } = require('./exports');
 const { logged } = require('./llm');
+const { fields: parseFields } = require('./answer_rules');
 const { extractJson } = require('./ask');
 
 const VERSION = 'brief_rules_v1';
@@ -83,6 +84,13 @@ async function scanClaims(ws, b) {
     for (const g of figures((e.name || '') + ' ' + (e.wording || ''))) { const same = proofFigs.filter(p => p.u === g.u); if (!same.length || same.some(p => p.v === g.v)) continue;
       push({ key: hitKey('brief.cited', e.tag, e.rev, g.raw + ' vs ' + same[0].raw), kind: 'figure_mismatch', field: 'brief.cited', label: 'A key message and the proof', phrase: g.raw + ' vs ' + same[0].raw, entry: e.tag, rev: e.rev, rule: 'A key message and the chosen proof give different figures',
         message: 'Key message ' + e.tag + ' says "' + g.raw + '" and the proof you chose (' + same[0].tag + ') says "' + same[0].raw + '". If they measure different things, say so in your reason.' }); } }
+  // A message or proof written for one segment, cited in a brief for another.
+  const aud = (b.audience && b.audience.who || []).map(t => map.get(t)).filter(Boolean), flat = x => nz(x).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  if (aud.length) for (const t of [].concat(b.keyMessages || [], b.proof || [])) { const e = map.get(t); if (!e) continue;
+    const to = nz(parseFields(e.wording)['Speaks to']); if (!to) continue; const segs = to.split(/[;,]|\band\b/).map(flat).filter(Boolean), names = aud.map(a => flat(a.name || a.wording.split('\n')[0]));
+    if (segs.some(x => names.some(n => n.includes(x) || x.includes(n)))) continue;
+    push({ key: hitKey('brief.cited', e.tag, e.rev, 'speaks to ' + to), kind: 'audience_mismatch', field: 'brief.cited', label: 'A cited entry', phrase: 'speaks to ' + to, entry: e.tag, rev: e.rev, rule: 'A cited entry is written for a different audience',
+      message: (e.name || e.tag) + ' (' + e.tag + ') speaks to "' + to + '", and this brief is for "' + aud.map(a => a.name).filter(Boolean).join(', ') + '".' }); }
   const meta = (await ws.get('meta', 'client')) || {}, name = meta.name || ws.clientId;
   const offs = (await ws.rows('offerings')).map(o => o && o.name).filter(Boolean);
   for (const f of fs) for (const p of unknownProducts(f.text, name, offs)) push({ key: hitKey(f.key, '', '', p), kind: 'unknown_product', field: f.key, label: f.label, phrase: p, entry: '', rev: '', rule: 'Not an approved offering',

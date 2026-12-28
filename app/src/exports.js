@@ -35,15 +35,18 @@ async function brandRules(ws) {
 // The approved voice and compliance entries a writer must follow, each with its entry id and rev so an agent can cite it and Robinson can
 // tell when the copy it holds is out of date. Nothing here is guessed from text: an entry is included only because it is approved under the
 // input that holds it. brandRules above stays the plain-list view the checks use.
+const LOOK_PARTS = { 'look.colors': 'colors', 'look.fonts': 'fonts', 'look.logo': 'logo', 'look.templates': 'templates', 'look.graphics': 'graphics', 'look.icons': 'icons', 'look.imagery': 'imagery', 'look.shapes': 'shapes' };
 const VOICE_PARTS = { 'voice.summary': 'Voice summary', 'voice.principles': 'Principles', 'voice.tone': 'Tone by context', 'voice.mechanics': 'Mechanics' };
 async function brandGuidance(ws) {
-  const g = { voice: [], banned: [], preferred: [], notToSay: [], disclaimer: null };
+  const g = { voice: [], banned: [], preferred: [], notToSay: [], disclaimer: null, look: {} };
   for (const e of (await approvedMap(ws)).values()) {
     const f = fields(e.wording), at = { entry: e.tag, rev: e.rev };
-    if (VOICE_PARTS[e.input]) g.voice.push(Object.assign({ kind: 'approved_fact', section: VOICE_PARTS[e.input], name: e.name, wording: e.wording }, at));
+    if (VOICE_PARTS[e.input]) g.voice.push(Object.assign({ kind: 'approved_fact', section: VOICE_PARTS[e.input], name: e.name || VOICE_PARTS[e.input], wording: e.wording }, at));
+    else if (LOOK_PARTS[e.input]) { const part = LOOK_PARTS[e.input], hex = (/#[0-9a-f]{6}\b|#[0-9a-f]{3}\b/i.exec(e.name + ' ' + e.wording) || [])[0];
+      (g.look[part] = g.look[part] || []).push(Object.assign({ kind: 'approved_fact', name: e.name, wording: e.wording }, hex ? { hex: hex.toUpperCase() } : {}, at)); }
     else if (e.input === 'voice.words') { const t = nz(f.Type).toLowerCase();
       if (t === 'banned word') g.banned.push(Object.assign({ kind: 'approved_fact', word: e.name }, at));
-      else if (t === 'preferred term') g.preferred.push(Object.assign({ kind: 'approved_fact', use: e.name, instead_of: nz(f.Replaces).split(/[,;]/).map(nz).filter(Boolean) }, at)); }
+      else if (t === 'preferred term') { const instead = nz(f.Replaces).split(/[,;]/).map(nz).filter(Boolean); g.preferred.push(Object.assign({ kind: 'approved_fact', use: e.name }, instead.length ? { instead_of: instead } : {}, at)); } }
     else if (e.input === 'off.never') g.notToSay.push(Object.assign({ kind: 'approved_fact', name: e.name, reason: nz(f.Reason) || e.wording }, at));
     else if (e.input === 'off.results' && !g.disclaimer) g.disclaimer = nz(f.Wording) || e.name;
   }

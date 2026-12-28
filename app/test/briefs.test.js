@@ -238,3 +238,46 @@ test('figures and product names the author typed are flagged when no approved en
   const cur = (await cc(null, '/briefs/' + id, 'GET')).j; const fixed = await cc(Object.assign({}, cur, { objective: 'Cut denials with a plan.' }), '/briefs/' + id, 'PUT');
   assert.equal(fixed.s, 200); assert.deepEqual(fixed.j.exceptions.map(o => o.kind), ['figure_mismatch']);
 });
+
+test('a brief carries what an agent needs: the product, the look, event details, asset fields and who approved; it needs an audience when the client has one, and warns when a message speaks to another segment', async () => {
+  await auth.grant('d@x.com', 'cn'); const ws = workspace('cn'); await ws.put('meta', 'client', { name: 'Nettle Co' }); await ws.put('offerings', 'o1', { name: 'Nettle Review', seq: 1 });
+  RobRecords.buildRecords({
+    'narrative.positioning': E('narrative.positioning', [{ name: 'Fewer surprises', description: 'Billing teams see denials before they happen.\nSpeaks to: Payer contracting leads' }]),
+    'audience.icp': E('audience.icp', [{ name: 'Physician group', description: 'Independent groups of 20 to 200 clinicians.' }]),
+    'look.colors': E('look.colors', [{ name: 'Forest', description: 'Hex: #1F4D3A. Primary brand color.' }]),
+    'proof.numbers': E('proof.numbers', [{ name: 'Customers: 160', description: 'Hospitals live as of 2026.' }]),
+    'p.o1.description': E('p.o1.description', [{ name: 'What it is', description: 'A review queue that catches denials before submission.' }])
+  }, {}).records.forEach(r => ws.put('records', String(r.tag).replace(/^#/, ''), r));
+  await new Promise(r => setTimeout(r, 400)); const recs = await ws.records(), tag = k => recs.find(r => r.legacy && r.legacy.key === k && r.status === 'approved').tag;
+  const cd = (b, p = '/briefs', m = 'POST') => call(m, p, b, 'd@x.com', 'cn');
+  const mk = over => Object.assign({ title: 'Nettle Review launch', type: 'product_launch', offering: { id: 'p.o1' }, objective: 'Get groups to try the review queue.', keyMessages: [tag('narrative.positioning')], proof: [tag('proof.numbers')],
+    cta: { action: 'Book a demo', pointsTo: null }, audience: { who: [], event: 'Spring conference.', eventInfo: { name: 'RevCon', dates: 'Apr 6 to 8', venue: 'Austin', booth: '214' } },
+    assets: [{ kind: 'email', title: 'Launch email', fields: { subject: 'Fewer surprises', sender: 'Ana, Head of Product', bogus: 'dropped' } }, { kind: 'paid_ad', title: 'LinkedIn ads', fields: { channel: 'LinkedIn', variants: '3' } }] }, over);
+  // Fix 5: a client with an approved ideal customer must choose one before review
+  let r = await cd(mk()); assert.equal(r.s, 200, r.t); const id = r.j.id;
+  const stop = await cd({}, '/briefs/' + id + '/submit'); assert.equal(stop.s, 409, stop.t); assert.ok(stop.j.missing.includes('who it is for'), JSON.stringify(stop.j.missing));
+  // a message written for payer contracting leads, in a brief for physician groups, warns
+  r = await cd(mk({ audience: { who: [tag('audience.icp')], event: 'Spring conference.', eventInfo: { name: 'RevCon' } } })); const warn = r.j.warnings.filter(w => w.kind === 'audience_mismatch');
+  assert.equal(warn.length, 1); assert.match(warn[0].message, /speaks to "Payer contracting leads"/);
+  // Fix 6: asset fields are kept per type and unknown ones dropped; email defaults to customer-facing; paid ads are a type
+  const a = r.j.assets; assert.equal(a[0].visibility, 'customer'); assert.deepEqual(a[0].fields, { subject: 'Fewer surprises', sender: 'Ana, Head of Product' }); assert.equal(a[1].kind, 'paid_ad'); assert.deepEqual(a[1].fields, { channel: 'LinkedIn', variants: '3' });
+  assert.deepEqual(r.j.audience.eventInfo, { name: 'RevCon' });
+  // competitive response is a type and needs the rivals it responds to
+  assert.equal((await cd(mk({ type: 'competitive_response', competitors: [] }))).s, 200);
+  const cr = await cd(mk({ type: 'competitive_response', competitors: [], audience: { who: [tag('audience.icp')] } })); const crStop = await cd({}, '/briefs/' + cr.j.id + '/submit'); assert.ok(crStop.j.missing.includes('the rivals this responds to'));
+  // Fixes 3 and 4: the spec carries the approved look and the product's own entries; the document shows them
+  const ok = await cd(mk({ audience: { who: [tag('audience.icp')], event: 'Spring conference.', eventInfo: { name: 'RevCon', dates: 'Apr 6 to 8', venue: 'Austin', booth: '214' } }, keyMessages: [], proof: [tag('proof.numbers')] }));
+  const sub = await cd({}, '/briefs/' + ok.j.id + '/submit'); assert.equal(sub.s, 409); assert.ok(sub.j.missing.includes('at least one key message') || sub.j.unresolved);
+  const good = await cd(mk({ audience: { who: [tag('audience.icp')], event: 'Spring conference.', eventInfo: { name: 'RevCon', dates: 'Apr 6 to 8', venue: 'Austin', booth: '214' } } }));
+  const sent1 = await cd({ overrides: (await cd({}, '/briefs/' + good.j.id + '/submit')).j.unresolved.map(u => ({ key: u.key, reason: 'Checked with sales; it also applies here.' })) }, '/briefs/' + good.j.id + '/submit'); assert.equal(sent1.s, 200, sent1.t);
+  assert.equal((await cd({ decision: 'approve' }, '/briefs/' + good.j.id + '/review')).s, 200);
+  const spec = (await cd(null, '/briefs/' + good.j.id + '/export/spec?asset=email-1', 'GET')).j;
+  assert.equal(spec.look.colors[0].hex, '#1F4D3A'); assert.equal(spec.look_note, undefined);
+  assert.equal(spec.strategy.product.name, 'Nettle Review'); assert.match(spec.strategy.product.details[0].wording, /review queue/); assert.deepEqual(spec.strategy.product.details.map(d => d.part), ['Offer description']);
+  assert.match(spec.strategy.proof[0].wording, /Customers: 160/); assert.equal(spec.audience.compelling_event.details.venue, 'Austin');
+  assert.deepEqual(spec.asset.fields, { subject: 'Fewer surprises', sender: 'Ana, Head of Product' }); assert.equal(spec.approval.by, 'd@x.com'); assert.equal(spec.approval.self_approved, true);
+  const doc = (await cd(null, '/briefs/' + good.j.id + '/export/document', 'GET')).t; assert.match(doc, /Forest/); assert.match(doc, /Approved by the author/); assert.match(doc, /RevCon/); assert.ok(!doc.includes('Who it is for</p><p class="c">None'));
+  // a client with no look entries is told so, rather than left to guess
+  const other = await call('POST', '/briefs', { title: 'Story', type: 'brand_awareness', offering: { id: 'company' }, objective: 'Be known.', keyMessages: [tags['narrative.positioning:approved']], proof: [], cta: { action: 'Book a demo', pointsTo: null }, audience: { who: [] }, assets: [{ kind: 'email', title: 'Email' }] }, 'a@x.com', 'ca');
+  assert.equal(other.s, 200, other.t); const spec2 = (await call('GET', '/briefs/' + other.j.id + '/export/spec?asset=email-1', null, 'a@x.com', 'ca')).j; assert.match(spec2.look_note, /No look entries are approved/);
+});

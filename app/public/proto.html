@@ -2129,7 +2129,7 @@ function catStatus(c){var live=0,rev=0,late=0,soon=0;c.inputs.forEach(function(i
  if(rev)return {k:'review',t:rev+' open for review'};
  if(soon)return {k:'soon',t:soon+' Due soon'};
  if(live===n)return {k:'live',t:'Live'};
- if(live)return {k:'live',t:(n-live)+' not started'};
+ if(live)return {k:'part',t:(n-live)+' not started'};
  return {k:'off',t:'Not started'};}
 function fail(e){if(e&&e.cancelled)return;S.error='That did not save. Try again.';try{console.error(e);}catch(x){}render();}
 function save(key,entry){if(!S.cid)return Promise.resolve();return S.store.set('clients/'+S.cid+'/entries',key,entry).then(function(){return true;},function(e){fail(e);return false;});}
@@ -2143,7 +2143,7 @@ function createClient(){var name=S.nameDraft.trim();if(!name)return;var id='c'+D
  S.store.set('clients',id,{name:name,createdAt:new Date().toISOString()}).then(function(){S.cid=id;ls('rob_client',id);S.modal=null;S.nameDraft='';watchClient();render();}).catch(fail);}
 function siteNorm(u){u=String(u||'').trim();if(!u)return '';if(!/^https?:\/\//i.test(u))u='https://'+u;try{var x=new URL(u);if(!x.hostname||x.hostname.indexOf('.')<0)return null;return x.origin+(x.pathname==='/'?'':x.pathname.replace(/\/$/,''));}catch(e){return null;}}
 function saveSite(){var c=client();if(!c)return;var raw=S.siteDraft[c.id],v=raw===undefined?c.website:raw,n=siteNorm(v);
- if(n===null){S.siteErr='That does not look like a web address. Try grainhouse.ai.';render();return;}
+ if(n===null){S.siteErr='That does not look like a web address. Try example.com.';render();return;}
  S.siteErr='';delete S.siteDraft[c.id];S.store.set('clients',c.id,{name:c.name,createdAt:c.createdAt,website:n,v2Closed:!!c.v2Closed,accent:c.accent||''}).catch(fail);}
 function selectClient(id){S.cid=id;ls('rob_client',id);S.menu=false;S.acct=false;S.drafts={};S.read={};S.panel={};watchClient();render();}
 function watchClient(){unsubs.forEach(function(f){try{f();}catch(e){}});unsubs=[];S.entries={};S.log=[];S.sources=[];S.held={};S.xreq=[];S.cal={items:[],init:[],themes:[],months:{}};S.copen={};S.kd=null;S.cnote='';S.kmsg={};S.offerings=[];S.offList=false;S.offJump=null;S.retireAsk=null;rebuildOff();if(!S.cid)return;var b='clients/'+S.cid+'/';S.recN=-1;S.mig=null;
@@ -2459,7 +2459,7 @@ function modal(){
    h('div',{class:'note'},'Creates an empty harness. Nothing is filled in until you write or upload it.'),
    h('div',{class:'row'},pillBtn('Create client',{pri:true,dis:!S.nameDraft.trim(),on:createClient}),pillBtn('Cancel',{txt:true,on:function(){S.modal=null;S.nameDraft='';render();}}))));
 }
-function greeting(){var hr=new Date().getHours();return (hr<12?'Good morning':hr<18?'Good afternoon':'Good evening')+', '+APPROVER+'.';}
+function greeting(){var hr=new Date().getHours();var nm=String(APPROVER).split('@')[0].split(/[._+-]/)[0];nm=nm.charAt(0).toUpperCase()+nm.slice(1);return (hr<12?'Good morning':hr<18?'Good afternoon':'Good evening')+', '+nm+'.';}
 function noClient(){
  return h('div',{class:'card'},h('div',{class:'dh'},h('h2',null,'Add your first client')),
   h('div',{class:'note'},'Each client gets its own brand harness. Start with an empty one, then fill it in or upload the client\'s sources.'),
@@ -2855,7 +2855,7 @@ function sourcesView(){
  var sd=S.siteDraft[c.id],sv=sd===undefined?c.website:sd,host='';try{host=c.website?new URL(c.website).hostname.replace(/^www\./,''):'';}catch(e){}
  out.push(h('div',{class:'card'},h('h2',{style:'margin:0;font:700 22px/28px var(--sans)'},'Brand website'),
   h('div',{class:'note'},'The first source for every client. Robinson cannot open a website from here, so paste the text of each page in Paste a page or document below. The address labels those pages.'),
-  h('div',{class:'lab'},'Website address'),h('input',{class:'fld one','data-f':'site',inputmode:'url',placeholder:'grainhouse.ai',value:sv,oninput:function(e){S.siteDraft[c.id]=e.target.value;S.siteErr='';render();},onkeydown:function(e){if(e.key==='Enter')saveSite();}}),
+  h('div',{class:'lab'},'Website address'),h('input',{class:'fld one','data-f':'site',inputmode:'url',placeholder:'example.com',value:sv,oninput:function(e){S.siteDraft[c.id]=e.target.value;S.siteErr='';render();},onkeydown:function(e){if(e.key==='Enter')saveSite();}}),
   S.siteErr?h('div',{class:'note',style:'color:var(--ink)'},S.siteErr):null,
   h('div',{class:'row'},pillBtn('Save address',{dis:sd===undefined||String(sd).trim()===(c.website||''),on:saveSite}),c.website?h('span',{class:'note'},'Saved: '+c.website):null)));
  out.push(h('div',{class:'card',style:'margin-top:12px'},h('h2',{style:'margin:0;font:700 22px/28px var(--sans)'},'What to add'),h('ul',{class:'pl'},['The brand guide and style guide','Decks, sales sheets and product documents','Case studies and the text of the client website pages'].map(function(t){return h('li',null,t);})),

@@ -82,7 +82,7 @@ async function draft(ws, who, b, opts) {
 
   const made = await briefs.create(ws, who, value, { action: 'drafted by Robinson from Ask Robinson', note: request1 });
   if (made.status !== 200) return bad('The draft could not be saved: ' + made.body.error, 502);
-  const need = briefs.missing(made.body).map(m => 'Add ' + m + ' before it can go to review.');
+  const need = briefs.missing(made.body, map).map(m => 'Add ' + m + ' before it can go to review.');
   const notes = { request: request1, promptVersion: VERSION, assumptions, open: open.concat(need.filter(n => !open.includes(n))), dropped, rules: ruleHits, partial: omitted ? omitted + ' approved entries were left out of what the model saw because of size.' : null };
   const rec = await ws.get('briefs', made.body.id); rec.draftNotes = notes; await ws.put('briefs', made.body.id, rec);
   return { status: 200, body: { brief: Object.assign({}, made.body, { draftNotes: notes }), notes } };

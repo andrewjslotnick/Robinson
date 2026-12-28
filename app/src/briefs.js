@@ -7,21 +7,22 @@
 const crypto = require('crypto');
 const { approvedMap, brandRules, brandGuidance, guidanceCount, slug } = require('./exports');
 const rulesMod = require('./brief_rules');
+const BF = require('../public/brief_fields');
 const nz = s => (s == null ? '' : String(s)).trim();
 const bad = (error, status = 400, extra) => ({ status, body: Object.assign({ error }, extra) });
-const TYPES = { brand_awareness: 'Brand awareness', demand_generation: 'Demand generation', product_launch: 'Product launch' };
+const TYPES = { brand_awareness: 'Brand awareness', demand_generation: 'Demand generation', product_launch: 'Product launch', competitive_response: 'Competitive response' };
 const VIS = { public: 'Public', customer: 'Customer-facing', internal: 'Internal only' };
 const INTERNAL_KINDS = ['battlecard', 'rep_training_note']; // asset types that are for the company's own people unless said otherwise
 // An entry that holds one block of text has no name of its own, so a cited fact is named for the input that holds it.
 const INPUT_NAMES = { 'purpose.mission': 'Mission', 'purpose.vision': 'Vision', 'narrative.positioning': 'Positioning', 'narrative.problem': 'The problem', 'narrative.how': 'How it works', 'narrative.terms': 'Category terms', 'narrative.cta': 'Call to action' };
 const KINDS = { social_post: ['Social posts', 'Posts under 200 words, each ends with the call to action'], slide_deck: ['Slide deck', 'Up to 12 slides'], battlecard: ['Battlecard', '1 page, front and back'],
   rep_training_note: ['Rep training note', '1 page, for the sales team only'], one_pager: ['One pager', '1 page'], video: ['Video', 'Up to 3 minutes, ends with the call to action'],
-  landing_page: ['Landing page', '1 page with one call to action'], email: ['Email', 'Under 150 words, one call to action'], other: ['Other', ''] };
+  landing_page: ['Landing page', '1 page with one call to action'], email: ['Email', 'Under 150 words, one call to action'], paid_ad: ['Paid ads', 'Within the channel limits, each ends with the call to action'], other: ['Other', ''] };
 const POINTS = ['entry', 'asset', 'link'];
 const NEUTRAL = new RegExp('^(' + Object.keys(KINDS).map(k => k.replace(/_/g, '-')).join('|') + ')-\\d+$');
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const day = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }); };
-const tagsOf = b => [...new Set([].concat(b.keyMessages, b.proof, b.audience.who, b.cta.pointsTo && b.cta.pointsTo.kind === 'entry' ? [b.cta.pointsTo.value] : []).filter(Boolean))];
+const tagsOf = b => [...new Set([].concat(b.keyMessages, b.proof, b.competitors || [], b.audience.who, b.cta.pointsTo && b.cta.pointsTo.kind === 'entry' ? [b.cta.pointsTo.value] : []).filter(Boolean))];
 
 // Which cited entries changed since this brief was approved.
 function changedSince(b, map) {
@@ -37,7 +38,7 @@ function changedSince(b, map) {
 function view(b, map) {
   const changed = changedSince(b, map), cited = {};
   for (const t of tagsOf(b)) { const e = map.get(t); if (e) cited[t] = { name: e.name, wording: e.wording, input: e.input, rev: e.rev }; }
-  const out = Object.assign({}, b, { storedStatus: b.status, status: changed.length ? 'out_of_date' : b.status, changed, cited }); delete out.ruleCheck; return out;
+  const out = Object.assign({}, b, { storedStatus: b.status, status: changed.length ? 'out_of_date' : b.status, changed, cited, selfApproved: b.status === 'approved' && !!b.approvedBy && b.approvedBy === b.createdBy }); delete out.ruleCheck; return out;
 }
 // The words scan, attached to a response so the screen can show it beside the brief.
 async function withWarnings(ws, b, body) { body.warnings = await rulesMod.warnings(ws, b); return body; }
@@ -47,24 +48,26 @@ function cleanList(v, max, each) { if (v == null) return []; if (!Array.isArray(
 function clean(b, map, offs) {
   const err = m => ({ error: m });
   const title = nz(b.title).slice(0, 140); if (!title) return err('A title is required.');
-  const type = b.type == null || b.type === '' ? 'product_launch' : b.type; if (!TYPES[type]) return err('Type must be brand_awareness, demand_generation or product_launch.');
+  const type = b.type == null || b.type === '' ? 'product_launch' : b.type; if (!TYPES[type]) return err('Type must be brand_awareness, demand_generation, product_launch or competitive_response.');
   const oid = nz(b.offering && b.offering.id); let offering = null;
   if (oid === 'company') offering = { id: 'company', name: 'Company-wide' };
   else if (oid) { if (!offs || !offs.has(oid)) return err('Choose one of this client\'s current offerings, or company-wide.'); offering = { id: oid, name: offs.get(oid) }; }
   if (type === 'product_launch' && oid === 'company') return err('A product launch is about one product. Choose the product being launched.');
   const objective = nz(b.objective).slice(0, 600), doNot = nz(b.doNot).slice(0, 600), event = nz(b.audience && b.audience.event).slice(0, 400);
+  const ei = (b.audience && b.audience.eventInfo) || {}, eventInfo = {}; for (const k of ['name', 'dates', 'venue', 'booth']) if (nz(ei[k])) eventInfo[k] = nz(ei[k]).slice(0, 120);
   const tags = (v, label) => { const l = cleanList(v, 30, t => { t = nz(t); if (!t) return undefined; return map.has(t) ? t : null; }); return l === null ? { error: label + ' can cite only approved entries.' } : { l: [...new Set(l)] }; };
-  const km = tags(b.keyMessages, 'Key messages'); if (km.error) return km; const pr = tags(b.proof, 'Proof'); if (pr.error) return pr; const who = tags(b.audience && b.audience.who, 'Audience'); if (who.error) return who;
+  const km = tags(b.keyMessages, 'Key messages'); if (km.error) return km; const pr = tags(b.proof, 'Proof'); if (pr.error) return pr; const who = tags(b.audience && b.audience.who, 'Audience'); if (who.error) return who; const cp = tags(b.competitors, 'The comparison set'); if (cp.error) return cp;
   const c = b.cta || {}, pk = c.pointsTo || {}, kind = POINTS.includes(pk.kind) ? pk.kind : 'link';
   const cta = { action: nz(c.action).slice(0, 200), pointsTo: nz(pk.value) ? { kind, value: nz(pk.value).slice(0, 300) } : null };
   if (cta.pointsTo && kind === 'entry' && !map.has(cta.pointsTo.value)) return err('The call to action can point only to an approved entry.');
   const assets = cleanList(b.assets, 20, a => { if (!a || typeof a !== 'object') return null; const k = KINDS[a.kind] ? a.kind : 'other', t = nz(a.title).slice(0, 140);
-    if (!t) return undefined; return { was: nz(a.id).replace(/[^a-z0-9-]/gi, '').slice(0, 60).toLowerCase(), kind: k, title: t, visibility: VIS[a.visibility] ? a.visibility : INTERNAL_KINDS.includes(k) ? 'internal' : 'public', done: nz(a.done).slice(0, 300) || KINDS[k][1] }; });
+    if (!t) return null; const fields = {}; for (const f of BF.ASSET_FIELDS[k] || []) if (nz(a.fields && a.fields[f[0]])) fields[f[0]] = nz(a.fields[f[0]]).slice(0, 200);
+    return Object.assign({ was: nz(a.id).replace(/[^a-z0-9-]/gi, '').slice(0, 60).toLowerCase(), kind: k, title: t, visibility: VIS[a.visibility] ? a.visibility : INTERNAL_KINDS.includes(k) ? 'internal' : k === 'email' ? 'customer' : 'public', done: nz(a.done).slice(0, 300) || KINDS[k][1] }, Object.keys(fields).length ? { fields } : {}); });
   // An asset id says what the asset is (email-1), never what its title says, so a word the client bans cannot leak into an id. Older ids made from titles are renamed here and every reference follows.
   const idMap = {}; if (assets) { const used = new Set(assets.filter(a => NEUTRAL.test(a.was)).map(a => a.was)), taken = new Set();
     for (const a of assets) { let id = a.was; if (!NEUTRAL.test(id) || taken.has(id)) { const base = a.kind.replace(/_/g, '-'); let n = 1; while (used.has(base + '-' + n)) n++; id = base + '-' + n; used.add(id); }
       taken.add(id); if (a.was) idMap[a.was] = id; a.id = id; delete a.was; } }
-  if (assets === null) return err('Assets: up to 20, each with a title.');
+  if (assets === null) return err('Give every asset a title. Up to 20 assets.');
   if (cta.pointsTo && kind === 'asset') { cta.pointsTo.value = idMap[cta.pointsTo.value] || cta.pointsTo.value; if (!assets.some(a => a.id === cta.pointsTo.value)) return err('The call to action points to an asset that is not in this brief.'); }
   const anchor = b.anchor && nz(b.anchor.title) ? { title: nz(b.anchor.title).slice(0, 140), kind: nz(b.anchor.kind).slice(0, 40) } : null;
   const linked = cleanList(b.linked, 20, x => { const t = nz(x && x.title).slice(0, 140); return t ? { title: t, note: nz(x.note).slice(0, 300) } : undefined; });
@@ -72,10 +75,12 @@ function clean(b, map, offs) {
   const internalInputs = cleanList(b.internalInputs, 10, x => { const t = nz(x && x.text).slice(0, 1500); if (!t) return undefined;
     const af = [...new Set((Array.isArray(x.approvedFor) ? x.approvedFor : []).map(nz).filter(Boolean).map(y => idMap[y] || y))]; if (!af.length || !af.every(id => assets.some(a => a.id === id))) return null; return { text: t, approvedFor: af }; });
   if (internalInputs === null) return err('Each internal input needs text and at least one asset in this brief that it is approved for.');
-  return { value: { title, type, offering, objective, keyMessages: km.l, proof: pr.l, cta, doNot, audience: { who: who.l, event }, anchor, assets, linked, internalInputs } };
+  return { value: { title, type, offering, objective, keyMessages: km.l, proof: pr.l, competitors: cp.l, cta, doNot, audience: Object.assign({ who: who.l, event }, Object.keys(eventInfo).length ? { eventInfo } : {}), anchor, assets, linked, internalInputs } };
 }
-function missing(b) {
-  const m = []; if (!b.offering) m.push(b.type === 'product_launch' ? 'the product being launched' : 'a product, or company-wide'); if (!b.objective) m.push('a business objective'); if (!b.keyMessages.length) m.push('at least one key message'); if (!b.cta.action) m.push('a call to action');
+function missing(b, map) { // map: the approved entries, so a client with an ideal customer must pick one
+  const m = []; if (!b.offering) m.push(b.type === 'product_launch' ? 'the product being launched' : 'a product, or company-wide'); if (!b.objective) m.push('a business objective'); if (b.type === 'competitive_response' && !(b.competitors || []).length) m.push('the rivals this responds to'); if (!b.keyMessages.length) m.push('at least one key message');
+  if (map && !b.audience.who.length && [...map.values()].some(e => e.input === 'audience.icp')) m.push('who it is for');
+  if (!b.cta.action) m.push('a call to action');
   if (!b.assets.length) m.push('at least one asset to make'); if (b.assets.some(a => !a.done)) m.push('a done condition for every asset'); return m;
 }
 const push = (b, who, action, note) => { b.history = (b.history || []).concat([{ at: new Date().toISOString(), by: who, action, note: note || undefined }]).slice(-50); };
@@ -109,7 +114,7 @@ async function gate(ws, who, id, b, d, opts) {
 async function submit(ws, who, id, d, opts) {
   const b = await load(ws, id); if (!b) return bad('No such brief.', 404);
   if (b.status !== 'draft') return bad('Only a draft can be sent for review.', 409);
-  const m = missing(b); if (m.length) return bad('Before review the brief needs ' + m.join(', ') + '.', 409, { missing: m });
+  const m = missing(b, await approvedMap(ws)); if (m.length) return bad('Before review the brief needs ' + m.join(', ') + '.', 409, { missing: m });
   const stop = await gate(ws, who, id, b, d, opts); if (stop) return stop;
   delete b.draftNotes; b.status = 'in_review'; b.review = null; b.updatedAt = new Date().toISOString(); push(b, who, 'sent for review'); await ws.put('briefs', id, b);
   return { status: 200, body: await withWarnings(ws, b, view(b, await approvedMap(ws))) };
@@ -123,7 +128,7 @@ async function review(ws, who, id, d, opts) {
     b.status = 'draft'; b.review = { decision: 'changes', by: who, at, note }; b.updatedAt = at; push(b, who, 'changes requested', note); await ws.put('briefs', id, b); return { status: 200, body: await withWarnings(ws, b, view(b, map)) };
   }
   if (d.decision !== 'approve') return bad('Decision must be approve or changes.');
-  const m = missing(b); if (m.length) return bad('The brief needs ' + m.join(', ') + '.', 409, { missing: m });
+  const m = missing(b, map); if (m.length) return bad('The brief needs ' + m.join(', ') + '.', 409, { missing: m });
   const gone = tagsOf(b).filter(t => !map.has(t)); if (gone.length) return bad('These cited entries are no longer approved: ' + gone.join(', ') + '. Edit the brief first.', 409, { gone });
   const stop = await gate(ws, who, id, b, d, opts); if (stop) return stop;
   b.builtOn = {}; tagsOf(b).forEach(t => { b.builtOn[t] = { rev: map.get(t).rev, approvedAt: map.get(t).approvedAt }; });
@@ -140,8 +145,12 @@ async function documentHtml(ws, who, id, q, origin) {
   const map = await approvedMap(ws), v = view(b, map), co = ((await ws.get('meta', 'client')) || {}).name || ws.clientId, now = new Date();
   const guide = await brandGuidance(ws), nRules = guidanceCount(guide);
   const ruleLine = nRules ? nRules + ' approved voice and compliance ' + (nRules === 1 ? 'entry' : 'entries') + ' for ' + co + (guide.disclaimer ? ' and its results disclaimer' : '') + ' apply to every asset.' : guide.disclaimer ? 'The approved results disclaimer for ' + co + ' applies to every asset. No voice or compliance entries are approved yet.' : 'No voice or compliance entries are approved for ' + co + ' yet, so no wording rules apply.';
-  const ents = tags => tags.map(t => map.get(t)).filter(Boolean).map(entryHtml).join('') || '<p class="c">None.</p>';
+  const ents = tags => tags.map(t => map.get(t)).filter(Boolean).map(entryHtml).join('') || '<p class="c">None chosen.</p>';
   const row = (l, inner) => '<div class="g"><p class="l">' + l + '</p><div class="v">' + inner + '</div></div>';
+  const sw = hex => /^#[0-9a-f]{3,6}$/i.test(hex || '') ? '<span style="display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:8px;vertical-align:-2px;border:1px solid #d1d1d6;background:' + hex + '"></span>' : '';
+  const lk = guide.look, look = Object.keys(lk).length ? ['colors', 'fonts', 'logo', 'imagery', 'templates', 'graphics', 'icons', 'shapes'].filter(k => lk[k]).map(k => row(k[0].toUpperCase() + k.slice(1), lk[k].map(x => '<p class="t">' + sw(x.hex) + esc(x.name || x.wording) + '</p>' + (x.name && x.wording ? '<p class="c">' + esc(x.wording) + '</p>' : '')).join(''))).join('') : '<p class="c">No look entries are approved for ' + esc(co) + ' yet. Assets use neutral styling until they are.</p>';
+  const voiceSum = guide.voice.find(x => x.section === 'Voice summary'), list = a => a.map(esc).join(', ');
+  const brandRows = (voiceSum ? row('Voice', '<p class="c">' + esc(voiceSum.wording) + '</p>') : '') + (guide.banned.length ? row('Words we avoid', '<p class="c">' + list(guide.banned.map(x => x.word)) + '</p>') : '') + (guide.preferred.length ? row('Preferred terms', '<p class="c">' + list(guide.preferred.map(x => x.use + (x.instead_of ? ' (instead of ' + x.instead_of.join(', ') + ')' : ''))) + '</p>') : '') + (guide.notToSay.length ? row('Never say', guide.notToSay.map(x => '<p class="c" style="margin-bottom:4px">' + esc(x.name) + '</p>').join('')) : '');
   const open = v.assets.filter(a => a.visibility !== 'internal'), pt = b.cta.pointsTo && !(b.cta.pointsTo.kind === 'asset' && (b.assets.find(a => a.id === b.cta.pointsTo.value) || {}).visibility === 'internal') ? b.cta.pointsTo : null;
   const ptText = pt ? (pt.kind === 'entry' ? (map.get(pt.value) ? map.get(pt.value).name || map.get(pt.value).wording : '') : pt.kind === 'asset' ? (b.assets.find(a => a.id === pt.value) || {}).title : pt.value) : '';
   const html = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(b.title) + ' · Brief</title><style>'
@@ -150,17 +159,18 @@ async function documentHtml(ws, who, id, q, origin) {
     + '.st{display:inline-flex;align-items:center;gap:8px;font:700 14px/18px system-ui,sans-serif}.dot{width:10px;height:10px;border-radius:50%;display:inline-block}h1{font:700 40px/44px system-ui,sans-serif;letter-spacing:-.02em;margin:14px 0 6px}'
     + '.sub{color:#6c6c70;margin:0}.ctx{margin:18px 0 0;font-size:13px;line-height:18px;color:#6c6c70}.ctx b{font:600 11px/14px system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;margin-right:8px}'
     + 'h2{font:700 24px/28px system-ui,sans-serif;margin:44px 0 6px;padding-top:18px;border-top:1px solid #e5e5ea}.g{display:flex;gap:24px;padding:16px 0;border-top:1px solid #e5e5ea}.g:first-of-type{border-top:0}.l{flex:0 0 180px;padding-top:4px}.v{flex:1;min-width:0}'
-    + '.t{margin:0 0 4px;font-weight:600}.c{margin:0 0 10px;color:#6c6c70}.v p:last-child{margin-bottom:0}.tr{display:flex;gap:16px;padding:8px 0;border-top:1px solid #e5e5ea}.tr:first-child{border-top:0;padding-top:0}.tr .a{flex:0 0 38%;font-weight:700}.tr .b{flex:0 0 18%;color:#6c6c70}.tr .d{flex:1;color:#6c6c70}'
+    + '.t{margin:0 0 4px;font-weight:600}.c{margin:0 0 10px;color:#6c6c70;white-space:pre-line}.v p:last-child{margin-bottom:0}.tr{display:flex;gap:16px;padding:8px 0;border-top:1px solid #e5e5ea}.tr:first-child{border-top:0;padding-top:0}.tr .a{flex:0 0 38%;font-weight:700}.tr .b{flex:0 0 18%;color:#6c6c70}.tr .d{flex:1;color:#6c6c70}'
     + '.ft{margin-top:44px;padding-top:18px;border-top:1px solid #e5e5ea;display:flex;flex-wrap:wrap;gap:10px 32px}.ft p{margin:2px 0 0;color:#343840;font-size:14px}@media(max-width:640px){.g,.tr{flex-direction:column;gap:4px}.l{flex:none}h1{font-size:32px;line-height:36px}.tr .a,.tr .b{flex:none}}@media print{.pg{padding:0}}'
     + '</style></head><body><div class="pg"><div class="top"><p class="lab">' + esc(co) + ' · Brief</p><span class="st"><span class="dot" style="background:' + DOT[v.status] + '"></span>' + STATE[v.status] + '</span></div>'
-    + '<h1>' + esc(b.title) + '</h1><p class="sub">' + esc(TYPES[b.type]) + (b.version ? '. Version ' + b.version + '.' : '.') + '</p>'
+    + '<h1>' + esc(b.title) + '</h1><p class="sub">' + esc(TYPES[b.type]) + (b.version ? '. Version ' + b.version + '.' : '.') + (v.selfApproved ? ' Approved by the author.' : '') + '</p>'
     + '<p class="ctx"><b>Agent context</b>For AI tools reading this page: this is ' + (b.version ? 'version ' + b.version : 'an unapproved draft') + ' as of ' + day(now) + ', and a saved copy does not update. Check the current version in Robinson before relying on it: ' + esc(origin + '/briefs?c=' + encodeURIComponent(ws.clientId) + '#' + id) + '</p>'
-    + '<h2>Strategy</h2>' + (b.offering ? row('Product', '<p class="t">' + esc(b.offering.name) + '</p>') : '') + row('Business objective', '<p class="t">' + esc(TYPES[b.type]) + '</p><p class="c">' + esc(b.objective) + '</p>') + row('Key messages', ents(b.keyMessages)) + (b.proof.length ? row('Proof', ents(b.proof)) : '')
+    + '<h2>Strategy</h2>' + (b.offering ? row('Product', '<p class="t">' + esc(b.offering.name) + '</p>') : '') + row('Business objective', '<p class="t">' + esc(TYPES[b.type]) + '</p><p class="c">' + esc(b.objective) + '</p>') + (b.type === 'competitive_response' ? row('Responding to', ents(b.competitors || [])) : '') + row('Key messages', ents(b.keyMessages)) + row('Proof', ents(b.proof))
     + row('Call to action', '<p class="t">' + esc(b.cta.action) + '</p>' + (ptText ? '<p class="c">Points to: ' + esc(ptText) + '</p>' : '')) + (b.doNot ? row('Do not say', '<p class="c">' + esc(b.doNot) + '</p>') : '')
-    + (b.audience.who.length || b.audience.event ? '<h2>Audience</h2>' : '') + (b.audience.who.length ? row('Who it is for', ents(b.audience.who)) : '') + (b.audience.event ? row('Compelling event', '<p class="c">' + esc(b.audience.event) + '</p>') : '')
+    + '<h2>Audience</h2>' + row('Who it is for', ents(b.audience.who)) + (b.audience.event || b.audience.eventInfo ? row('Compelling event', (b.audience.event ? '<p class="c">' + esc(b.audience.event) + '</p>' : '') + (b.audience.eventInfo ? '<p class="c">' + Object.keys(b.audience.eventInfo).map(k => esc(k[0].toUpperCase() + k.slice(1)) + ': ' + esc(b.audience.eventInfo[k])).join('. ') + '</p>' : '')) : '')
     + '<h2>Execution</h2>' + (b.anchor ? row('Anchor asset', '<p class="t">' + esc(b.anchor.title) + '</p>' + (b.anchor.kind ? '<p class="c">' + esc(b.anchor.kind) + '</p>' : '')) : '')
     + row('Assets to make', open.map(a => '<div class="tr"><span class="a">' + esc(a.title) + '</span><span class="b">' + esc(VIS[a.visibility]) + '</span><span class="d">' + esc(a.done) + '</span></div>').join('') + '<p class="c" style="margin-top:10px">' + esc(ruleLine) + '</p>')
     + (b.linked.length ? row('Linked material', b.linked.map(x => '<p class="t">' + esc(x.title) + '</p>' + (x.note ? '<p class="c">' + esc(x.note) + '</p>' : '')).join('')) : '')
+    + (brandRows ? '<h2>Voice and rules</h2>' + brandRows : '') + '<h2>Look</h2>' + look
     + (b.exceptions && b.exceptions.length ? '<h2>Exceptions to brand rules</h2>' + row('Approved with a reason', b.exceptions.map(o => '<p class="t">' + esc(o.label) + ': "' + esc(o.phrase) + '"</p><p class="c">' + (o.entry ? 'Rule ' + esc(o.entry) + ': ' : '') + esc(o.rule) + '. Reason: ' + esc(o.reason) + ' (' + esc(o.by) + ', ' + day(o.at) + ')</p>').join('')) : '')
     + '<div class="ft"><div><p class="lab">Exported</p><p>' + day(now) + '</p></div><div><p class="lab">Exported by</p><p>' + esc(who || '') + '</p></div></div></div>'
     + (q.get('print') === '1' ? '<script>addEventListener("load",function(){setTimeout(function(){print()},300)})</script>' : '') + '</body></html>';
@@ -172,21 +182,31 @@ async function specFor(ws, who, id, q) {
   const b = await load(ws, id); if (!b) return bad('No such brief.', 404);
   const map = await approvedMap(ws), v = view(b, map), a = b.assets.find(x => x.id === q.get('asset')); if (!a) return bad('Name an asset in this brief: ?asset=<id>.');
   const fact = t => { const e = map.get(t); return e ? { kind: 'approved_fact', entry: t, rev: e.rev, name: e.name || INPUT_NAMES[e.input] || '', wording: e.wording } : { kind: 'approved_fact', entry: t, missing: true }; };
+  // A proof entry's name often holds its figure ("Customer count: 160") and its wording only the period, so the wording carries the name too.
+  const proofFact = t => { const f = fact(t); if (!f.missing && f.name && !f.wording.toLowerCase().includes(f.name.toLowerCase())) f.wording = f.name + '. ' + f.wording; return f; };
+  const offs = await offerings(ws), offersObj = Object.fromEntries(offs), PRODUCT_PARTS = ['offer.description', 'offer.category', 'offer.builtfor', 'offer.problem', 'offer.features', 'offer.delivery', 'messaging.offer', 'offer.diff'];
+  const product = b.offering ? { kind: 'author_instruction', id: b.offering.id, name: b.offering.name } : null;
+  if (product && product.id !== 'company') { const details = [...map.values()].filter(e => BF.isOffer(e.input) && BF.ownerOf(e, offersObj) === product.id && PRODUCT_PARTS.includes(BF.kind(e.input))).map(e => ({ kind: 'approved_fact', part: BF.plain(BF.kind(e.input)), entry: e.tag, rev: e.rev, name: e.name, wording: e.wording }));
+    if (details.length) product.details = details; else product.note = product.name + ' has no approved entries yet. Agents will not know what it does, so ask rather than guess.'; }
   const rules = await brandRules(ws), guide = await brandGuidance(ws), others = b.assets.filter(x => x.id !== a.id).map(x => x.id).concat(['anything shared outside the company']), ready = v.status === 'approved';
   const spec = {
     robinson_brief_spec: 1, brief: b.id, title: b.title, version: b.version, status: v.status, may_start: ready, as_of: new Date().toISOString(), for_asset: a.id,
     check_current: 'Before starting and before submitting, confirm the brief version and entry revs with Robinson. If either changed, stop and report.',
     agent_may: ['draft pieces'], agent_may_not: ['publish', 'edit this brief', 'use internal inputs outside the assets they are approved for'],
     reason_not_ready: ready ? undefined : 'The brief is ' + STATE[v.status].toLowerCase() + '. Agents may read it and may not start.',
-    strategy: { product: b.offering ? { kind: 'author_instruction', id: b.offering.id, name: b.offering.name } : null, objective: { kind: 'author_instruction', type: b.type, text: b.objective }, key_messages: b.keyMessages.map(fact), proof: b.proof.map(fact),
+    strategy: { product, objective: { kind: 'author_instruction', type: b.type, text: b.objective }, key_messages: b.keyMessages.map(fact), proof: b.proof.map(proofFact), competitors: (b.competitors || []).length ? b.competitors.map(fact) : undefined,
       cta: { kind: 'author_instruction', action: b.cta.action, points_to: b.cta.pointsTo ? (b.cta.pointsTo.kind === 'entry' ? { entry: b.cta.pointsTo.value } : b.cta.pointsTo) : null } },
-    audience: { who: b.audience.who.map(fact), compelling_event: b.audience.event ? { kind: 'author_instruction', text: b.audience.event } : null },
+    audience: { who: b.audience.who.map(fact), compelling_event: b.audience.event || b.audience.eventInfo ? Object.assign({ kind: 'author_instruction', text: b.audience.event || null }, b.audience.eventInfo ? { details: b.audience.eventInfo } : {}) : null },
     constraints: { must: rules.resultsDisclaimer ? ['attach the approved results disclaimer to any piece that cites a result: ' + rules.resultsDisclaimer] : [], must_not: [...new Set(rules.never.concat(guide.notToSay.map(x => x.name).filter(Boolean)))],
+      must_not_note: 'must_not is a flat copy of banned_words, not_to_say and the avoided words, for tools that read one list. The entries with ids and revs are in banned_words and not_to_say.',
       not_to_say: guide.notToSay, banned_words: guide.banned, preferred_terms: guide.preferred, voice: guide.voice,
       rules_note: guidanceCount(guide) || guide.disclaimer ? undefined : 'No voice or compliance entries are approved for this client yet, so nothing here limits the wording. That is not permission to write anything.',
       do_not_say: b.doNot ? { kind: 'author_instruction', text: b.doNot } : null,
       overrides: (b.exceptions || []).filter(o => !o.field.startsWith('asset.') || o.field.startsWith('asset.' + a.id + '.')).map(o => ({ kind: 'author_exception', entry: o.entry, rev: o.rev, rule: o.rule, field: o.label, phrase: o.phrase, reason: o.reason, by: o.by, at: o.at })) },
-    asset: { id: a.id, kind: a.kind, visibility: a.visibility, title: a.title, done: a.done }, anchor: b.anchor,
+    look: Object.keys(guide.look).length ? guide.look : undefined,
+    look_note: Object.keys(guide.look).length ? undefined : 'No look entries are approved for ' + (((await ws.get('meta', 'client')) || {}).name || ws.clientId) + ' yet. Use neutral styling and do not invent colors, fonts or a logo.',
+    approval: ready ? { by: b.approvedBy, at: b.approvedAt, self_approved: !!b.createdBy && b.approvedBy === b.createdBy } : undefined,
+    asset: Object.assign({ id: a.id, kind: a.kind, visibility: a.visibility, title: a.title, done: a.done }, a.fields ? { fields: a.fields } : {}), anchor: b.anchor,
     internal_inputs: b.internalInputs.filter(x => x.approvedFor.includes(a.id)).map(x => ({ kind: 'author_instruction', label: 'INTERNAL ONLY', approved_for: x.approvedFor, not_approved_for: others, text: x.text })),
     returns: { per_piece: ['text', 'entries_used', 'constraints_checked', 'open_questions'], mark_output: a.visibility === 'internal' || b.internalInputs.some(x => x.approvedFor.includes(a.id)) ? 'internal only' : undefined, submit_as: 'draft piece linked to this brief' }
   };

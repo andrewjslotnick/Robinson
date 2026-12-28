@@ -3,6 +3,19 @@
 // The prototype source (ui_reference/robinson_v4_index.html) is left as it was exported. Each patch must match exactly once, or the build stops.
 // Prototype owner: the same three edits belong in the prototype's records module (entryFor and reconcileEntry).
 module.exports = [
+  // Fix 8 of the Dec 24 brief test: small screen corrections.
+  { name: 'the greeting uses a first name, not the email address', screen: true,
+    from: "return (hr<12?'Good morning':hr<18?'Good afternoon':'Good evening')+', '+APPROVER+'.';}",
+    to: "var nm=String(APPROVER).split('@')[0].split(/[._+-]/)[0];nm=nm.charAt(0).toUpperCase()+nm.slice(1);return (hr<12?'Good morning':hr<18?'Good afternoon':'Good evening')+', '+nm+'.';}" },
+  { name: 'a tile with some entries not started is neutral, not green', screen: true,
+    from: "if(live)return {k:'live',t:(n-live)+' not started'};",
+    to: "if(live)return {k:'part',t:(n-live)+' not started'};" },
+  { name: 'the website field shows a neutral example', screen: true,
+    from: "inputmode:'url',placeholder:'grainhouse.ai'",
+    to: "inputmode:'url',placeholder:'example.com'" },
+  { name: 'the web address hint shows a neutral example', screen: true,
+    from: "That does not look like a web address. Try grainhouse.ai.",
+    to: "That does not look like a web address. Try example.com." },
   { name: 'a stale empty holder no longer hides items saved after it',
     from: "var holder = recs.filter(function (r) { return r.legacy.holder; })[0];",
     to: "var holder = recs.every(function (r) { return r.legacy.holder; }) ? recs[0] : null; // a stale empty holder must not hide real items saved after it" },
