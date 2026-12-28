@@ -281,3 +281,38 @@ test('a brief carries what an agent needs: the product, the look, event details,
   const other = await call('POST', '/briefs', { title: 'Story', type: 'brand_awareness', offering: { id: 'company' }, objective: 'Be known.', keyMessages: [tags['narrative.positioning:approved']], proof: [], cta: { action: 'Book a demo', pointsTo: null }, audience: { who: [] }, assets: [{ kind: 'email', title: 'Email' }] }, 'a@x.com', 'ca');
   assert.equal(other.s, 200, other.t); const spec2 = (await call('GET', '/briefs/' + other.j.id + '/export/spec?asset=email-1', null, 'a@x.com', 'ca')).j; assert.match(spec2.look_note, /No look entries are approved/);
 });
+
+test('an exported spec carries a version check anyone can call: ids and revisions only, stale when anything changes, limited and logged', async () => {
+  const cl = require('../src/checklink'), { db } = require('../src/db');
+  const mk = await call('POST', '/briefs', brief()); assert.equal(mk.s, 200, mk.t); const id = mk.j.id, path = '/briefs/' + id;
+  const asset = mk.j.assets[0].id, specUrl = path + '/export/spec?asset=' + asset;
+  // previewing a spec issues nothing; exporting it does
+  const prev = (await call('GET', specUrl)).j; assert.equal(prev.check_current.url, null); assert.match(prev.check_current.note, /added when the spec is exported/);
+  const exp = (await call('GET', specUrl + '&download=1')).j, cc = exp.check_current; assert.match(cc.url, /\/check\/[A-Za-z0-9_-]{22}$/); assert.match(cc.url, /^https?:\/\//); assert.match(cc.instruction, /stale is true/); assert.ok(cc.expires);
+  // no sign-in, no cookie: this is the only data route that answers without one
+  const link = base + new URL(cc.url).pathname, get = async (u = link) => { const r = await fetch(u); return { s: r.status, j: await r.json().catch(() => null), h: r.headers }; };
+  let r = await get(); assert.equal(r.s, 200); assert.equal(r.j.brief, id); assert.equal(r.j.stale, false); assert.equal(r.j.may_start, false); assert.equal(r.j.status, 'draft');
+  assert.deepEqual(Object.keys(r.j).sort(), ['brief', 'checked_at', 'entries', 'may_start', 'stale', 'status', 'version']);
+  assert.ok(r.j.entries.length >= 2 && r.j.entries.every(e => /^#/.test(e.entry) && /^[0-9a-f]{8}$/.test(e.rev)));
+  const text = JSON.stringify(r.j); for (const secret of ['Denial Shield', 'Hospitals can stop', 'Client A', 'INTERNAL-SECRET']) assert.ok(!text.includes(secret), 'the check never carries content: ' + secret);
+  assert.equal(r.h.get('access-control-allow-origin'), null); assert.equal(r.h.get('cache-control'), 'no-store');
+  // the token is stored only as a hash
+  const rows = (await (await db()).execute({ sql: 'SELECT * FROM check_links WHERE brief_id=?', args: [id] })).rows; assert.equal(rows.length, 1); assert.ok(!JSON.stringify(rows[0]).includes(cc.url.split('/check/')[1]));
+  // the brief moves on: the same link answers stale instead of an error, saying what changed
+  const cur = (await call('GET', path)).j; assert.equal((await call('PUT', path, Object.assign({}, cur, { objective: 'A different objective.' }))).s, 200);
+  r = await get(); assert.equal(r.s, 200); assert.equal(r.j.stale, false, 'an objective edit on a draft does not change the version or the cited entries');
+  const ws = workspace('ca'), recs = await ws.records(), pos = recs.find(x => x.tag === tags['narrative.positioning:approved']); await ws.put('records', String(pos.tag).replace(/^#/, ''), Object.assign({}, pos, { wording: 'Wording: Changed after export.' }));
+  r = await get(); assert.equal(r.j.stale, true); assert.match(r.j.reason, /cited entries changed/); assert.deepEqual(r.j.changed_entries, [pos.tag]);
+  // unknown and malformed tokens look the same; an expired one says so
+  assert.equal((await get(base + '/check/' + 'A'.repeat(22))).s, 404); assert.equal((await get(base + '/check/not-a-token')).s, 404);
+  await (await db()).execute({ sql: 'UPDATE check_links SET expires=? WHERE brief_id=?', args: [Date.now() - 1000, id] }); r = await get(); assert.equal(r.s, 410); assert.equal(r.j.stale, true); assert.match(r.j.reason, /expired/);
+  // every call is logged, with no token and no caller address
+  const log = (await (await db()).execute({ sql: 'SELECT * FROM check_log WHERE brief_id=? OR result=?', args: [id, 'unknown'] })).rows; assert.ok(log.some(x => x.result === 'ok') && log.some(x => x.result === 'stale') && log.some(x => x.result === 'expired') && log.some(x => x.result === 'unknown'));
+  assert.deepEqual(Object.keys(log[0]).sort(), ['at', 'brief_id', 'client_id', 'id', 'result']);
+  // issuing prunes: at most 50 live links for one brief
+  for (let i = 0; i < cl.MAX_LIVE + 3; i++) await cl.issue('ca', id, { version: 0, status: 'draft', entries: [] });
+  assert.equal(Number((await (await db()).execute({ sql: 'SELECT COUNT(*) AS n FROM check_links WHERE brief_id=?', args: [id] })).rows[0].n), cl.MAX_LIVE);
+  // the rate limit answers 429 and stops database reads
+  const lim = [], t0 = Date.now(); for (let i = 0; i < 40; i++) lim.push((await fetch(base + '/check/' + 'B'.repeat(22), { headers: { 'x-forwarded-for': '203.0.113.9' } })).status);
+  assert.ok(lim.includes(429), 'more than 30 calls a minute from one address are refused'); assert.ok(lim[0] === 404);
+});

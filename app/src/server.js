@@ -57,6 +57,11 @@ const handler = async (req, res) => {
       if (!email) return send(res, 401, { error: 'link invalid or expired' });
       await auth.setPassword(email, b1.password); return send(res, 200, { ok: true, email });
     }
+    // The one route that needs no sign-in: the version check an exported brief spec carries. Read-only, rate limited, answers ids and revisions only.
+    if (req.method === 'GET' && /^\/check\/[^/]+$/.test(u.pathname)) {
+      const r = await require('./checklink').answer(decodeURIComponent(u.pathname.slice(7)), String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim(), require('./briefs').checkState);
+      return send(res, r.status, r.body, 'application/json', { 'cache-control': 'no-store' });
+    }
     if (req.method === 'POST' && u.pathname === '/auth/logout') { await auth.logout(auth.cookie(req)); return send(res, 200, { ok: true }); }
     if (p[0] === 'api') {
       const me = await auth.userFor(auth.cookie(req));

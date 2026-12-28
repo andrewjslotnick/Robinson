@@ -8,6 +8,7 @@ const crypto = require('crypto');
 const { approvedMap, brandRules, brandGuidance, guidanceCount, slug } = require('./exports');
 const rulesMod = require('./brief_rules');
 const BF = require('../public/brief_fields');
+const checklink = require('./checklink');
 const nz = s => (s == null ? '' : String(s)).trim();
 const bad = (error, status = 400, extra) => ({ status, body: Object.assign({ error }, extra) });
 const TYPES = { brand_awareness: 'Brand awareness', demand_generation: 'Demand generation', product_launch: 'Product launch', competitive_response: 'Competitive response' };
@@ -178,7 +179,7 @@ async function documentHtml(ws, who, id, q, origin) {
 }
 
 // ---- the spec for agents, one per asset. Internal inputs appear only in the spec of an asset they are approved for.
-async function specFor(ws, who, id, q) {
+async function specFor(ws, who, id, q, origin) {
   const b = await load(ws, id); if (!b) return bad('No such brief.', 404);
   const map = await approvedMap(ws), v = view(b, map), a = b.assets.find(x => x.id === q.get('asset')); if (!a) return bad('Name an asset in this brief: ?asset=<id>.');
   const fact = t => { const e = map.get(t); return e ? { kind: 'approved_fact', entry: t, rev: e.rev, name: e.name || INPUT_NAMES[e.input] || '', wording: e.wording } : { kind: 'approved_fact', entry: t, missing: true }; };
@@ -188,10 +189,14 @@ async function specFor(ws, who, id, q) {
   const product = b.offering ? { kind: 'author_instruction', id: b.offering.id, name: b.offering.name } : null;
   if (product && product.id !== 'company') { const details = [...map.values()].filter(e => BF.isOffer(e.input) && BF.ownerOf(e, offersObj) === product.id && PRODUCT_PARTS.includes(BF.kind(e.input))).map(e => ({ kind: 'approved_fact', part: BF.plain(BF.kind(e.input)), entry: e.tag, rev: e.rev, name: e.name, wording: e.wording }));
     if (details.length) product.details = details; else product.note = product.name + ' has no approved entries yet. Agents will not know what it does, so ask rather than guess.'; }
+  // The link is issued only when the spec is exported, so previewing it never fills the table; a preview says where the link will be.
+  const instruction = 'Before starting and before submitting, call this URL. If stale is true, or the version or any entry rev differs from this spec, stop and report. If you cannot reach it, say so and stop.', returns = '{brief, version, status, may_start, stale, entries: [{entry, rev}]}';
+  let checkCurrent = { url: null, method: 'GET', returns, instruction, note: 'A working link is added when the spec is exported.' };
+  if (q.get('download') === '1') { const t = await checklink.issue(ws.clientId, b.id, await checkState(ws, b.id)); checkCurrent = { url: String(origin || '').replace(/\/$/, '') + '/check/' + t.token, method: 'GET', returns, instruction, expires: t.expires }; }
   const rules = await brandRules(ws), guide = await brandGuidance(ws), others = b.assets.filter(x => x.id !== a.id).map(x => x.id).concat(['anything shared outside the company']), ready = v.status === 'approved';
   const spec = {
     robinson_brief_spec: 1, brief: b.id, title: b.title, version: b.version, status: v.status, may_start: ready, as_of: new Date().toISOString(), for_asset: a.id,
-    check_current: 'Before starting and before submitting, confirm the brief version and entry revs with Robinson. If either changed, stop and report.',
+    check_current: checkCurrent,
     agent_may: ['draft pieces'], agent_may_not: ['publish', 'edit this brief', 'use internal inputs outside the assets they are approved for'],
     reason_not_ready: ready ? undefined : 'The brief is ' + STATE[v.status].toLowerCase() + '. Agents may read it and may not start.',
     strategy: { product, objective: { kind: 'author_instruction', type: b.type, text: b.objective }, key_messages: b.keyMessages.map(fact), proof: b.proof.map(proofFact), competitors: (b.competitors || []).length ? b.competitors.map(fact) : undefined,
@@ -221,7 +226,12 @@ async function handle(ws, who, method, parts, d, q, origin, opts) { // parts: pa
   if (method === 'POST' && act === 'submit') return submit(ws, who, id, d, opts);
   if (method === 'POST' && act === 'review') return review(ws, who, id, d, opts);
   if (method === 'GET' && act === 'export' && parts[2] === 'document') return documentHtml(ws, who, id, q, origin);
-  if (method === 'GET' && act === 'export' && parts[2] === 'spec') return specFor(ws, who, id, q);
+  if (method === 'GET' && act === 'export' && parts[2] === 'spec') return specFor(ws, who, id, q, origin);
   return bad('not found', 404);
 }
-module.exports = { handle, create, missing, TYPES, KINDS, VIS, INTERNAL_KINDS };
+// What the public version check reads: ids and revisions only, never brief or entry content.
+async function checkState(ws, id) {
+  const b = await load(ws, id); if (!b) return null; const map = await approvedMap(ws), v = view(b, map);
+  return { version: b.version || 0, status: v.status, may_start: v.status === 'approved', entries: tagsOf(b).map(t => ({ entry: t, rev: map.get(t) ? map.get(t).rev : null })) };
+}
+module.exports = { handle, create, missing, checkState, TYPES, KINDS, VIS, INTERNAL_KINDS };
