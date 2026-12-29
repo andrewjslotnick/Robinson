@@ -6,7 +6,7 @@ const integrity = require('./integrity');
 const { anthropic } = require('./llm');
 const auth = require('./auth');
 const flows = require('./flows');
-const store = require('./store'), ask = require('./ask'), pieces = require('./pieces'), briefs = require('./briefs'), briefDraft = require('./brief_draft'), sourceRead = require('./source_read'), exportsMod = require('./exports')
+const store = require('./store'), ask = require('./ask'), pieces = require('./pieces'), briefs = require('./briefs'), briefDraft = require('./brief_draft'), sourceRead = require('./source_read'), sourceText = require('./source_text'), exportsMod = require('./exports')
 const clients = require('./clients');
 const bootstrap = require('./bootstrap');
 // Mailer: Resend when RESEND_API_KEY is set (sender in ROBINSON_MAIL_FROM), console when ROBINSON_MAILER=console, otherwise nothing is sent.
@@ -108,6 +108,7 @@ const handler = async (req, res) => {
         const r = await store.handle(ws, await auth.userFor(auth.cookie(req)), m, p[4], p[5] && decodeURIComponent(p[5]), m === 'PUT' ? await body(req) : {}, { llm: server.llm || anthropic() });
         return send(res, r.status, r.body);
       }
+      if (p[3] === 'source-text' && p[4] && !p[5]) { const m = req.method; if (!['GET', 'PUT', 'DELETE'].includes(m)) return send(res, 405, { error: 'method not allowed' }); const r = await sourceText.handle(ws, await auth.userFor(auth.cookie(req)), m, decodeURIComponent(p[4]), m === 'PUT' ? await body(req) : {}); return r.text !== undefined ? send(res, r.status, r.text, 'text/plain; charset=utf-8') : send(res, r.status, r.body); }
       if (req.method === 'POST' && p[3] === 'source-read' && !p[4]) { const r = await sourceRead.read(ws, await auth.userFor(auth.cookie(req)), await body(req), { llm: server.llm || anthropic() }); return send(res, r.status, r.body); }
       if (req.method === 'POST' && p[3] === 'ask' && !p[4]) { const r = await ask.ask(ws, await auth.userFor(auth.cookie(req)), await body(req), { llm: server.llm || anthropic() }); return send(res, r.status, r.body); }
       if (req.method === 'GET' && p[3] === 'export' && p[4] === 'context-pack') return reply(res, await exportsMod.contextPack(ws, await auth.userFor(auth.cookie(req))));

@@ -19,7 +19,9 @@
   function label(key) { return (key && window.robinsonLabel && window.robinsonLabel(key)) || 'an entry'; }
   function recOf(tag) { var ks = Object.keys(cache); for (var i = 0; i < ks.length; i++) { if (!/records$/.test(ks[i])) continue; var a = cache[ks[i]]; for (var j = 0; j < a.length; j++) if (a[j].data && a[j].data.tag === tag) return a[j].data; } return null; }
   function named(tag) { var r = recOf(tag); if (!r) return 'another stored entry'; var w = String(r.wording || '').replace(/^Wording: /, '').trim(), n = String(r.name || '').trim() || (w.length > 70 ? w.slice(0, 70).replace(/\s+\S*$/, '') + '...' : w), l = r.legacy && r.legacy.key ? label(r.legacy.key) : ''; return (l && l !== 'an entry' ? l + ': ' : '') + n; }
-  function plain(t) { return String(t || '').replace(/#[a-z]+\d+/gi, function (x) { return named(x); }); }
+  // A field path such as purpose.values is the app's name for a section and input. People see "Brand Purpose > Values" instead.
+  function paths(t) { return String(t || '').replace(/\b[a-z]+\.[a-z]+(?:\.[a-z0-9_]+)?\b/g, function (m) { return (window.robinsonLabel && window.robinsonLabel(m)) || m; }); }
+  function plain(t) { return paths(String(t || '').replace(/#[a-z]+\d+/gi, function (x) { return named(x); })); }
   var VERDICT = { same_fact: 'Restates', contradicts: 'Contradicts', wrong_field: 'Belongs in a different input' };
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function ask(checks) { // one dialog at a time; resolves with the reason, or null if cancelled
@@ -33,6 +35,10 @@
         (r.code || []).forEach(function (f) { var d = el('div', 'ckf'); d.appendChild(el('div', 'ckh', 'Code check: ' + String(f.kind || '').replace(/_/g, ' ') + ' with ' + named(f.tag))); d.appendChild(el('div', 'ckq', 'Stored: ' + f.stored)); box.appendChild(d); });
         if (r.model && r.model.verdict !== 'none') { var d = el('div', 'ckf'); d.appendChild(el('div', 'ckh', 'Model check: ' + (VERDICT[r.model.verdict] || r.model.verdict) + ' ' + (r.model.against || []).map(named).join(', ') + (r.model.confidence ? ' (' + r.model.confidence + ' confidence)' : '') + '. ' + plain(r.model.reason))); if (r.model.quote_stored) d.appendChild(el('div', 'ckq', 'Stored: ' + r.model.quote_stored)); box.appendChild(d); }
         if (r.modelError) box.appendChild(el('div', 'note', r.modelError));
+        // Any other reason the check gave (for example a Built for name that is not an approved ideal customer) is shown as it was said. A flag never appears with no reason.
+        var other = (r.reasons || []).filter(function (x) { return !/^(code:|model:|model unavailable)/.test(x); });
+        other.forEach(function (x) { box.appendChild(el('div', 'note', 'Check: ' + plain(x))); });
+        if (!(r.code || []).length && !(r.model && r.model.verdict !== 'none') && !r.modelError && !other.length) box.appendChild(el('div', 'note', 'The check flagged this but did not say why. Read the text above against the approved entries before saving.'));
         body.appendChild(box); });
       body.appendChild(el('div', 'note', 'The model advises only. You decide.')); m.appendChild(body);
       var foot = el('div'); foot.style.cssText = 'flex:0 0 auto;display:flex;flex-direction:column;gap:12px';

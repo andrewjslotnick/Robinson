@@ -48,3 +48,15 @@ test('each client has an hourly limit, and another client is not affected', asyn
   let last; for (let i = used; i < 4; i++) { last = await read({ prompt: 'Rules ' + i }); assert.equal(last.s, 200, 'call ' + i); }
   const over = await read({ prompt: 'one too many' }); assert.equal(over.s, 429); assert.match(over.j.error, /limited to 4 model calls an hour/);
   assert.equal((await read({ prompt: 'other client' }, 'b@x.com', 'cb')).s, 200, 'client B has its own allowance'); });
+
+test('source text is kept per client: members only, round trip, replace, delete, capped', async () => {
+  const a = await cookie('a@x.com'), b = await cookie('b@x.com'), u = id => base + '/api/clients/ca/source-text/' + id;
+  const put = (c, id, text) => fetch(u(id), { method: 'PUT', headers: { cookie: c, 'content-type': 'application/json' }, body: JSON.stringify({ text }) });
+  assert.equal((await fetch(u('s1'))).status, 401); assert.equal((await put(b, 's1', 'x')).status, 403, 'another client cannot write'); assert.equal((await fetch(u('s1'), { headers: { cookie: b } })).status, 403, 'or read');
+  assert.equal((await fetch(u('s1'), { headers: { cookie: a } })).status, 404, 'nothing stored yet');
+  assert.equal((await put(a, 's1', 'Hospitals lose money to denials.\nSecond line.')).status, 200);
+  const got = await fetch(u('s1'), { headers: { cookie: a } }); assert.equal(got.status, 200); assert.match(got.headers.get('content-type'), /text\/plain/); assert.equal(await got.text(), 'Hospitals lose money to denials.\nSecond line.', 'line breaks survive');
+  await put(a, 's1', 'Replaced.'); assert.equal(await (await fetch(u('s1'), { headers: { cookie: a } })).text(), 'Replaced.');
+  assert.equal((await put(a, 's2', '   ')).status, 400); assert.equal((await put(a, 's2', 'x'.repeat(200001))).status, 413); assert.equal((await put(a, 'bad id!', 'x')).status, 400);
+  assert.equal((await fetch(u('s1'), { method: 'DELETE', headers: { cookie: a } })).status, 200); assert.equal((await fetch(u('s1'), { headers: { cookie: a } })).status, 404, 'removing the source removes its text');
+  const src = await workspace('ca').docs('sources'); assert.equal(src.length, 0, 'the text never lands in the sources collection that every page load reads'); });

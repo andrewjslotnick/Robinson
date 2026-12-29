@@ -32,6 +32,10 @@ async function gate(ws, who, id, next, ack, opts) {
   }
   const bad = checks.filter(c => c.check.status !== 'clear');
   if (bad.length && !(ack && String(ack).trim().length >= 3)) return { ok: false, checks: bad };
+  // A flagged check that went ahead keeps the person's reason with the entry, so the review card can show why it was saved. A clean check clears an older one.
+  if (next.legacy && next.legacy.pendMeta && props.some(p => p.trigger === 'submit_for_approval')) {
+    if (checks.some(c => c.trigger === 'submit_for_approval' && c.check.status !== 'clear')) next.legacy.pendMeta.checkReason = String(ack).trim(); else delete next.legacy.pendMeta.checkReason;
+  }
   for (const c of checks) await ws.put('log', 'l-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
     { action: 'integrity-checked', at: new Date().toISOString(), by: who, tag: next.tag, key, trigger: c.trigger, check: c.check.status, acknowledged: c.check.status === 'clear' ? null : String(ack).trim() });
   return { ok: true, props, checks };

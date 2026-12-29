@@ -107,3 +107,11 @@ test('renaming a pending record, with the same wording, is checked again', async
   await call(a, 'PUT', 'records/h2', { data: rec('#h2', { name: 'Alpha', wording: 'Same words.', legacy: { key: 'voice.words' } }) });
   const n = calls; await call(a, 'PUT', 'records/h2', { data: rec('#h2', { name: 'Beta', wording: 'Same words.', legacy: { key: 'voice.words' } }) });
   server.llm.complete = keep; assert.equal(calls, n + 1); });
+
+test('a flagged entry saved with a reason keeps that reason on the pending entry, and a clean save clears it', async () => {
+  const a = await cookie('a@x.com'), mk = w => rec('#x7', { wording: w, legacy: { key: 'narrative.how', pendMeta: { by: 'a@x.com', at: '2026-12-29T10:00:00Z', source: 'Test' }, pendPos: 0 } });
+  const flagged = await call(a, 'PUT', 'records/x7', { data: mk('CONTRADICTION: nothing is manual.'), acknowledge: 'Both are true for different products' }); assert.equal(flagged.s, 200);
+  assert.equal((await workspace('ca').get('records', 'x7')).legacy.pendMeta.checkReason, 'Both are true for different products', 'the reason travels with the entry');
+  for (const r of await workspace('ca').records()) if (r.tag !== '#x7' && /CONTRADICTION/.test(String(r.wording))) await workspace('ca').del('records', String(r.tag).replace(/^#/, '')); // the stand-in model flags any prompt that quotes one
+  const clean = await call(a, 'PUT', 'records/x7', { data: Object.assign(mk('A calm statement about reviews.'), { legacy: Object.assign({}, (await workspace('ca').get('records', 'x7')).legacy) }) }); assert.equal(clean.s, 200, JSON.stringify(clean.j));
+  assert.equal((await workspace('ca').get('records', 'x7')).legacy.pendMeta.checkReason, undefined, 'a clean check clears an older reason'); });

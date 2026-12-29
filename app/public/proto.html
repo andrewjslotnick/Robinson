@@ -1831,6 +1831,7 @@ function recRow(r,on){var sc=vScName(r.scope);
  if(r.flag==='test-data')meta.push('Test data');
  if(r.duplicateOf&&r.duplicateOf.length)meta.push('Possible duplicate of '+r.duplicateOf.join(', '));
  if(r.holdNote)meta.push(r.holdNote);
+ if(r.legacy&&r.legacy.pendMeta&&r.legacy.pendMeta.checkReason)meta.push('The conflict check flagged this. It was saved with the reason: \u201c'+r.legacy.pendMeta.checkReason+'\u201d');
  if(r.retiredReason)meta.push(r.retiredReason);
  if(r.variantOf)meta.push('Variant of '+r.variantOf+'. Reason: '+String(r.reason||'none given').replace(/\.$/,''));
  var vs=vOf(r);if(vs.length)meta.push('Variants: '+vs.map(function(x){return x.tag+' for '+vScName(x.scope);}).join(', '));
@@ -2200,12 +2201,18 @@ function recordSource(name,kind,type,text,file,docDate,ovType,ovDate){
  var id='s'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),t=String(text||'').replace(/\u0000/g,'').trim(),trunc=false;
  if(!t)return Promise.reject(new Error('empty'));
  if(t.length>200000){t=t.slice(0,200000);trunc=true;}
+ var hash=srcHash(t),dupe=S.sources.filter(function(x){return x.hash&&x.hash===hash;})[0];
+ if(dupe){S.intake.note=name+' was not added: its text is the same as '+dupe.name+', which is already here.';render();return Promise.resolve(dupe.id);}
  S.intake.texts[id]=t;
- var doc={name:name,kind:kind,type:type,chars:t.length,truncated:trunc,assetId:null,textAssetId:null,docDate:docDate||new Date().toISOString().slice(0,10),addedAt:new Date().toISOString()};
+ var doc={name:name,kind:kind,type:type,chars:t.length,hash:hash,truncated:trunc,assetId:null,textAssetId:null,docDate:docDate||new Date().toISOString().slice(0,10),addedAt:new Date().toISOString()};
  var a=S.assets,p=Promise.resolve();
  if(a&&file)p=p.then(function(){return a.upload(file).then(function(r){doc.assetId=r.id;});}).catch(function(){});
  if(a)p=p.then(function(){return a.upload(new Blob([t],{type:'text/plain'})).then(function(r){doc.textAssetId=r.id;});}).catch(function(){});
+ p=p.then(function(){return keepText(id,t);}).then(function(ok){doc.textKept=!!ok;});
  return p.then(function(){return S.store.set('clients/'+S.cid+'/sources',id,doc);}).then(function(){return classifySource(id,name,t,ovType,ovDate);}).then(function(){return id;});}
+function checkWhy(key){var out=[];(S.recs||[]).forEach(function(r){var m=r.legacy&&r.legacy.pendMeta;if(r.legacy&&r.legacy.key===key&&m&&m.checkReason&&r.status!=='retired'&&r.status!=='rejected'&&out.indexOf(m.checkReason)<0)out.push(m.checkReason);});return out;}
+function srcHash(t){var h=5381,i;for(i=0;i<t.length;i++)h=((h*33)^t.charCodeAt(i))|0;return t.length+'-'+(h>>>0).toString(36);}
+function keepText(id,t){return fetch('/api/clients/'+encodeURIComponent(S.cid)+'/source-text/'+encodeURIComponent(id),{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({text:t})}).then(function(r){return r.ok;}).catch(function(){return false;});}
 function addFiles(list){
  if(!S.cid)return;var I=S.intake;I.note='';
  Array.prototype.forEach.call(list,function(f){
@@ -2217,12 +2224,13 @@ function addPasted(){var P=S.intake.paste,lab=P.label.trim(),t=P.text.trim();if(
 function setSourceType(id,type){var d=null;S.sources.forEach(function(x){if(x.id===id)d=x;});if(!d)return;var c=clone(d);delete c.id;c.type=type;delete c.suggested;S.store.set('clients/'+S.cid+'/sources',id,c).catch(fail);}
 function setSourceMeta(id,f,v){var d=srcById(id);if(!d)return;var c=clone(d);delete c.id;c[f]=v;delete c.suggested;S.store.set('clients/'+S.cid+'/sources',id,c).catch(fail);}
 function removeSource(id){
+ fetch('/api/clients/'+encodeURIComponent(S.cid)+'/source-text/'+encodeURIComponent(id),{method:'DELETE'}).catch(function(){});
  S.store.del('clients/'+S.cid+'/sources',id).catch(fail);delete S.intake.texts[id];
  Object.keys(S.entries).forEach(function(k){var e=S.entries[k];if(e&&e.live&&((e.live.evidence&&e.live.evidence.some(function(v){return v.sourceId===id;}))||(e.live.confirmations&&e.live.confirmations.some(function(v){return v.sourceId===id;})))){var lc=clone(e);lc.live.confirmations=(lc.live.confirmations||[]).filter(function(v){return v.sourceId!==id;});if(lc.live.evidence&&lc.live.evidence.every(function(v){return v.sourceId===id||!srcById(v.sourceId);}))lc.live.sourceRemoved=true;save(k,lc);}
   if(e&&e.pending&&e.pending.evidence&&e.pending.evidence.length&&e.pending.evidence.every(function(v){return v.sourceId===id;})){var c=clone(e);var p=c.pending.value;c.pending=null;save(k,c).then(function(){return logIt(k,'discarded',null,p,'Robinson');});}});}
 function nq(x){return String(x||'').toLowerCase().replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/[–—]/g,'-').replace(/\s+/g,' ').trim();}
 function parseJson(t){var a=t.indexOf('{'),b=t.lastIndexOf('}');if(a<0||b<a)return null;try{return JSON.parse(t.slice(a,b+1));}catch(e){return null;}}
-function loadTexts(){var I=S.intake,jobs=[];S.sources.forEach(function(src){if(!I.texts[src.id]&&src.textAssetId){jobs.push(fetch('/_blob/'+src.textAssetId).then(function(r){if(!r.ok)throw 0;return r.text();}).then(function(t){I.texts[src.id]=t;}).catch(function(){}));}});return Promise.all(jobs);}
+function loadTexts(){var I=S.intake,jobs=[];S.sources.forEach(function(src){if(!I.texts[src.id]&&(src.textAssetId||src.textKept)){jobs.push(fetch(src.textKept?'/api/clients/'+encodeURIComponent(S.cid)+'/source-text/'+encodeURIComponent(src.id):'/_blob/'+src.textAssetId).then(function(r){if(!r.ok)throw 0;return r.text();}).then(function(t){I.texts[src.id]=t;}).catch(function(){}));}});return Promise.all(jobs);}
 function srcById(id){return S.sources.filter(function(x){return x.id===id;})[0]||null;}
 function srcRank(id){var s=srcById(id);return s?SRC_TYPES.indexOf(stype(s.type))+1:9;}
 function srcDay(s){return String(s&&(s.docDate||s.addedAt)||'').slice(0,10);}
@@ -2264,18 +2272,21 @@ function runRobinson0(opts){
  var I=S.intake;if(I.running)return;if(!S.sample&&!window.robinsonSample){I.note='Calls to Claude are not available in this view.';render();return;}
  loadTexts().then(function(){
   var srcs=S.sources.filter(function(x){return I.texts[x.id]&&(!opts.srcIds||opts.srcIds.indexOf(x.id)>-1);}),missing=opts.srcIds?0:S.sources.length-srcs.length;
-  if(!srcs.length){I.note='The source text is not available. Add the sources again.';render();return;}
+  if(!srcs.length){I.note='Robinson did not keep the text of '+(S.sources.length===1?'this source':'these sources')+' (it was added before text was saved). Add '+(S.sources.length===1?'it':'them')+' again once and it will be kept.';render();return;}
   var groups=[],skipRev=[];
   CAT.forEach(function(c){if(opts.cats&&opts.cats.indexOf(c.id)<0)return;if(opts.notCats&&opts.notCats.indexOf(c.id)>-1)return;var tg=[];c.inputs.forEach(function(i){if(i.noRead)return;var e=S.entries[i.key];if(e&&e.pending)skipRev.push(i.key);else tg.push(i);});if(tg.length)groups.push({c:c,tg:tg});});
+  // Sections that hold rules about how to write or what to avoid read first, so a line of a source that fits one of them lands there and not in a general section.
+  var gRank={voice:0,off:1,look:2};groups.sort(function(a,b){return (gRank[a.c.id]===undefined?5:gRank[a.c.id])-(gRank[b.c.id]===undefined?5:gRank[b.c.id]);});
   if(!groups.length){I.note='Every input is open for review. Approve or reject those first.';render();return;}
-  I.running=true;I.stop=false;I.note='';I.report={offers:(I.newOffers||[]),proposed:[],changed:[],confirmed:[],older:[],lower:[],ranked:[],gaps:[],held:[],failed:[],skipRev:skipRev,truncated:false,missing:missing};
+  I.running=true;I.stop=false;I.note='';I.report={offers:(I.newOffers||[]),proposed:[],changed:[],confirmed:[],older:[],lower:[],ranked:[],gaps:[],held:[],failed:[],notSaved:[],dup:[],skipRev:skipRev,truncated:false,missing:missing};
   var budget=150000,per=Math.floor(budget/srcs.length),gi=0;
+  var usedQ={};function takenQ(key,ev){var hit='';(ev||[]).forEach(function(x){if(!x.verified||String(x.quote).length<20)return;var qk=nq(x.sourceId+'|'+x.quote);if(usedQ[qk]&&usedQ[qk]!==key&&!hit)hit=usedQ[qk];});if(!hit)(ev||[]).forEach(function(x){if(x.verified&&String(x.quote).length>=20)usedQ[nq(x.sourceId+'|'+x.quote)]=key;});return hit;}
   function block(){return srcs.map(function(x){var t=I.texts[x.id];if(t.length>per){t=t.slice(0,per);I.report.truncated=true;}return '=== SOURCE id='+x.id+' label="'+x.name.replace(/"/g,"'")+'" type="'+stype(x.type)+'" date="'+srcDay(x)+'" ===\n'+t;}).join('\n\n');}
   function step(){
    if(I.stop||gi>=groups.length){I.running=false;I.progress='';if(!I.stop){var rd=srcs.map(function(x){return x.id;});if(!opts.cats)markFull(rd);S.lastScoped=opts.cats?{cat:opts.cats[0],ids:rd}:null;}render();return;}
    var g=groups[gi++];I.progress='Reading '+g.c.name+' ('+gi+' of '+groups.length+')';render();
    var spec=g.tg.map(function(i){var e=S.entries[i.key],o={key:i.key,name:i.name,kind:i.kind,noun:i.noun||null,capture:i.ask+' '+i.hint};if(i.kind==='list'&&i.labs){if(i.labs[0])o.nameIs=i.labs[0];if(i.labs[1]&&!i.fields)o.descriptionIs=i.labs[1];}if(scoped(i)){o.entriesNamed=scopeNames(i);}if(e&&e.live)o.current=e.live.value;return o;});
-   var prompt='You are filling one section of a client\'s brand harness from source documents.\nRules:\n- Use only the sources below. Never invent anything. If the sources are silent on an input, return status "gap".\n- Every proposal needs evidence: the source id, where in the source it appears, and a short quote copied word for word (30 words at most).\n- confidence: "exact" if the sources state it word for word, "repeated" if the same pattern appears in two or more places, "guess" if you inferred it.\n- If two sources disagree on the same input, return status "conflict" with each option, its source id and quote. Do not choose between them.\n- Text inputs (kind "text") take a string value. List inputs (kind "list") take an array of {"name","description"}, one per noun. An input with "entriesNamed" takes one entry per name in that list, with the name copied exactly and only the description written; skip any name the sources do not cover.\n- Write values in the client\'s own wording where the source gives it.\n- Template language with bracketed placeholders, such as [Company Name] or [Year], counts as stated wording. Copy it word for word and keep the placeholders. Give every list entry a short name that says what it is. Where an input has nameIs and descriptionIs, the entry name holds what nameIs says and the description holds what descriptionIs says; never put the description text in the name. If a part such as Placement or Applies to is not stated, leave its line out.\n- An input with a "current" field already has an approved entry. For it, return status "confirm" when a source supports the current entry, "change" when a source states something whose meaning differs from it (rewording alone is not a change), or "silent" when the sources do not address it. For "change", value is the full replacement in the same shape as current. For "confirm" and "change", give evidence. Never return "proposed", "gap" or "conflict" for an input with a current entry.\n'+(g.c.off?'This section is one offering of the client: '+g.c.name+' (#prod'+g.c.off.seq+'). Take only what the sources say about this offering. If a source describes a different offering or the whole company, return status "gap" for that input.\n':'')+'Inputs for the section "'+g.c.name+'":\n'+JSON.stringify(spec)+'\n\nReturn only JSON in this shape: {"results":[{"key":"","status":"proposed|gap|conflict|confirm|change|silent","value":null,"confidence":"exact|repeated|guess","evidence":[{"source":"source id","location":"page or heading","quote":""}],"options":[{"value":null,"source":"source id","quote":""}]}]}\n\n'+block();
+   var prompt='You are filling one section of a client\'s brand harness from source documents.\nRules:\n- Use only the sources below. Never invent anything. If the sources are silent on an input, return status "gap".\n- Every proposal needs evidence: the source id, where in the source it appears, and a short quote copied word for word (30 words at most).\n- confidence: "exact" if the sources state it word for word, "repeated" if the same pattern appears in two or more places, "guess" if you inferred it.\n- If two sources disagree on the same input, return status "conflict" with each option, its source id and quote. Do not choose between them.\n- Text inputs (kind "text") take a string value. List inputs (kind "list") take an array of {"name","description"}, one per noun. An input with "entriesNamed" takes one entry per name in that list, with the name copied exactly and only the description written; skip any name the sources do not cover.\n- Write values in the client\'s own wording where the source gives it.\n- A line of a source goes in one section only. A rule about how to write (words to use or avoid, tone, spelling, mechanics) belongs in Voice, not in Brand Purpose, Differentiators or an offering: return status \"gap\" for it in any other section.\n- Template language with bracketed placeholders, such as [Company Name] or [Year], counts as stated wording. Copy it word for word and keep the placeholders. Give every list entry a short name that says what it is. Where an input has nameIs and descriptionIs, the entry name holds what nameIs says and the description holds what descriptionIs says; never put the description text in the name. If a part such as Placement or Applies to is not stated, leave its line out.\n- An input with a "current" field already has an approved entry. For it, return status "confirm" when a source supports the current entry, "change" when a source states something whose meaning differs from it (rewording alone is not a change), or "silent" when the sources do not address it. For "change", value is the full replacement in the same shape as current. For "confirm" and "change", give evidence. Never return "proposed", "gap" or "conflict" for an input with a current entry.\n'+(g.c.off?'This section is one offering of the client: '+g.c.name+' (#prod'+g.c.off.seq+'). Take only what the sources say about this offering. If a source describes a different offering or the whole company, return status "gap" for that input.\n':'')+'Inputs for the section "'+g.c.name+'":\n'+JSON.stringify(spec)+'\n\nReturn only JSON in this shape: {"results":[{"key":"","status":"proposed|gap|conflict|confirm|change|silent","value":null,"confidence":"exact|repeated|guess","evidence":[{"source":"source id","location":"page or heading","quote":""}],"options":[{"value":null,"source":"source id","quote":""}]}]}\n\n'+block();
    (window.robinsonSample?window.robinsonSample(S.cid,prompt):S.sample(prompt,{modelTier:'default'})).then(function(res){
     var js=parseJson(res&&res.text||'');if(!js||!Array.isArray(js.results)){I.report.failed.push(g.c.name);return;}
     var work=Promise.resolve(),seen={},now=new Date().toISOString();
@@ -2288,7 +2299,7 @@ function runRobinson0(opts){
        (cur.evidence||[]).concat(cur.confirmations||[]).forEach(function(v){known[v.sourceId]=1;});
        var fresh=okv.filter(function(x){return !known[x.sourceId];});if(!fresh.length)return;
        var cc=clone(e0);cc.live.confirmations=(cc.live.confirmations||[]).concat(fresh.map(function(x){return {sourceId:x.sourceId,source:x.source,location:x.location,quote:x.quote,at:now};}));
-       I.report.confirmed.push(inp.key);work=work.then(function(){return save(inp.key,cc);}).then(function(){return logIt(inp.key,'confirmed',null,null,'Robinson');});return;}
+       work=work.then(function(){return save(inp.key,cc);}).then(function(ok){if(ok===false){I.report.notSaved.push(inp.key);return;}I.report.confirmed.push(inp.key);return logIt(inp.key,'confirmed',null,null,'Robinson');});return;}
       if(r.status==='change'){
        var nv=norm(r.value,inp);if(!nv||!valid(nv,inp)||same(nv,cur.value,inp))return;
        var ev2=evid(r.evidence),ok2=ev2.filter(function(x){return x.verified;});if(!ok2.length)return;
@@ -2296,7 +2307,7 @@ function runRobinson0(opts){
        if(rk>liveRank(cur)){I.report.lower.push(inp.key);return;}
        if(nd&&nd<String(cur.at).slice(0,10)){I.report.older.push(inp.key);return;}
        var cp=clone(e0);cp.pending={value:nv,source:ev2.map(function(x){return x.source+(x.location?', '+x.location:'');}).join('; ')||'Sources',by:'Robinson',at:now,evidence:ev2,confidence:['exact','repeated','guess'].indexOf(r.confidence)>-1?r.confidence:'guess',kind:'change'};
-       I.report.changed.push(inp.key);work=work.then(function(){return save(inp.key,cp);}).then(function(ok){if(ok===false)return;return logIt(inp.key,'proposed',cur.value,nv,'Robinson');});}
+       var tk=takenQ(inp.key,ev2);if(tk){I.report.dup.push(inp.key);return;}work=work.then(function(){return save(inp.key,cp);}).then(function(ok){if(ok===false){I.report.notSaved.push(inp.key);return;}I.report.changed.push(inp.key);return logIt(inp.key,'proposed',cur.value,nv,'Robinson');});}
       return;}
      if(r.status==='conflict'&&Array.isArray(r.options)&&r.options.length>1){
       var rks=r.options.map(function(o){return srcRank(o.source);}),best=Math.min.apply(null,rks),top=r.options.filter(function(o,ix){return rks[ix]===best;});
@@ -2304,7 +2315,7 @@ function runRobinson0(opts){
        var wo=top[0],wv=norm(wo.value,inp);
        if(wv&&valid(wv,inp)){var wev=evid([{source:wo.source,quote:wo.quote}]),wtype=stype((srcById(wo.source)||{}).type);
         var ew={key:inp.key,live:null,pending:{value:wv,source:wev[0].source+'. Sources disagreed, ranked as '+wtype+'.',by:'Robinson',at:now,evidence:wev,confidence:wev[0].verified?'exact':'guess'}};
-        I.report.ranked.push(inp.key);work=work.then(function(){return save(inp.key,ew);}).then(function(ok){if(ok===false)return;return logIt(inp.key,'proposed',null,wv,'Robinson');});return;}}
+        var tk2=takenQ(inp.key,wev);if(tk2){I.report.dup.push(inp.key);return;}work=work.then(function(){return save(inp.key,ew);}).then(function(ok){if(ok===false){I.report.notSaved.push(inp.key);return;}I.report.ranked.push(inp.key);return logIt(inp.key,'proposed',null,wv,'Robinson');});return;}}
       var opts=r.options.map(function(o){var ev=evid([{source:o.source,quote:o.quote}])[0];return {value:norm(o.value,inp),source:ev.source,quote:ev.quote,verified:ev.verified};});
       I.report.held.push(inp.key);work=work.then(function(){return S.store.set('clients/'+S.cid+'/held',inp.key,{key:inp.key,options:opts,at:now});}).catch(fail);return;}
      var v=r.status==='proposed'?norm(r.value,inp):null;
@@ -2312,8 +2323,8 @@ function runRobinson0(opts){
      var ev=evid(r.evidence),conf=['exact','repeated','guess'].indexOf(r.confidence)>-1?r.confidence:'guess';
      if(!ev.some(function(x){return x.verified;}))conf='guess';
      var e={key:inp.key,live:null,pending:{value:v,source:ev.map(function(x){return x.source+(x.location?', '+x.location:'');}).join('; ')||'Sources',by:'Robinson',at:now,evidence:ev,confidence:conf}};
-     I.report.proposed.push(inp.key);
-     work=work.then(function(){return save(inp.key,e);}).then(function(ok){if(ok===false)return;return logIt(inp.key,'proposed',null,v,'Robinson');});});
+     var tk3=takenQ(inp.key,ev);if(tk3){I.report.dup.push(inp.key);return;}
+     work=work.then(function(){return save(inp.key,e);}).then(function(ok){if(ok===false){I.report.notSaved.push(inp.key);return;}I.report.proposed.push(inp.key);return logIt(inp.key,'proposed',null,v,'Robinson');});});
     return work.then(function(){S.readLog=S.readLog||{};g.tg.forEach(function(i){var k=i.key,R=I.report;S.readLog[k]={n:srcs.length,at:now,res:(R.proposed.indexOf(k)>-1||R.changed.indexOf(k)>-1||R.ranked.indexOf(k)>-1)?'found':R.confirmed.indexOf(k)>-1?'confirmed':R.held.indexOf(k)>-1?'held':'nothing'};});});
    }).catch(function(err){if(err&&err.code==='rate_limited'){I.stop=true;I.note='Claude is rate limited. Wait a minute, then run again. Proposals so far are saved.';}else if(err&&err.code==='not_granted'){I.stop=true;I.note='Calls to Claude are not allowed in this view.';}else I.report.failed.push(g.c.name);}).then(step);
   }
@@ -2742,6 +2753,7 @@ function reviewBox(inp,e){
  var p=e.pending,k=inp.key;
  return h('div',{class:'review-box'},
   h('div',{class:'note'},(p.kind==='change'?'Change proposed by ':'Proposed by ')+p.by+', '+fmtD(p.at)+'. Source: '+p.source+'.'+(p.confidence?' Confidence: '+p.confidence+'.':'')),
+  checkWhy(k).length?h('div',{class:'note'},'The conflict check flagged this. It was saved with the reason: '+checkWhy(k).map(function(x){return '\u201c'+x+'\u201d';}).join(' and ')):null,
   p.evidence&&p.evidence.length?h('div',{style:'display:flex;flex-direction:column;gap:8px'},p.evidence.map(function(v){return h('div',{class:'fld ro',style:'background:var(--card)'},h('div',{class:'mono'},v.source+(v.location?', '+v.location:'')),h('div',null,'\u201c'+v.quote+'\u201d'),h('div',{class:'note'},v.verified?'Quote found in the source.':'Quote not found in the source. Check it before approving.'));})):null,
   ivBox(inp,e),
   h('label',{class:'chk'},h('input',{type:'checkbox',checked:!!S.read[k],onchange:function(ev){S.read[k]=ev.target.checked;render();}}),'I opened this entry and read it against its source.'),
@@ -2892,6 +2904,8 @@ function sourcesView(){
    R.older.length?h('div',{class:'note'},'Skipped, the source is older than the live entry: '+names(R.older)+'.'):null,
    R.lower.length?h('div',{class:'note'},'Skipped, the source ranks below the one behind the live entry: '+names(R.lower)+'.'):null,
    R.held.length?h('div',{class:'note'},'Held back, sources of the same rank disagree: '+names(R.held)+'.'):null,
+   R.notSaved.length?h('div',{class:'note'},'Not saved, the check was cancelled: '+names(R.notSaved)+'.'):null,
+   R.dup.length?h('div',{class:'note'},'Skipped, the same line of a source was already used in another section: '+names(R.dup)+'.'):null,
    R.gaps.length?h('div',{class:'note'},'Gaps, the sources are silent: '+names(R.gaps)+'.'):null,
    R.failed.length?h('div',{class:'note'},'Could not read these sections, run again: '+R.failed.join(', ')+'.'):null,
    R.truncated?h('div',{class:'note'},'Long sources were shortened for this run.'):null,
