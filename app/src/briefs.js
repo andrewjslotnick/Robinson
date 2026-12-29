@@ -40,6 +40,23 @@ const USE_VALUES = { verbatim: 'Use the wording exactly as written. Do not short
   may_adapt: 'You may shorten the wording or change its person, tense or order to fit the asset. Keep the meaning and keep every figure, name and date exactly as written.' };
 const REFERENCE_USE = 'Use these to match structure, length and treatment. Do not copy their wording. A piece marked miss shows what to avoid. They are examples, not rules: the rules and approved facts above win.';
 const PROPOSITION_NOTE = 'This is the one argument every asset in this brief makes. It states the idea, not a headline: write your own copy. Back it with reason_to_believe. The key_messages are supporting points, in order.';
+const ICP_PARTS = ['audience.roles', 'audience.cares', 'audience.decisions', 'audience.process'];
+const UNSTATED = /^(none|not given|not stated|not provided|n\/a|unknown)\b/i;
+// Split a figure's wording into the parts the harness asks for. "Measures X. Period: Y. Named source: Z. Link: L. Date checked: D." The text before the first label is what it measures.
+function proofParts(figure, wording) {
+  const w = String(wording || '').replace(/^Wording: /, '').trim(), re = /(?:^|\s)(Period|Named source|Link|Date checked|Rule|Type):\s*/g, marks = [];
+  let m; while ((m = re.exec(w))) marks.push({ label: m[1], at: m.index, from: re.lastIndex });
+  const clean = s => String(s || '').trim().replace(/\.$/, '').trim(), val = s => { const c = clean(s); return c && !UNSTATED.test(c) ? c : null; };
+  const lead = clean(w.slice(0, marks.length ? marks[0].at : w.length)).replace(/^Measures\s+/i, ''), got = {};
+  marks.forEach((k, i) => { got[k.label] = val(w.slice(k.from, i + 1 < marks.length ? marks[i + 1].at : w.length)); });
+  const parts = { figure: nz(figure) || undefined, measure: val(lead) || undefined, period: got['Period'] || undefined, source: got['Named source'] || undefined, link: got['Link'] || undefined, date_checked: got['Date checked'] || undefined, rule: got['Rule'] || undefined };
+  Object.keys(parts).forEach(k => parts[k] === undefined && delete parts[k]);
+  return { parts, unstated: ['measure', 'period', 'source'].filter(k => !parts[k]) };
+}
+// Whether a customer reference lets the customer be named. Said so in the wording or left out; never guessed.
+function mayName(wording) { const w = String(wording || '');
+  if (/\b(anonymous|unnamed|not be named|may not be named|do not name|don't name|without (?:a |the )?(?:customer )?name|no permission)\b/i.test(w)) return false;
+  if (/\b(written permission|permission (?:is |are )?on file|may be named|can be named)\b/i.test(w)) return true; return null; }
 const PRECEDENCE = ['guardrails', 'voice', 'approved_facts', 'author_instructions'];
 const ON_CONFLICT = 'When two items conflict, the one earlier in precedence wins. Follow the higher item, leave the lower one out, and report the conflict in open_questions. '
   + 'guardrails are constraints.not_to_say. voice is constraints.banned_words, preferred_terms and voice. approved_facts are the key messages, proof, audience and product. '
@@ -218,7 +235,19 @@ async function specFor(ws, who, id, q, origin) {
   const uses = await usesOf(ws), useOf = e => uses.get(e.tag) || BF.defaultUse(e.input, e.name);
   const fact = t => { const e = map.get(t); return e ? { kind: 'approved_fact', entry: t, rev: e.rev, name: e.name || INPUT_NAMES[e.input] || '', wording: e.wording, use: useOf(e) } : { kind: 'approved_fact', entry: t, missing: true }; };
   // A proof entry's name often holds its figure ("Customer count: 160") and its wording only the period, so the wording carries the name too.
-  const proofFact = t => { const f = fact(t); if (!f.missing && f.name && !f.wording.toLowerCase().includes(f.name.toLowerCase())) f.wording = f.name + '. ' + f.wording; return f; };
+  // The parts an agent must print with a number (what it measures, the period, the named source, a link, when it was checked) are also given as separate fields,
+  // and a part the entry does not state is listed, so an agent does not fill the gap. A customer reference says whether the customer may be named.
+  const proofFact = t => { const f = fact(t); if (f.missing) return f;
+    if (f.name && !f.wording.toLowerCase().includes(f.name.toLowerCase())) f.wording = f.name + '. ' + f.wording;
+    const e = map.get(t), p = e && e.input === 'proof.refs' ? null : proofParts(f.name, e && e.wording);
+    if (p) { f.parts = p.parts; if (p.unstated.length) f.not_stated = p.unstated; }
+    if (e && e.input === 'proof.refs') { const m = mayName(e.wording); if (m !== null) f.may_name = m; }
+    return f; };
+  // The other approved fields of an ideal customer share its name: buying roles, priorities, what drives the decision, how it decides.
+  const icpFact = t => { const f = fact(t), e = map.get(t); if (f.missing || !e || e.input !== 'audience.icp' || !nz(e.name)) return f;
+    const details = ICP_PARTS.map(inp => [...map.values()].find(x => x.input === inp && x.tag !== e.tag && nz(x.name).toLowerCase() === nz(e.name).toLowerCase())).filter(Boolean)
+      .map(x => ({ kind: 'approved_fact', part: BF.plain(x.input), entry: x.tag, rev: x.rev, wording: x.wording }));
+    if (details.length) f.details = details; return f; };
   const offs = await offerings(ws), offersObj = Object.fromEntries(offs), PRODUCT_PARTS = ['offer.description', 'offer.category', 'offer.builtfor', 'offer.problem', 'offer.features', 'offer.delivery', 'messaging.offer', 'offer.diff'];
   const product = b.offering ? { kind: 'author_instruction', id: b.offering.id, name: b.offering.name } : null;
   if (product && product.id !== 'company') { const details = [...map.values()].filter(e => BF.isOffer(e.input) && BF.ownerOf(e, offersObj) === product.id && PRODUCT_PARTS.includes(BF.kind(e.input))).map(e => ({ kind: 'approved_fact', part: BF.plain(BF.kind(e.input)), entry: e.tag, rev: e.rev, name: e.name, wording: e.wording, use: useOf(e) }));
@@ -241,7 +270,7 @@ async function specFor(ws, who, id, q, origin) {
     reason_not_ready: ready ? undefined : 'The brief is ' + STATE[v.status].toLowerCase() + '. Agents may read it and may not start.',
     strategy: { product, objective: { kind: 'author_instruction', type: b.type, text: b.objective }, proposition: nz(b.proposition && b.proposition.text) ? { kind: 'author_instruction', text: b.proposition.text, reason_to_believe: b.proposition.reasonToBelieve ? fact(b.proposition.reasonToBelieve) : null, instruction: PROPOSITION_NOTE } : undefined, key_messages: b.keyMessages.map((t, i) => Object.assign({ order: i + 1 }, fact(t))), proof: b.proof.map(proofFact), competitors: (b.competitors || []).length ? b.competitors.map(fact) : undefined,
       cta: { kind: 'author_instruction', action: b.cta.action, points_to: b.cta.pointsTo ? (b.cta.pointsTo.kind === 'link' ? { kind: 'link', value: b.cta.pointsTo.value, final: !!b.cta.pointsTo.final } : b.cta.pointsTo.kind === 'entry' ? { kind: 'entry', entry: b.cta.pointsTo.value, final: true } : { kind: 'asset', value: b.cta.pointsTo.value, final: true }) : null } },
-    audience: { who: b.audience.who.map(fact), compelling_event: b.audience.event || b.audience.eventInfo ? Object.assign({ kind: 'author_instruction', text: b.audience.event || null }, b.audience.eventInfo ? { details: b.audience.eventInfo } : {}) : null },
+    audience: { who: b.audience.who.map(icpFact), compelling_event: b.audience.event || b.audience.eventInfo ? Object.assign({ kind: 'author_instruction', text: b.audience.event || null }, b.audience.eventInfo ? { details: b.audience.eventInfo } : {}) : null },
     constraints: { must: rules.resultsDisclaimer ? ['attach the approved results disclaimer to any piece that cites a result: ' + rules.resultsDisclaimer] : [],
       not_to_say: guide.notToSay, banned_words: guide.banned, preferred_terms: guide.preferred, voice: guide.voice,
       rules_note: guidanceCount(guide) || guide.disclaimer ? undefined : 'No voice or compliance entries are approved for this client yet, so nothing here limits the wording. That is not permission to write anything.',

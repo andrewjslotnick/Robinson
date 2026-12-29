@@ -540,3 +540,35 @@ test('the spec lists each rule once, keeps quoted wording on its Not to say item
   // a quoted phrase in a Not to say reason travels with its entry, case-insensitively once
   const ex = require('../src/exports'); const g = await ex.brandGuidance(workspace('ca')); assert.ok(g.notToSay.every(x => !x.avoid_phrases || new Set(x.avoid_phrases.map(p => p.toLowerCase())).size === x.avoid_phrases.length));
 });
+
+// ---- Fix 3 leftovers: proof as separate parts, a customer reference that says whether it may be named, and the whole ideal customer
+test('the spec splits a figure into measure, period, source, link and date checked, lists what it does not state, and carries the rest of each ideal customer', async () => {
+  await auth.grant('f@x.com', 'cf'); const ws = workspace('cf'); await ws.put('meta', 'client', { name: 'Fig Co' });
+  RobRecords.buildRecords({
+    'proof.numbers': E('proof.numbers', [
+      { name: '160 customers', description: 'Measures customer count. Period: as of Q3 2026. Named source: Internal CRM export (primary source only). Link: none in the sources. Date checked: not given in the sources. Rule: every number is printed with its source.' },
+      { name: '36% faster reviews', description: 'Type: Figure' }]),
+    'proof.refs': E('proof.refs', [
+      { name: 'Corvane Health', description: 'May be named in sales decks and on the website. Written permission is on file.' },
+      { name: 'A regional health system', description: 'Anonymous quote. Do not name the customer.' },
+      { name: 'Northwind', description: 'Quote used in one case study.' }]),
+    'audience.icp': E('audience.icp', [{ name: 'Health system billing teams', description: 'Company type and industry: Hospitals\nSize: 500+ beds' }, { name: 'Ambulatory groups', description: 'Company type and industry: Clinics' }]),
+    'audience.roles': E('audience.roles', [{ name: 'Health system billing teams', description: 'VP or Head of Revenue Cycle; Director of Denials.' }]),
+    'audience.cares': E('audience.cares', [{ name: 'Health system billing teams', description: '1. Fewer avoidable denials.\n2. Proof for auditors.' }]),
+    'audience.process': E('audience.process', [{ name: 'Health system billing teams', description: 'A pilot at one site, then a committee.' }]) }, {}).records.forEach(r => ws.put('records', String(r.tag).replace(/^#/, ''), r));
+  await new Promise(r => setTimeout(r, 400)); const recs = await ws.records(), by = (k, name) => recs.find(r => r.legacy && r.legacy.key === k && r.status === 'approved' && r.name === name).tag;
+  const cc = (b, p = '/briefs', m = 'POST') => call(m, p, b, 'f@x.com', 'cf');
+  const made = await cc({ title: 'Fig launch', type: 'brand_awareness', offering: { id: 'company' }, objective: 'Be known.', keyMessages: [], proof: [by('proof.numbers', '160 customers'), by('proof.numbers', '36% faster reviews'), by('proof.refs', 'Corvane Health'), by('proof.refs', 'A regional health system'), by('proof.refs', 'Northwind')],
+    cta: { action: 'Book a demo', pointsTo: null }, audience: { who: [by('audience.icp', 'Health system billing teams'), by('audience.icp', 'Ambulatory groups')], event: 'Budgets, January.' }, assets: [{ kind: 'email', title: 'Launch email', done: 'One email' }] });
+  assert.equal(made.s, 200, made.t); const sp = (await cc(null, '/briefs/' + made.j.id + '/export/spec?asset=' + made.j.assets[0].id, 'GET')).j, [full, thin, ok, anon, plain] = sp.strategy.proof;
+  // a figure with every part: each in its own field, the figure itself in the wording, and "none in the sources" is not passed on as a link
+  assert.deepEqual(full.parts, { figure: '160 customers', measure: 'customer count', period: 'as of Q3 2026', source: 'Internal CRM export (primary source only)', rule: 'every number is printed with its source' });
+  assert.match(full.wording, /160 customers/); assert.equal(full.not_stated, undefined);
+  // a figure that states nothing else says what is missing, so an agent does not fill it in
+  assert.deepEqual(thin.parts, { figure: '36% faster reviews' }); assert.deepEqual(thin.not_stated, ['measure', 'period', 'source']);
+  // a customer reference says whether the customer may be named, only when its wording says so
+  assert.equal(ok.may_name, true); assert.equal(anon.may_name, false); assert.equal(plain.may_name, undefined); assert.equal(ok.parts, undefined, 'a reference has no figure parts');
+  // an ideal customer carries its buying roles, priorities and decision process, matched by name; one with none carries none
+  const [billing, amb] = sp.audience.who; assert.deepEqual(billing.details.map(d => d.part).sort(), ['Buying roles', 'Decision process', 'Priorities'].sort());
+  assert.match(billing.details.find(d => d.part === 'Buying roles').wording, /VP or Head of Revenue Cycle/); assert.ok(billing.details.every(d => d.entry && d.rev && d.kind === 'approved_fact'));
+  assert.equal(amb.details, undefined); });
