@@ -43,7 +43,7 @@ const PROPOSITION_NOTE = 'This is the one argument every asset in this brief mak
 const PRECEDENCE = ['guardrails', 'voice', 'approved_facts', 'author_instructions'];
 const ON_CONFLICT = 'When two items conflict, the one earlier in precedence wins. Follow the higher item, leave the lower one out, and report the conflict in open_questions. '
   + 'guardrails are constraints.not_to_say. voice is constraints.banned_words, preferred_terms and voice. approved_facts are the key messages, proof, audience and product. '
-  + 'author_instructions are the objective, the proposition, titles, the call to action and anything the author wrote in the brief. '
+  + 'author_instructions are the objective, the proposition, titles, the call to action and anything the author wrote in the brief, including constraints.brief_do_not_say. Each rule appears once: banned words in banned_words, replaced terms in preferred_terms, and every Not to say item in not_to_say with its quoted wording in avoid_phrases. '
   + 'When a rule cannot be met because data is missing, for example a voice rule to lead with the number when no proof is chosen, meet the rest and report the gap in open_questions. '
   + 'An entry in constraints.overrides records that the author saw a conflict and kept the text. It does not change the order: follow the higher item, and report the conflict with the author\'s reason.';
 const NEUTRAL = new RegExp('^(' + Object.keys(KINDS).map(k => k.replace(/_/g, '-')).join('|') + ')-\\d+$');
@@ -242,11 +242,10 @@ async function specFor(ws, who, id, q, origin) {
     strategy: { product, objective: { kind: 'author_instruction', type: b.type, text: b.objective }, proposition: nz(b.proposition && b.proposition.text) ? { kind: 'author_instruction', text: b.proposition.text, reason_to_believe: b.proposition.reasonToBelieve ? fact(b.proposition.reasonToBelieve) : null, instruction: PROPOSITION_NOTE } : undefined, key_messages: b.keyMessages.map((t, i) => Object.assign({ order: i + 1 }, fact(t))), proof: b.proof.map(proofFact), competitors: (b.competitors || []).length ? b.competitors.map(fact) : undefined,
       cta: { kind: 'author_instruction', action: b.cta.action, points_to: b.cta.pointsTo ? (b.cta.pointsTo.kind === 'link' ? { kind: 'link', value: b.cta.pointsTo.value, final: !!b.cta.pointsTo.final } : b.cta.pointsTo.kind === 'entry' ? { kind: 'entry', entry: b.cta.pointsTo.value, final: true } : { kind: 'asset', value: b.cta.pointsTo.value, final: true }) : null } },
     audience: { who: b.audience.who.map(fact), compelling_event: b.audience.event || b.audience.eventInfo ? Object.assign({ kind: 'author_instruction', text: b.audience.event || null }, b.audience.eventInfo ? { details: b.audience.eventInfo } : {}) : null },
-    constraints: { must: rules.resultsDisclaimer ? ['attach the approved results disclaimer to any piece that cites a result: ' + rules.resultsDisclaimer] : [], must_not: [...new Set(rules.never.concat(guide.notToSay.map(x => x.name).filter(Boolean)))],
-      must_not_note: 'must_not is a flat copy of banned_words, not_to_say and the avoided words, for tools that read one list. The entries with ids and revs are in banned_words and not_to_say.',
+    constraints: { must: rules.resultsDisclaimer ? ['attach the approved results disclaimer to any piece that cites a result: ' + rules.resultsDisclaimer] : [],
       not_to_say: guide.notToSay, banned_words: guide.banned, preferred_terms: guide.preferred, voice: guide.voice,
       rules_note: guidanceCount(guide) || guide.disclaimer ? undefined : 'No voice or compliance entries are approved for this client yet, so nothing here limits the wording. That is not permission to write anything.',
-      do_not_say: b.doNot ? { kind: 'author_instruction', text: b.doNot } : null,
+      brief_do_not_say: b.doNot ? { kind: 'author_instruction', text: b.doNot } : undefined,
       overrides: (b.exceptions || []).filter(o => !o.field.startsWith('asset.') || o.field.startsWith('asset.' + a.id + '.')).map(o => ({ kind: 'author_exception', entry: o.entry, rev: o.rev, rule: o.rule, field: o.label, phrase: o.phrase, reason: o.reason, by: o.by, at: o.at })) },
     look: Object.keys(guide.look).length ? guide.look : undefined,
     references: refs.length ? refs : undefined, reference_use: refs.length ? REFERENCE_USE : undefined, reference_note: refs.length ? undefined : refNote,

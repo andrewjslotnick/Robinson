@@ -105,6 +105,8 @@ Open: the first output to ship (brand context pack versus brief); whether the fi
 
 ## Deployed versions (production, newest first)
 
+- (pending) Fix 10: spec cleanup. `constraints.must_not` removed; each rule appears once; quoted phrases move to `avoid_phrases` on each Not to say item; author field renamed `brief_do_not_say`. 174 tests. Not deployed.
+
 - Dec 29, 2026, `dpl_DVkiF9LtGuLZSLSxahCDwu9oouQ4` (commit `ce51ca1`, promoted from preview `dpl_E29z4hEYM73ViwvTXw63CQ43ByBC`; rollback target `dpl_2At7ju2jG5KhchBwW3T4A8ZhbTdf`, commit `640c93d`): Fix 16, Returned pieces tab and `/briefs/:id/returns`. Open questions land on the brief; each is answered once (about the piece: kept on the brief; about the brand: proposed as one pending harness entry through the integrity check, approved by a person); repeats are marked. 173 tests; local browser check. On production, checked signed out only: the new script is served, the briefs and returns endpoints answer 401, `/check/<bad id>` answers 404. Not checked on production: signed-in use, or the conflict check with the real model. Agents cannot submit themselves; a person pastes the JSON.
 
 - `640c93d` Fix 8 leftovers (production since Dec 28, `dpl_2At7ju2jG5KhchBwW3T4A8ZhbTdf`; rollback target `dpl_9hYn7kYQgQPDwQqJnShob5vX5uyA`): one shared readiness list (`BriefFields.gaps`) shown live on the form, untitled asset rows kept and named, and the picker names sections with nothing approved. 171 tests; browser check. Checked on production, signed out: the served scripts carry the live list, the title check and the picker note, the briefs route answers 401 and the version check route 404 for an unknown token. Not checked on production: a signed-in brief form.

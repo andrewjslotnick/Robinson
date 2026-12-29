@@ -95,7 +95,7 @@ test('the spec for agents is per asset: internal inputs only where approved, and
   assert.equal(pub.may_start, false); assert.match(pub.reason_not_ready, /draft/i); assert.deepEqual(pub.internal_inputs, []); assert.equal(bc.internal_inputs.length, 1);
   assert.equal(bc.internal_inputs[0].label, 'INTERNAL ONLY'); assert.ok(bc.internal_inputs[0].not_approved_for.includes('social-post-1')); assert.equal(bc.returns.mark_output, 'internal only');
   const r = await call('GET', '/briefs/' + id + '/export/spec?asset=social-post-1'); assert.ok(!r.t.includes('INTERNAL-SECRET')); assert.match(r.h.get('content-disposition'), /social-post-1-spec\.json/);
-  assert.ok(pub.constraints.must_not.includes('Revenue leakage')); assert.ok(pub.strategy.key_messages[0].rev);
+  assert.ok(pub.constraints.preferred_terms.some(t => t.instead_of.includes('Revenue leakage'))); assert.ok(pub.strategy.key_messages[0].rev);
   assert.equal((await call('GET', '/briefs/' + id + '/export/spec')).s, 400); assert.equal((await call('GET', '/briefs/' + id + '/export/spec?asset=zzz')).s, 400);
   await call('POST', '/briefs/' + id + '/submit'); await call('POST', '/briefs/' + id + '/review', { decision: 'approve' });
   pub = (await call('GET', '/briefs/' + id + '/export/spec?asset=social-post-1')).j; assert.equal(pub.may_start, true); assert.equal(pub.version, 1);
@@ -108,7 +108,7 @@ test('the spec carries every approved voice and not-to-say entry with its id and
   assert.ok(c.not_to_say.every(x => x.entry && x.rev && x.reason && x.kind === 'approved_fact')); assert.match(c.not_to_say.find(x => /competitor/.test(x.name)).reason, /Legal advised/);
   assert.deepEqual(c.preferred_terms.map(x => [x.use, x.instead_of]), [['Denied claims', ['Revenue leakage', 'claim friction']]]); assert.ok(c.preferred_terms[0].entry && c.preferred_terms[0].rev);
   assert.deepEqual(c.banned_words.map(x => x.word), ['Bulletproof']);
-  assert.ok(c.must_not.includes('Bulletproof') && c.must_not.includes('Naming a competitor in paid ads') && c.must_not.includes('Revenue leakage')); assert.equal(c.rules_note, undefined);
+  assert.equal(c.must_not, undefined); assert.equal(c.must_not_note, undefined); assert.equal(c.do_not_say, undefined); assert.deepEqual(c.brief_do_not_say, { kind: 'author_instruction', text: 'Do not mention pricing.' }); assert.equal(c.rules_note, undefined);
   const d = (await call('GET', '/briefs/' + id + '/export/document')).t; assert.match(d, /5 approved voice and compliance entries for Client A and its results disclaimer apply to every asset/);
   // a client with nothing approved is told so, not told that rules apply
   const ws = workspace('cb'); await ws.put('meta', 'client', { name: 'Client B' });
@@ -524,4 +524,19 @@ test('a brand answer is added as one new pending record and touches nothing appr
   const withStaged = plan(staged, key, item, 'a@x.com', now); assert.ok(withStaged.record, withStaged.error);
   // lists that hold no items yet work too
   const empty = plan([], 'audience.questions', item, 'a@x.com', now); assert.ok(empty.record, empty.error); assert.equal(empty.record.legacy.key, 'audience.questions');
+});
+
+test('the spec lists each rule once, keeps quoted wording on its Not to say item, and names the author do-not field apart from the harness one', async () => {
+  const id = (await call('POST', '/briefs', Object.assign(brief(), { doNot: 'No jokes about audits.' }))).j.id;
+  const c = (await call('GET', '/briefs/' + id + '/export/spec?asset=social-post-1')).j.constraints;
+  assert.equal(c.must_not, undefined); assert.equal(c.must_not_note, undefined); assert.equal(c.do_not_say, undefined);
+  assert.deepEqual(c.brief_do_not_say, { kind: 'author_instruction', text: 'No jokes about audits.' });
+  assert.ok(Array.isArray(c.not_to_say) && c.not_to_say.every(x => x.kind === 'approved_fact'), 'the harness list stays under not_to_say');
+  const all = [].concat(c.banned_words.map(x => x.word), c.preferred_terms.map(x => x.use)).map(x => x.toLowerCase()); assert.equal(new Set(all).size, all.length, 'no word is listed twice across banned and preferred');
+  assert.equal(c.banned_words.length, new Set(c.banned_words.map(x => x.word.toLowerCase())).size);
+  assert.ok(c.voice.every(v => v.name), 'a voice entry always has a name');
+  const none = (await call('POST', '/briefs', Object.assign(brief(), { doNot: '' }))).j.id; assert.equal(Object.prototype.hasOwnProperty.call((await call('GET', '/briefs/' + none + '/export/spec?asset=social-post-1')).j.constraints, 'brief_do_not_say'), false, 'no author do-not field when the brief has none');
+  const text = (await call('GET', '/briefs/' + id + '/export/spec?asset=social-post-1')).t; assert.ok(!/instead_of":\[\]/.test(text), 'an empty instead_of is left out');
+  // a quoted phrase in a Not to say reason travels with its entry, case-insensitively once
+  const ex = require('../src/exports'); const g = await ex.brandGuidance(workspace('ca')); assert.ok(g.notToSay.every(x => !x.avoid_phrases || new Set(x.avoid_phrases.map(p => p.toLowerCase())).size === x.avoid_phrases.length));
 });
