@@ -572,3 +572,24 @@ test('the spec splits a figure into measure, period, source, link and date check
   const [billing, amb] = sp.audience.who; assert.deepEqual(billing.details.map(d => d.part).sort(), ['Buying roles', 'Decision process', 'Priorities'].sort());
   assert.match(billing.details.find(d => d.part === 'Buying roles').wording, /VP or Head of Revenue Cycle/); assert.ok(billing.details.every(d => d.entry && d.rev && d.kind === 'approved_fact'));
   assert.equal(amb.details, undefined); });
+
+// ---- Fix 11, competitive objective: the rivals travel with the brief, and a Not to say rule against naming them still stops it
+test('a competitive response brief carries its comparison set to the spec, and a rule against naming a competitor still blocks naming one', async () => {
+  await auth.grant('q@x.com', 'cq'); const ws = workspace('cq'); await ws.put('meta', 'client', { name: 'Quill Co' });
+  RobRecords.buildRecords({
+    'competitors.set': E('competitors.set', [{ name: 'Bastionware', description: 'Strengths: Large installed base.\nWeaknesses: Slow audit exports.' }]),
+    'narrative.positioning': E('narrative.positioning', [{ name: 'Faster audits', description: 'Exam evidence in days.' }]),
+    'audience.icp': E('audience.icp', [{ name: 'Compliance teams', description: 'Company type and industry: Banks' }]),
+    'off.never': E('off.never', [{ name: 'Naming a competitor in paid ads', description: 'Reason: Legal advised against comparative paid claims.' }]) }, {}).records.forEach(r => ws.put('records', String(r.tag).replace(/^#/, ''), r));
+  await new Promise(r => setTimeout(r, 400)); const recs = await ws.records(), tag = k => recs.find(r => r.legacy && r.legacy.key === k && r.status === 'approved').tag, cc = (b, p = '/briefs', m = 'POST') => call(m, p, b, 'q@x.com', 'cq');
+  const body = { title: 'Switch from Bastionware', type: 'competitive_response', offering: { id: 'company' }, objective: 'Win switchers from Bastionware in paid ads.', proposition: { text: 'Exam evidence in days, not weeks.', reasonToBelieve: tag('narrative.positioning') }, competitors: [tag('competitors.set')], keyMessages: [tag('narrative.positioning')], proof: [],
+    cta: { action: 'Book a demo', pointsTo: null }, audience: { who: [tag('audience.icp')], event: 'Renewal season.' }, assets: [{ id: 'ad1', kind: 'paid_ad', title: 'Paid ads', done: 'Three variants', fields: { channel: 'LinkedIn', variants: '3' } }] };
+  const made = await cc(body); assert.equal(made.s, 200, made.t); assert.equal(made.j.type, 'competitive_response');
+  // the spec names the rivals and their approved strengths and weaknesses, so an agent responds to them
+  const sp = (await cc(null, '/briefs/' + made.j.id + '/export/spec?asset=' + made.j.assets[0].id, 'GET')).j; assert.equal(sp.strategy.competitors.length, 1); assert.equal(sp.strategy.competitors[0].name, 'Bastionware'); assert.match(sp.strategy.competitors[0].wording, /Slow audit exports/);
+  // the people document names them under "Responding to"
+  const doc = (await cc(null, '/briefs/' + made.j.id + '/export/document', 'GET')).t; assert.match(doc, /Responding to/); assert.match(doc, /Bastionware/);
+  // the rule against naming a competitor in paid ads is still read, and a hit blocks sending the brief for review
+  judge = async req => JSON.stringify({ hits: [{ rule: tagOf(req.user, 'Naming a competitor in paid ads'), field: 'brief.objective', phrase: 'Bastionware', why: 'It names a competitor in a paid ad brief.' }] });
+  const stop = await cc({}, '/briefs/' + made.j.id + '/submit'); assert.equal(stop.s, 409, stop.t); assert.ok(stop.j.unresolved && stop.j.unresolved.some(u => u.kind === 'not_to_say' && u.phrase === 'Bastionware'), stop.t);
+  judge = async () => JSON.stringify({ hits: []}); });
